@@ -121,23 +121,30 @@ test('Literal Confluence excerpt does not parse HTML tags or scripts as evidence
 });
 
 
-test('Read-only investigation shows the literal Not deployed statement, not the legacy mistaken deployed value', () => {
-  const negated = profileJiraChange({
-    key: 'CASE-1',
-    fields: {
-      summary: 'Future migration',
-      description: 'Service: freight-core\nDeployment status: Not deployed',
-    },
-  });
-  // Keep the test correct regardless of whether the isolated PR #3 fix
-  // has been merged: this panel displays the literal Jira declaration.
-  const view = toPublicInvestigation({
-    profile: negated,
-    plan: { status: 'READY' },
-    retrieval: { ...retrieval([]), issueKey: 'CASE-1' },
-    authorizedPageEvidence: new Map(), scoped: false,
-  });
-  const deployment = view.jiraEvidence.find(s => s.family === 'deployment_state');
-  assert.equal(deployment.value, 'Not deployed');
-  assert.equal(deployment.quote, 'Deployment status: Not deployed');
+test('Read-only investigation shows literal deployment declarations and asks for clarification when needed', () => {
+  for (const [value, uncertainties] of [
+    ['Not deployed', []],
+    ['Not deployed in staging, deployed in production', [
+      'Ambiguous deployment declaration. Clarify the status in each affected environment.',
+    ]],
+  ]) {
+    const quote = 'Deployment status: ' + value;
+    const change = profileJiraChange({
+      key: 'CASE-1',
+      fields: {
+        summary: 'Future migration',
+        description: 'Service: freight-core\n' + quote,
+      },
+    });
+    const view = toPublicInvestigation({
+      profile: change,
+      plan: { status: 'READY' },
+      retrieval: { ...retrieval([]), issueKey: 'CASE-1' },
+      authorizedPageEvidence: new Map(), scoped: false,
+    });
+    const deployment = view.jiraEvidence.find(s => s.family === 'deployment_state');
+    assert.equal(deployment.value, value);
+    assert.equal(deployment.quote, quote);
+    assert.deepEqual(view.jiraUncertainties, uncertainties);
+  }
 });

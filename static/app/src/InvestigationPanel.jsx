@@ -82,6 +82,8 @@ export default function InvestigationPanel({ issueKey, onAccessUnverified }) {
         <p className="note">No discriminating Jira discovery signals were extracted. No search was initiated.</p>}
       <h3 className="investigationHeading">1. Jira declarations</h3>
       <p className="note">Jira is a declaration, not verified infrastructure state. A V2 deployment alone does not prove V1 retirement.</p>
+      {report.jiraUncertainties?.map(uncertainty =>
+        <p className="note" key={uncertainty}>{uncertainty}</p>)}
       {report.jiraEvidence.length === 0
         ? <p className="note">No technical signal extracted from the Jira issue.</p>
         : report.jiraEvidence.map((signal, i) =>

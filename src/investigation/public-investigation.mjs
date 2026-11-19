@@ -65,9 +65,8 @@ function publicJiraEvidence(profile, issue) {
     .filter(signal => EXPOSED_FAMILIES.has(signal.family))
     .slice(0, 25)
     .map(signal => {
-      // Until negated-deployment parsing is reviewed separately, always
-      // show the literal Jira declaration, never a possibly wrong
-      // normalized 'deployed' interpretation of 'Not deployed'.
+      // Show the literal deployment declaration so its scope and qualifiers
+      // are available to the reviewer.
       const value = String(signal.family === 'deployment_state'
         ? (signal.rawValue ?? '')
         : (signal.normalizedValue ?? '')).slice(0, 150);
@@ -113,6 +112,7 @@ export function toPublicInvestigation({ profile, issue, plan, retrieval, authori
     status: safe.status,
     coverage: { ...safe.coverage, usableDocuments: readableDocs.length },
     jiraEvidence: publicJiraEvidence(profile, issue),
+    jiraUncertainties: profile?.context?.uncertainties ?? [],
     documents: readableDocs.map(doc => {
       const verified = evidence.get(doc.pageId);
       return {
@@ -127,6 +127,6 @@ export function toPublicInvestigation({ profile, issue, plan, retrieval, authori
         reviewStatus: 'NOT_ASSESSED',
       };
     }),
-    note: 'These documents were found and read under the invoking Atlassian user. A quote is a source excerpt, not proof of relevance, incompatibility or endpoint retirement. No review decision is saved or page edited.',
+    note: 'These documents were read with your Atlassian permissions. Review each source excerpt in context. Use the private review section to record a decision.',
   };
 }

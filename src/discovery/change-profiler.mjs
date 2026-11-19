@@ -174,6 +174,7 @@ export function profileJiraChange(issue) {
 
   const environmentDeclarations = [];
   const deploymentDeclarations = [];
+  let hasAmbiguousDeployment = false;
 
   for (const record of records) {
     const line = record.text;
@@ -200,14 +201,31 @@ export function profileJiraChange(issue) {
     }
     if (/^deployment\s+status\s*:/i.test(line)) {
       const value = line.replace(/^deployment\s+status\s*:\s*/i, '').trim();
-      const state = /\brolled\s*back\b/i.test(value) ? 'rolled_back'
-        : /\bdeployed\b/i.test(value) ? 'deployed'
-        : /\b(in.progress|deploying)\b/i.test(value) ? 'in_progress'
-        : /\b(planned|scheduled)\b/i.test(value) ? 'planned' : 'unknown';
+      // The words "stage" and "test" can refer to a rollout step or a check.
+      const scopes = new Set([
+        ...(value.match(/\b(?:production|prod|staging|development|dev|qa)\b/gi) ?? []),
+        ...Array.from(value.matchAll(/\b(?:in|to|on|en|vers)\s+(?:the\s+)?(stage|test)\b/gi), match => match[1]),
+      ].map(normalizeEnvironment));
+      const hasNegation = /\b(?:not|never|no|without)\b/i.test(value);
+      const withoutNegatedDeployment = value.replace(/\b(?:not|never)\s+(?:(?:yet|currently|ever)\s+)?deployed\b/gi, '');
+      const explicitlyNotDeployed = withoutNegatedDeployment !== value;
+      const ambiguous = scopes.size > 1
+        || (explicitlyNotDeployed && /\bdeployed\b/i.test(withoutNegatedDeployment));
+
+      let state = 'unknown';
+      if (ambiguous) {
+        hasAmbiguousDeployment = true;
+      } else if (explicitlyNotDeployed) {
+        state = 'not_deployed';
+      } else if (!hasNegation) {
+        state = /\brolled\s*back\b/i.test(value) ? 'rolled_back'
+          : /\bdeployed\b/i.test(value) ? 'deployed'
+            : /\b(in.progress|deploying)\b/i.test(value) ? 'in_progress'
+              : /\b(planned|scheduled)\b/i.test(value) ? 'planned' : 'unknown';
+      }
       deploymentDeclarations.push(state);
       add('deployment_state', 'unknown', value, state, ...source);
-      if (/\bproduction\b|\bprod\b/i.test(value)) environmentDeclarations.push('production');
-      else if (/\bstaging\b|\bstage\b/i.test(value)) environmentDeclarations.push('staging');
+      environmentDeclarations.push(...scopes);
     }
     for (const urlMatch of line.matchAll(URL_RE)) {
       const value = cleanValue(urlMatch[0]);
@@ -227,8 +245,10 @@ export function profileJiraChange(issue) {
   const environments = [...new Set(environmentDeclarations)];
   const deployments = [...new Set(deploymentDeclarations.filter((state) => state !== 'unknown'))];
   const environment = environments.length === 1 ? environments[0] : 'unknown';
-  const deploymentState = deployments.length === 1 ? deployments[0] : 'unknown';
-  if (environments.length > 1) uncertainties.push('Conflicting environment declarations.');
+  const deploymentState = !hasAmbiguousDeployment && environments.length <= 1 && deployments.length === 1
+    ? deployments[0] : 'unknown';
+  if (hasAmbiguousDeployment) uncertainties.push('Ambiguous deployment declaration. Clarify the status in each affected environment.');
+  else if (environments.length > 1) uncertainties.push('Conflicting environment declarations.');
   if (deployments.length > 1) uncertainties.push('Conflicting deployment status declarations.');
 
   const distinctFamilies = new Set(signals

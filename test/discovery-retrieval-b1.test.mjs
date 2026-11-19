@@ -227,18 +227,30 @@ test('B1 public projection excludes unread and permission-revoked search hits', 
     'tenant-1:971': new Error('403'),
     'tenant-1:972': page('972'),
   });
-  const internal = await runB1Retrieval(plan([query('q1', 'text')]), g, { readBudget: 2 });
+  let clockCalls = 0;
+  const internal = await runB1Retrieval(plan([query('q1', 'text')]), g, {
+    readBudget: 2,
+    now: () => clockCalls++ === 0 ? 0 : 0.971,
+  });
   const external = toPublicB1Retrieval(internal);
-  const json = JSON.stringify(external);
-  assert.equal(external.documents.length, 1);
-  assert.equal(external.documents[0].pageId, '970');
-  assert.equal(json.includes('Restricted procedure'), false);
-  assert.equal(json.includes('971'), false);
-  assert.equal(json.includes('972'), false);
-  assert.equal('candidates' in external, false);
-  assert.equal('rawHits' in external.coverage, false);
-  assert.equal(external.coverage.someReadsFailed, true);
-  assert.equal(external.coverage.readBudgetTruncated, true);
+  assert.deepEqual(Object.keys(external).sort(), [
+    'coverage', 'documents', 'elapsedMs', 'issueKey', 'note', 'result', 'status', 'variant',
+  ]);
+  assert.deepEqual(external.documents, [{
+    pageId: '970',
+    title: 'Verified 970',
+    url: null,
+    sourceFamilies: ['service_identity'],
+  }]);
+  assert.deepEqual(external.coverage, {
+    usableDocuments: 1,
+    partial: true,
+    searchIncomplete: false,
+    readBudgetTruncated: true,
+    someReadsFailed: true,
+  });
+  assert.equal(external.elapsedMs, 0.971);
+  assert.doesNotMatch(JSON.stringify(external), /Restricted procedure|Unselected runbook/);
 });
 
 test('B1 public retrieval report does not assert a relevance decision', async () => {
