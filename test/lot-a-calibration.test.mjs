@@ -17,6 +17,21 @@ function exactSection(body, heading) {
   return body.slice(start + marker.length).split('<h2>')[0];
 }
 
+function assertBatchPublication(body, expectation) {
+  const sectionNames = [...new Set(expectation.retains.map(item => item.section))];
+  assert.deepEqual(sectionNames, ['Normal operations', 'Daily checklist', 'Manual recovery']);
+  for (const { section, quote } of expectation.retains) {
+    assert.ok(htmlToPlainText(exactSection(body, section)).includes(quote), section + ': ' + quote);
+  }
+  // This check describes the authored European batch fixtures, including a paraphrase of the timed instruction.
+  const marker = '<h2>Manual recovery</h2>';
+  const start = body.indexOf(marker) + marker.length;
+  const end = start + exactSection(body, 'Manual recovery').length;
+  const activeContent = htmlToPlainText(body.slice(0, start) + body.slice(end));
+  assert.equal(/\b0?2:15\s*UTC\b/i.test(activeContent), expectation.expected === 'still-active',
+    'Timed instruction outside manual recovery');
+}
+
 test('Lot A fixture has 12 unique tickets, 40 unique pages and complete source annotations', () => {
   assert.equal(corpus.tickets.length, 12);
   assert.equal(tickets.size, 12);
@@ -26,6 +41,7 @@ test('Lot A fixture has 12 unique tickets, 40 unique pages and complete source a
     ...Array(4).fill('endpoint'), ...Array(4).fill('batch'), ...Array(4).fill('recovery'),
   ]);
   assert.equal(annotations.corpusRevision, corpus.revision);
+  assert.equal(annotations.revision, 'A-CAL-1-reviewed-1');
   assert.equal(annotations.cases.length, tickets.size);
   assert.deepEqual(new Set(annotations.cases.map(entry => entry.ticket)), tickets);
 
@@ -77,12 +93,26 @@ test('Published batch variants distinguish a moved active instruction from a com
   for (const expectation of annotations.publicationChecks) {
     const variant = revisions.get(expectation.version);
     assert.equal(variant.page, 'settlement-eu-guide');
-    for (const item of expectation.retains) {
-      assert.ok(htmlToPlainText(exactSection(variant.body, item.section)).includes(item.quote));
-    }
-    if (expectation.omits) assert.ok(!htmlToPlainText(variant.body).includes(expectation.omits));
+    assertBatchPublication(variant.body, expectation);
   }
   assert.deepEqual(annotations.publicationChecks.map(entry => entry.expected), ['still-active', 'ready-for-review']);
+});
+
+test('A rephrased timed checklist is still active and a missing recovery exception blocks review readiness', () => {
+  const [partial, complete] = annotations.publicationChecks;
+  const partialBody = corpus.publishedVariants.find(variant => variant.id === partial.version).body;
+  const completeBody = corpus.publishedVariants.find(variant => variant.id === complete.version).body;
+  const original = 'Reconcile at 02:15 UTC.';
+  const rephrased = 'Perform production reconciliation at 02:15 UTC.';
+  assertBatchPublication(partialBody.replace(original, rephrased), {
+    ...partial,
+    retains: partial.retains.map(item => item.quote === original ? { ...item, quote: rephrased } : item),
+  });
+  const reintroduced = completeBody.replace('<h2>Manual recovery</h2>',
+    '<table><tbody><tr><td>' + rephrased + '</td></tr></tbody></table><h2>Manual recovery</h2>');
+  assert.throws(() => assertBatchPublication(reintroduced, complete), /Timed instruction outside manual recovery/);
+  assert.throws(() => assertBatchPublication(completeBody.replace('Retain the 02:15 UTC check.', ''), complete),
+    /Manual recovery/);
 });
 
 test('Local B1 calibration exposes the narrative and catalogue gaps with denominators by profile', async () => {

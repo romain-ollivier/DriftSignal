@@ -1,7 +1,9 @@
 import { getAppContext } from '@forge/api';
 import { kvs } from '@forge/kvs';
 import { publishGlobal, signRealtimeToken } from '@forge/realtime';
-import { createRovoTrial, isTrialTarget, trialActor, trialConfig, TrialSourceUnavailable } from './trial.mjs';
+import {
+  createRovoTrial, isTrialTarget, trialActor, trialConfig, TrialQuestionOnly, TrialSourceUnavailable,
+} from './trial.mjs';
 
 function configuredTrial() {
   try {
@@ -19,9 +21,13 @@ const storage = {
   }),
 };
 
-const failure = error => error instanceof TrialSourceUnavailable
-  ? { ok: false, sourceUnavailable: true, message: 'Jira or Confluence sources changed or are unavailable. Run a new investigation.' }
-  : { ok: false, message: 'Rovo trial incomplete. Check the current trial and try again.' };
+function failure(error) {
+  if (error instanceof TrialSourceUnavailable) {
+    return { ok: false, sourceUnavailable: true, message: 'Jira or Confluence sources changed or are unavailable. Run a new investigation.' };
+  }
+  if (error instanceof TrialQuestionOnly) return { ok: false, message: error.message };
+  return { ok: false, message: 'Rovo trial incomplete. Check the current trial and try again.' };
+}
 
 async function checkModel() {
   const model = process.env.DRIFTSIGNAL_TRIAL_MODEL;

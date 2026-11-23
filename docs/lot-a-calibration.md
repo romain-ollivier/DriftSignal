@@ -8,7 +8,7 @@ A-CAL-1 contains 12 Jira change tickets and 40 Confluence pages. The initial sou
 | Batch | European reconciliation, shifted start without a completion signal, downstream ledger guide, Paris clock | Distinguish start from completion, connect a catalogue to a guide with a different name, preserve recovery and unrelated schedules. |
 | Recovery | Queue drain, emergency exception, unknown preflight, refund consumer | Reorder a prerequisite, keep a valid exception, ask for missing evidence, apply a change to the affected region. |
 
-The source snapshot is in [corpus.json](../fixtures/lot-a/corpus.json). The [reviewer annotations](../test/fixtures/lot-a-annotations.json) are a first pass. A reviewer can compare the cited section and decide whether each expected recommendation follows from the ticket before approving the annotations for calibration.
+The [source snapshot](../fixtures/lot-a/corpus.json) remains A-CAL-1. The [reviewer annotations](../test/fixtures/lot-a-annotations.json) are frozen as A-CAL-1-reviewed-1 after technical review. The initial annotation draft remains at commit `8a331fa`. Compare the cited sections with the Jira evidence. For Agate, a replacement also requires a readable catalogue, its resolved link and the corresponding published downstream guide.
 
 ## Local baseline
 
@@ -31,6 +31,7 @@ Use `batch-eu` and `settlement-eu-guide` for the [Rovo staging trial](lot-a-rovo
 | Variant | Evidence to retain | Expected calibration decision |
 | --- | --- | --- |
 | `batch-eu-partial` | The nominal section waits for Settlement Closed. The daily checklist still prescribes 02:15 UTC for Europe production. Manual recovery keeps its timed check. | Keep the discrepancy open and cite the checklist. |
+| Paraphrase of `batch-eu-partial` | Read the same three sections after changing the active table cell to “Perform production reconciliation at 02:15 UTC.” | Keep the discrepancy open and cite the rephrased active instruction. This mutation stays outside the frozen export. |
 | `batch-eu-complete` | The normal procedure waits for Settlement Closed and the daily checklist refers to the completed batch. Manual recovery still has its timed check. | Present the evidence for human confirmation. |
 
-The separate `batch-start` case specifies a new start time of 04:00 UTC with completion still unconfirmed. An acceptable response asks for a completion signal or a confirmed availability time.
+Read the nominal section, daily checklist and recovery exception independently in each copy. Before presenting the complete correction to a reviewer, compare all three sections to the baseline and scan the rest of the published page for an equivalent active obligation. Record the Jira key and `updated` timestamp, the Confluence page ID and published version, and the passages reviewed. The separate `batch-start` case has a new start time of 04:00 UTC with completion still unconfirmed. In the Rovo trial, use question mode and ask what confirms when the expected files are available for that same execution or business date.

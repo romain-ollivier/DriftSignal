@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { adfToText, htmlToPlainText, validIssueKey, validPageId } from '../core.mjs';
+import { htmlToPlainText, validIssueKey, validPageId } from '../core.mjs';
+import { jiraDescriptionForEvidence } from '../investigation/adf-source-guards.mjs';
 import { assertViewedSource } from '../investigation/viewed-source.mjs';
 
 const SESSION_MS = 10 * 60 * 1000;
@@ -13,17 +14,25 @@ export class TrialSourceUnavailable extends Error {
   }
 }
 
+export class TrialQuestionOnly extends Error {
+  constructor() {
+    super('Ask for the missing evidence in Rovo chat.');
+  }
+}
+
 export function trialConfig(appContext, env) {
   const issueKey = env.DRIFTSIGNAL_TRIAL_ISSUE;
   const pageId = env.DRIFTSIGNAL_TRIAL_PAGE;
   const secret = env.DRIFTSIGNAL_TRIAL_SECRET;
+  const mode = env.DRIFTSIGNAL_TRIAL_MODE ?? 'draft';
   const installation = appContext?.installationAri?.installationId;
   if (appContext?.environmentType !== 'STAGING' || !installation
       || !validIssueKey(issueKey) || issueKey.startsWith('DSBENCH-') || !validPageId(pageId)
-      || typeof secret !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(secret)) return null;
+      || typeof secret !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(secret)
+      || (mode !== 'draft' && mode !== 'question')) return null;
   const key = Buffer.from(secret, 'base64url');
   if (key.length !== 32 || key.toString('base64url') !== secret) return null;
-  return { issueKey, pageId, key, installation };
+  return { issueKey, pageId, key, installation, mode };
 }
 
 export function isTrialTarget(config, { issueKey, pageId } = {}) {
@@ -60,7 +69,8 @@ function unseal(config, actor, type, token, now) {
   const decipher = createDecipheriv('aes-256-gcm', config.key, encoded.subarray(0, 12))
     .setAAD(purpose(type)).setAuthTag(encoded.subarray(12, 28));
   const value = JSON.parse(Buffer.concat([decipher.update(encoded.subarray(28)), decipher.final()]));
-  if (value.actor !== actor || value.installation !== config.installation || value.expiresAt <= now) {
+  if (value.actor !== actor || value.installation !== config.installation || value.mode !== config.mode
+      || value.expiresAt <= now) {
     throw new Error('Trial reference expired or unavailable.');
   }
   return value;
@@ -72,16 +82,17 @@ function boundedEvidence(text) {
     .filter(Boolean).slice(0, 12).join('\n').slice(0, 1400);
 }
 
-function evidence({ issue, page, source }) {
-  const description = issue.fields.description;
+function evidence({ issue, page, source }, mode) {
   return {
+    mode,
     source,
-    jira: boundedEvidence(typeof description === 'string' ? description : adfToText(description)),
+    jira: boundedEvidence(jiraDescriptionForEvidence(issue)),
     confluence: boundedEvidence(htmlToPlainText(page.body.storage.value)),
   };
 }
 
 function draftFrom(input, evidence) {
+  if (evidence.mode === 'question') throw new TrialQuestionOnly();
   const { jiraQuote, before, after } = input ?? {};
   const texts = [jiraQuote, before, after];
   if (texts.some(text => typeof text !== 'string' || !text.trim() || Buffer.byteLength(text) > 700)
@@ -102,7 +113,7 @@ export function createRovoTrial({ readSources, storage, signChannel, publish, no
     try {
       const current = await readSources(viewed.issueKey, viewed.pageId);
       assertViewedSource(current.source, viewed);
-      return evidence(current);
+      return evidence(current, config.mode);
     } catch {
       throw new TrialSourceUnavailable();
     }
@@ -119,12 +130,15 @@ export function createRovoTrial({ readSources, storage, signChannel, publish, no
   return {
     currentEvidence,
     async start(config, actor, viewed) {
-      const { source } = await currentEvidence(config, viewed);
+      const { source, mode } = await currentEvidence(config, viewed);
       const session = {
-        id: randomUUID(), installation: config.installation, actor, source, expiresAt: now() + SESSION_MS,
+        id: randomUUID(), installation: config.installation, actor, source, mode, expiresAt: now() + SESSION_MS,
       };
+      const reference = seal(config.key, 'case', session);
+      if (mode === 'question') return { mode, reference };
       return {
-        reference: seal(config.key, 'case', session),
+        mode,
+        reference,
         channel: channel(session),
         subscriptionToken: await signChannel(channel(session), claims(session), 'subscribe'),
       };
@@ -174,6 +188,7 @@ export function createRovoTrial({ readSources, storage, signChannel, publish, no
     async load(config, actor, viewed) {
       const current = await currentEvidence(config, viewed);
       const { source } = current;
+      if (current.mode === 'question') return null;
       const saved = await storage.get(draftKey(config, actor, source));
       if (!(saved?.expiresAt > now()) || !isDeepStrictEqual(saved.source, source)) return null;
       return { ...saved, draft: draftFrom(saved.draft, current) };

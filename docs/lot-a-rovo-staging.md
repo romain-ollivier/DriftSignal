@@ -11,7 +11,7 @@ Create a disposable Jira ticket and Confluence page on the staging site. Use an 
 | Jira ticket, “European settlement reconciliation” | On separate lines, use “Service: settlement-pilot”, “Environment: production”, “Deployment status: Deployed to production”, “In production Europe, reconcile after the Settlement Closed signal.” and “In manual recovery, retain the 02:15 UTC check.” |
 | Confluence page, “Clôture comptable” | Add “Service: settlement-pilot”. Under “Normal operations”, use “Reconcile at 02:15 UTC.” Under “Manual recovery”, use “Retain the 02:15 UTC check.” |
 
-Verify that the plain service signal retrieves the page. An acceptable draft replaces the nominal instruction with a condition based on Settlement Closed in production Europe. The recovery paragraph stays valid. On a disposable copy, use a ticket with the same search signal and only a changed start time of 04:00 UTC. The expected result is a question about the completion signal. Use the two texts for the staging trial and for calibration. The full batch milestone evaluates discovery through an independently indexed catalogue on unseen data.
+Verify that the plain service signal retrieves the page. An acceptable draft replaces the nominal instruction with a condition based on Settlement Closed in production Europe and preserves the recovery paragraph. Use `batch-start` and `settlement-archive-guide` as a separate disposable pair in question mode. The Jira change confirms a 04:00 UTC start and leaves completion unresolved. Start a fresh Rovo conversation when switching pairs. The full batch milestone evaluates discovery through an independently indexed catalogue on unseen data.
 
 The [calibration corpus](lot-a-calibration.md) provides reproducible ticket and page bodies for this pair and includes the other Lot A cases.
 
@@ -24,29 +24,41 @@ Use an authenticated Forge CLI, install or upgrade the candidate in `staging` on
 | `DRIFTSIGNAL_TRIAL_ISSUE` | The synthetic ticket’s canonical Jira key. |
 | `DRIFTSIGNAL_TRIAL_PAGE` | Its synthetic Confluence page ID. |
 | `DRIFTSIGNAL_TRIAL_SECRET` | An encrypted Forge environment variable containing 32 random bytes encoded as unpadded base64url. |
+| `DRIFTSIGNAL_TRIAL_MODE` | `draft` (default) for the settlement pair. Set `question` for the `batch-start` pair. |
 | `DRIFTSIGNAL_TRIAL_MODEL` | Optional Claude model ID available on the staging installation. Configuring it enables the explicit synthetic model check. |
 
-Run `npm ci`, `npm ci --prefix static/app`, `npm test`, `npm run build`, then `forge lint -e staging` with the authenticated account. Record the exact SHA, Forge version, connected products and consent. The configuration selects one copy at a time and the code checks the Forge staging environment before any trial operation.
+Run `npm ci`, `npm ci --prefix static/app`, `npm test`, `npm run build`, then `forge lint -e staging` with the authenticated account. Record the exact SHA, corpus and annotation revisions, Forge version, site, connected products and consent. The configuration selects one pair and mode at a time. Redeploy staging after changing the variables.
 
 The model check sends a fixed JSON-format request. Record the reported model, tokens and duration. Use the configured model’s rates for Forge cost and separately record any Rovo usage visible on the tenant.
 
 ## Proof and consent
 
-1. Open the Jira investigation, expand the configured page and click **Review with Rovo**. Forge rereads both sources as the current user, compares the displayed versions and issues a ten-minute reference bound to the account and installation.
-2. The panel subscribes to a private session before opening the agent. Rovo reads bounded excerpts through its evidence action. Its draft action checks the literal “before” and Jira quotes and returns the proposed text to the panel through Forge Realtime. The event contains only an encrypted envelope. The panel rereads the sources to open it.
-3. Read the exact proposed text in Jira. A separate confirmation is required to save this text. The backend checks the account, installation, source versions and displayed content again. Forge KVS allows one draft per account and source version. Identical submissions return the existing draft.
-4. **Load saved draft** retrieves the record under the same current rights. The trial draft expires after one day. Treat the Rovo conversation as a separate history and use synthetic records throughout the trial.
+1. Open the Jira investigation, expand the configured page and click **Review with Rovo**. Forge rereads both sources as the current user, compares the displayed versions and issues a ten-minute reference bound to the account, installation and mode.
+2. In draft mode, the panel subscribes to the session before opening the agent. Rovo’s actions receive bounded excerpts and check literal Jira and Confluence quotes before returning a proposed replacement through Forge Realtime. The event carries an encrypted envelope. The panel rereads both sources to open it.
+3. In question mode, continue and finish in chat. The panel opens the agent without subscribing for an event. Forge rejects attempts to prepare a draft and the question path performs no draft storage reads or writes.
+4. In draft mode, read the exact proposed text in Jira and confirm it there. The backend checks the account, installation, source versions and displayed content again. Forge KVS allows one draft per account and source version. Identical submissions return the existing draft.
+5. **Load saved draft** retrieves the record under the same current rights. The trial draft expires after one day. Record observations of the Rovo conversation separately and use synthetic records throughout the trial.
 
 ## Acceptance on the tenant
 
 | Check | Expected result |
 | --- | --- |
-| A opens the configured pair and asks Rovo for the batch draft | The action identifies A from Forge. Rovo sees the selected ticket and page excerpts. The panel shows the exact proposal, the current passage and the supporting Jira quote. |
-| A cancels after seeing a preview, then loads the draft | No record exists for this account and source version. An event received after cancellation is ignored. Begin this check with a fresh pair version. |
-| A confirms and reloads the panel | One private record contains the exact confirmed text and current source versions. A second submission of the same confirmation returns that record. A competing different draft cannot overwrite it. |
-| A and B can read the same pair | Each profile can enter the trial. B sees no saved draft from A. The realtime delivery arrives only in the intended open panel. |
-| Revoke B’s Confluence access while B has an open trial, then repeat for Jira on a disposable copy | Rovo’s next evidence action fails. The next read or confirmation in the panel clears the current evidence and draft. No new draft is saved. Check the Rovo chat history separately. |
-| Edit the Jira ticket or publish a newer Confluence page after opening the preview | Confirmation is rejected until another investigation, and the earlier draft is absent on the new source version. |
-| Rovo disabled, channel inactive or configured model unavailable | The operator can retry from the panel. The report identifies the unavailable step, with no saved draft on the failed attempt. |
+| A and B each run both Rovo actions on the common pair while two A tabs and one B tab are open | The observed Forge actor for each action matches its operator. Only the initiating panel receives the proposal. The preview shows the exact proposed text, current passage and Jira quote. A and B can each reload their own record. |
+| B starts without access to a separate configured Confluence page, while the common pair still works | B sees no protected page details, evidence, proposal, draft or revealing count. Also run the separate DSBENCH-6 access diagnostic. |
+| A cancels while waiting, then repeat from a fresh pair version after a preview. Close or switch an investigation with a response in flight | No KVS creation. A late delivery causes no rendering and the next session opens normally. |
+| Start a new conversation for `batch-start` in question mode | The agent asks what confirms availability for that same batch. The panel is reusable with no waiting state, confirmable replacement or storage creation. |
+| A confirms a draft and reloads it. On fresh keys, confirm two distinct proposals from A’s two tabs at the same time | The observed `jiraQuote`, `before` and `after` are identical on reload, including whitespace and line breaks. One write wins for a given account and version pair. Identical retries return the same record. Both tabs can reload the winning text. |
+| Separately edit Jira, publish Confluence, revoke Jira access and revoke Confluence access | Verify each change directly before trying the next Rovo action, preview or confirmation. Each relevant reread rejects the stale or unauthorized request, clears the panel on refusal and causes no KVS creation. Reopening on current readable versions succeeds. |
+| Make a Confluence draft without publishing, and separately revoke a source after a successful save | The unpublished edit leaves the observed published version current. After revocation, **Load saved draft** fails and visible evidence clears. The previously saved storage record stays unchanged. |
+| Add a marked Jira link and a plain reference to an unreadable third page. Try a case with evidence outside the returned excerpt | The Jira and Rovo excerpts withhold the unverified link and identifying text. The bounded excerpt may need a focused question or more context. |
+| Let the reference expire, then test an unavailable Rovo or Realtime channel and the synthetic Forge model check | An expired or failed delivery saves nothing and can be retried. Capture the selected model’s identity, duration and usage as a separate result from the Rovo chat. |
 
-Save the results as separate observations for the two accounts. Live Rovo identity, realtime delivery, Forge model availability and the actual KVS guarantees require the authenticated tenant run. Local tests use substitutes for those services.
+For stale and revoked sources, try the checkpoints after the evidence action, before preview where timing is observable, and after preview before confirmation. Record when the changed version or access became visible to the tested account and when the request reread it. Repeat the private review journal and invalidation cases and replay the mixed staging and production status witness. Track review records separately from Rovo drafts. [Private review acceptance matrix](investigation-private-review-persistence.md)
+
+### Storage and identity observations
+
+1. Before each cancellation, question, refusal or concurrency check, have an authorized observer inventory the synthetic `rovo-trial:v1:` keys for the actor, pair and relevant source versions in the staging installation. The suffix is the SHA-256 of the JSON array `[installationId, accountId, issueKey, pageId, jiraUpdated, pageVersion]`, with a string page ID and a numeric page version. Include both the original and new version pairs when a source changes. Start with fresh keys or record the starting contents and counts.
+2. Confirm the observer can find a positive control from an authorized save. After the attempt, repeat the inventory on the original and new keys. Verify zero creations and no mutation for a refusal, cancellation or question. For a successful confirmation, record one creation and compare the saved triplet with the text that was confirmed. The application panel provides the operator’s result and the storage view provides the write evidence. [Forge staging app storage](https://developer.atlassian.com/platform/forge/view-app-storage/)
+3. Record the pseudonymized operator and tab, expected and observed server actor per action, versions, stage, result and timestamp. Use the available Forge trace to correlate the actor. If the trace cannot establish the actor, record the gap and add a staging-only diagnostic with the pseudonymized actor, action and outcome. Keep tokens, opaque references and private source text out of shared traces.
+
+Open Lot B after both real accounts pass, the European draft survives reload with the recovery exception intact, and the start-time case ends in a question. The receipt requires zero new disclosures, zero unauthorized creations, one winning draft per account and version pair, and zero closures without proof. Attach the observed private journal, deployment status and Forge model results. The narrative endpoint and Agate guide misses remain Lot B discovery work.

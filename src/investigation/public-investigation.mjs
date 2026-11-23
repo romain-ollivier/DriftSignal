@@ -1,6 +1,6 @@
 import { htmlToPlainText } from '../core.mjs';
 import { toPublicB1Retrieval } from '../discovery/public-retrieval-b1.mjs';
-import { linkedAdfBlocks } from './adf-source-guards.mjs';
+import { containsUnverifiedPageReference, linkedAdfBlocks } from './adf-source-guards.mjs';
 import { trustedConfluenceOrigin } from '../discovery/confluence-cql.mjs';
 
 const MAX_EXCERPT = 260;
@@ -51,12 +51,6 @@ function authorizedPageUrl(origin, pageId) {
   // The origin comes only from the successful asUser CQL gateway,
   // never the search-hit URL or a client-supplied page link.
   return trusted + '/wiki/pages/viewpage.action?pageId=' + encodeURIComponent(pageId);
-}
-
-// Jira text can mention a Confluence page that the user cannot open.
-// Never convert those Jira-only links into supposedly verified page evidence.
-function containsUnverifiedPageReference(value) {
-  return /(?:https?:\/\/\S+\.atlassian\.net\/wiki\/|\bpageId\s*=|\/wiki\/(?:spaces|pages)\/)/i.test(String(value ?? ''));
 }
 
 function publicJiraEvidence(profile, issue) {

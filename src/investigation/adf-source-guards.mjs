@@ -1,9 +1,10 @@
+import { adfToText } from '../core.mjs';
+
 /**
- * Investigation-only ADF quote guard. Do not alter the frozen B1 profiler:
- * source.path from its extracted ADF lines identifies the containing block.
+ * ADF quote guard shared by the investigation and Rovo evidence.
+ * The B1 profiler's source.path identifies the containing block.
  * A mixed block carrying a link may quote its *label* even if the target URL
- * itself was redacted. Suppress the complete mixed quote rather than guess
- * which text belongs to the unverified destination.
+ * itself was redacted. Suppress the full mixed quote.
  */
 export function linkedAdfBlocks(issue) {
   const root = issue?.fields?.description;
@@ -29,4 +30,25 @@ export function linkedAdfBlocks(issue) {
   }
   visit(root, 'description');
   return paths;
+}
+
+// Authorize a Jira reference's destination before citing the page.
+export function containsUnverifiedPageReference(value) {
+  return /(?:https?:\/\/\S+\.atlassian\.net\/wiki\/|\bpageId\s*=|\/wiki\/(?:spaces|pages)\/)/i.test(String(value ?? ''));
+}
+
+export function jiraDescriptionForEvidence(issue) {
+  const description = issue?.fields?.description;
+  const linked = linkedAdfBlocks(issue);
+  function redact(node, path) {
+    if (linked.has(path)) return { type: 'hardBreak' };
+    if (!Array.isArray(node?.content)) return node;
+    return {
+      ...node,
+      content: node.content.map((child, index) => redact(child, path + '.content[' + index + ']')),
+    };
+  }
+
+  const text = typeof description === 'string' ? description : adfToText(redact(description, 'description'));
+  return text.split(/\r?\n/).filter(line => !containsUnverifiedPageReference(line)).join('\n');
 }

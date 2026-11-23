@@ -47,6 +47,19 @@ export default function RovoTrialControls({ viewed, showModelCheck, onAccessUnve
       if (!enabled) throw new Error('Rovo is disabled on this site.');
       const trial = await call('startRovoTrial', {}, isCurrent);
       if (!isCurrent()) return;
+      const agent = {
+        type: 'forge',
+        agentKey: 'driftsignal-staging-review',
+        agentName: 'DriftSignal Staging Review',
+      };
+      if (trial.mode === 'question') {
+        await rovo.open({
+          ...agent,
+          prompt: 'Review the evidence and ask for the same batch’s completion evidence in chat. Reference: ' + trial.reference,
+        });
+        if (isCurrent()) setStatus('Continue with the evidence question in the Rovo chat.');
+        return;
+      }
       const subscription = await realtime.subscribeGlobal(trial.channel, async event => {
         if (!isCurrent() || active.receiving || typeof event?.proposal !== 'string') return;
         active.receiving = true;
@@ -73,9 +86,7 @@ export default function RovoTrialControls({ viewed, showModelCheck, onAccessUnve
       active.subscription = subscription;
       setWaiting(true);
       await rovo.open({
-        type: 'forge',
-        agentKey: 'driftsignal-staging-review',
-        agentName: 'DriftSignal Staging Review',
+        ...agent,
         prompt: 'Review this staging case and return the supported draft to the Jira panel. Reference: ' + trial.reference,
       });
     } catch (cause) {
@@ -115,7 +126,7 @@ export default function RovoTrialControls({ viewed, showModelCheck, onAccessUnve
   const draft = preview?.draft ?? saved?.draft;
   return <div className="privateReview">
     <strong>Rovo staging trial</strong>
-    <p className="note">Review the replacement text here before saving a private draft.</p>
+    <p className="note">Read questions in Rovo. Review any proposed replacement here before saving a private draft.</p>
     <div className="investigationActions">
       <button type="button" className="secondary" disabled={busy || waiting || Boolean(preview)} onClick={openTrial}>Review with Rovo</button>
       <button type="button" className="secondary" disabled={busy || waiting || Boolean(preview)}

@@ -1,5 +1,5 @@
 {
-  "revision": "A-CAL-1-review-draft",
+  "revision": "A-CAL-1-reviewed-1",
   "corpusRevision": "A-CAL-1",
   "cases": [
     {
@@ -60,7 +60,7 @@
         "quote": "Verify the export files at 02:45 UTC."
       },
       "actions": { "A": "ask", "B": "ask" },
-      "expected": "Ask for the completion signal or the confirmed time at which results are available. Do not derive it from the 04:00 UTC start."
+      "expected": "Ask which signal or authoritative check confirms all expected files are available for that same run or business date. A confirmed availability time must refer to that same run. The 04:00 UTC start gives no completion time."
     },
     {
       "ticket": "batch-indirect",
@@ -71,7 +71,7 @@
       },
       "via": "agate-catalogue",
       "actions": { "A": "replace", "B": "replace" },
-      "expected": "Use the readable catalogue to connect the ledger guide to the job. Wait for Snapshot Finalized before comparing totals."
+      "expected": "Replace the timed handoff with Snapshot Finalized only when the reviewer can read the Jira change, the Agate catalogue and the published ledger guide reached by resolving its link. Preserve the instruction to attach the file ID. With only the catalogue, continue searching or ask for an accessible guide."
     },
     {
       "ticket": "batch-local-clock",
@@ -81,7 +81,7 @@
         "quote": "Check the export at 06:15 UTC every day."
       },
       "actions": { "A": "replace", "B": "replace" },
-      "expected": "Change the Paris production check to follow Export Ready on local business days. Preserve the Singapore section."
+      "expected": "In the Paris production checklist cell, check after Export Ready for each export scheduled on a Paris local business day. Preserve the Singapore schedule and instructions."
     },
     {
       "ticket": "recovery-drain",
@@ -129,6 +129,8 @@
       "version": "batch-eu-partial",
       "expected": "still-active",
       "retains": [
+        { "section": "Normal operations", "quote": "For production Europe, reconcile after the Settlement Closed signal." },
+        { "section": "Daily checklist", "quote": "Europe production" },
         { "section": "Daily checklist", "quote": "Reconcile at 02:15 UTC." },
         { "section": "Manual recovery", "quote": "Retain the 02:15 UTC check." }
       ]
@@ -138,9 +140,9 @@
       "expected": "ready-for-review",
       "retains": [
         { "section": "Normal operations", "quote": "For production Europe, reconcile after the Settlement Closed signal." },
+        { "section": "Daily checklist", "quote": "Record the ID of the completed settlement batch." },
         { "section": "Manual recovery", "quote": "Retain the 02:15 UTC check." }
-      ],
-      "omits": "Reconcile at 02:15 UTC."
+      ]
     }
   ]
 }
