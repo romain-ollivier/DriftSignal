@@ -18,27 +18,38 @@ function excerptAround(line, needle) {
   return line.slice(start, start + MAX_EXCERPT);
 }
 
-export function evidenceFromReadablePage(page, profile) {
+export function evidenceFromReadablePage(page, profile, narrative = null) {
   const body = page?.body?.storage?.value;
   if (typeof body !== 'string' || !body.trim()) return null;
-  const lines = htmlToPlainText(body).split('\n')
-    .map(value => value.trim()).filter(Boolean).slice(0, 250);
+  const excerpts = narrative
+    ? [...body.slice(0, 64000).matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
+      .map(match => match[1])
+      .filter(value => !/<a\b|<ac:link\b|<ri:page\b/i.test(value))
+    : [body];
+  const lines = excerpts.flatMap(excerpt => htmlToPlainText(excerpt).split('\n'))
+    .map(value => value.trim())
+    .filter(value => value && (!narrative || !containsUnverifiedPageReference(value)))
+    .slice(0, 250);
   const anchors = (profile?.signals ?? [])
     .filter(signal => signal.family === 'endpoint' && signal.generic !== true)
     .map(signal => String(signal.normalizedValue ?? '').trim())
     .filter(value => value.length >= 4 && value.length <= 128);
   let line = null;
   let match = null;
-  for (const anchor of anchors) {
+  const proposalTerms = narrative?.terms.filter(term => term.kind === 'literal').map(term => term.text) ?? [];
+  for (const anchor of [...anchors, ...proposalTerms]) {
     line = lines.find(candidate => candidate.toLowerCase().includes(anchor.toLowerCase()));
     if (line) { match = anchor; break; }
   }
   if (!line) line = lines[0] ?? null;
   const n = page?.version?.number;
+  const quoteType = match
+    ? anchors.includes(match) ? 'literal_endpoint_mention' : 'literal_search_mention'
+    : line ? 'page_preview_only' : 'none';
   return {
     pageVersion: Number.isSafeInteger(n) && n > 0 ? n : null,
     quote: excerptAround(line, match),
-    quoteType: match ? 'literal_endpoint_mention' : line ? 'page_preview_only' : 'none',
+    quoteType,
   };
 }
 
@@ -90,27 +101,60 @@ function publicJiraEvidence(profile, issue) {
  * The evidence map is populated after successful asUser reads.
  * Never provide raw candidate identities or bodies in the UI.
  */
-export function toPublicInvestigation({ profile, issue, plan, retrieval, authorizedPageEvidence, scoped }) {
+export function toPublicInvestigation({ profile, issue, plan, retrieval, authorizedPageEvidence, scoped, narrative }) {
   const safe = toPublicB1Retrieval(retrieval);
   const evidence = authorizedPageEvidence ?? new Map();
   const readableDocs = safe.documents.filter(doc => evidence.has(doc.pageId));
+  const jiraEvidence = publicJiraEvidence(profile, issue);
+  const catalogueLinks = new Map();
+  if (narrative && !scoped) {
+    for (const declaration of narrative.declarations) {
+      jiraEvidence.push({
+        family: 'narrative', role: 'declaration', value: 'Selected Jira declaration',
+        extraction: 'model_selected', field: 'description',
+        path: 'excerpt line ' + declaration.line, quote: declaration.quote,
+      });
+    }
+    const readableIds = new Set(readableDocs.map(doc => doc.pageId));
+    for (const candidate of retrieval.candidates) {
+      if (!readableIds.has(candidate.pageId)) continue;
+      const link = candidate.paths?.find(path => path.kind === 'catalogue_link');
+      if (!link || !readableIds.has(link.sourcePageId)) continue;
+      const source = evidence.get(link.sourcePageId);
+      const target = evidence.get(candidate.pageId);
+      if (!target.pageVersion || source.pageVersion !== link.sourceVersion
+          || source.siteOrigin !== target.siteOrigin) continue;
+      catalogueLinks.set(candidate.pageId, {
+        pageId: link.sourcePageId, pageVersion: source.pageVersion, title: source.pageTitle,
+        url: authorizedPageUrl(source.siteOrigin, link.sourcePageId),
+        section: link.section, quote: link.quote,
+      });
+    }
+  }
   return {
     schemaVersion: '1.0',
     mode: 'READ_ONLY_INVESTIGATION',
-    engine: 'B1',
+    engine: narrative && !scoped ? 'ASSISTED' : 'B1',
+    ...(narrative && !scoped ? { narrativeStatus: narrative.status } : {}),
     issueKey: safe.issueKey,
     jiraUpdated: profile?.sourceUpdated ?? null,
     inputQuality: profile?.dataQuality?.level ?? 'insufficient',
     planStatus: plan?.status ?? 'INSUFFICIENT_SEARCH_SIGNALS',
     scope: scoped ? 'CONTROLLED_DSBMK_CORPUS' : 'STANDARD_USER_SEARCH',
     status: safe.status,
-    coverage: { ...safe.coverage, usableDocuments: readableDocs.length },
-    jiraEvidence: publicJiraEvidence(profile, issue),
+    coverage: {
+      ...safe.coverage,
+      ...(narrative && plan.coverage?.omittedNarrativeTerms
+        ? { searchIncomplete: true } : {}),
+      usableDocuments: readableDocs.length,
+    },
+    jiraEvidence,
     jiraUncertainties: profile?.context?.uncertainties ?? [],
     documents: readableDocs.map(doc => {
       const verified = evidence.get(doc.pageId);
       return {
         ...doc,
+        ...(catalogueLinks.has(doc.pageId) ? { via: catalogueLinks.get(doc.pageId) } : {}),
         title: verified.pageTitle ?? null,
         url: authorizedPageUrl(verified.siteOrigin, doc.pageId),
         contentEvidence: {

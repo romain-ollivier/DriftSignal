@@ -234,23 +234,23 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
   const selected = selectForRead(all, queries, readBudget);
   report.coverage.selectedForRead = selected.length;
   report.coverage.readBudgetTruncated = all.length > selected.length;
-  for (const candidate of selected) {
+  async function readCandidate(candidate) {
     try {
       const page = await gateway.readPage(candidate.pageId, candidate.siteId);
       candidate.readStatus = 'fetched';
       report.coverage.fetchedPages++;
+      candidate.title = page?.title ?? candidate.title;
       if (usablePageBody(page)) {
         report.coverage.usableBodies++;
         candidate.bodyStatus = 'usable';
         // Body intentionally excluded from the retrieval report; evaluation
         // can be a separate, explicitly authorized read/parse stage.
-      } else {
-        candidate.bodyStatus = 'unusable';
-        report.coverage.unusableBodies++;
-        report.execution.status = 'PARTIAL';
-        report.execution.errors.push(failure('page_body', 'UNUSABLE_BODY'));
+        return page;
       }
-      candidate.title = page?.title ?? candidate.title;
+      candidate.bodyStatus = 'unusable';
+      report.coverage.unusableBodies++;
+      report.execution.status = 'PARTIAL';
+      report.execution.errors.push(failure('page_body', 'UNUSABLE_BODY'));
     } catch {
       candidate.readStatus = 'failed';
       report.coverage.failedReads++;
@@ -261,8 +261,50 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
       candidate.title = null;
       candidate.url = null;
     }
+    return null;
   }
-  report.candidates = all.map((candidate, index) => ({
+
+  const reserveForCatalogue = typeof options.findRelatedPage === 'function' && readBudget > 1;
+  const primary = reserveForCatalogue ? selected.slice(0, readBudget - 1) : selected;
+  let link = null;
+  for (const candidate of primary) {
+    const page = await readCandidate(candidate);
+    if (reserveForCatalogue && page && !link) {
+      const related = options.findRelatedPage(page, candidate);
+      if (related?.sourcePageId === candidate.pageId && related.siteId === candidate.siteId) link = related;
+    }
+  }
+  if (reserveForCatalogue) {
+    // One remaining slot can follow a link from a readable catalogue. With
+    // no eligible relation, it goes to the next ordinary search candidate.
+    const nextSearchHit = selected[readBudget - 1];
+    let finalCandidate = nextSearchHit;
+    if (link && validPageId(link.pageId) && link.pageId !== link.sourcePageId) {
+      const relatedKey = link.siteId + ':' + link.pageId;
+      const existing = candidates.get(relatedKey);
+      if (!existing || existing.readStatus === 'not_attempted' || existing.bodyStatus === 'usable') {
+        add(link.siteId, link.pageId, null, null, {
+          kind: 'catalogue_link',
+          families: ['catalogue_link'],
+          sourcePageId: link.sourcePageId,
+          sourceVersion: link.sourceVersion,
+          section: link.section,
+          quote: link.quote,
+        });
+        const related = candidates.get(relatedKey);
+        if (related.readStatus === 'not_attempted') finalCandidate = related;
+      }
+    }
+    if (finalCandidate) {
+      if (nextSearchHit) nextSearchHit.selectionRank = null;
+      finalCandidate.selectionRank = primary.length + 1;
+      await readCandidate(finalCandidate);
+    }
+    report.coverage.uniqueCandidates = candidates.size;
+    report.coverage.selectedForRead = primary.length + Number(Boolean(finalCandidate));
+    report.coverage.readBudgetTruncated = candidates.size > report.coverage.selectedForRead;
+  }
+  report.candidates = [...candidates.values()].map((candidate, index) => ({
     ...candidate,
     mergeRank: index + 1,
   }));

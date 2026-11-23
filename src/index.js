@@ -1,5 +1,5 @@
 import ResolverModule from '@forge/resolver';
-import api, { route } from '@forge/api';
+import api, { getAppContext, route } from '@forge/api';
 import { scanDrift } from './scan.mjs';
 import { requireOk } from './http.mjs';
 import { validPageId } from './core.mjs';
@@ -9,6 +9,9 @@ import { validIssueKey } from './core.mjs';
 import { profileJiraChange } from './discovery/change-profiler.mjs';
 import { planDiscoveryQueries } from './discovery/query-planner.mjs';
 import { runB1Retrieval } from './discovery/retrieval-b1.mjs';
+import { addNarrativeQueries, profileNarrative } from './discovery/narrative-profile.mjs';
+import { createNarrativeProposer } from './discovery/narrative-forge.mjs';
+import { findCatalogueLink } from './discovery/catalogue-link.mjs';
 import { toPublicB1Retrieval } from './discovery/public-retrieval-b1.mjs';
 import { cqlFromIntent, normalizeCqlResponse, resolveDirectPage } from './discovery/confluence-cql.mjs';
 import { LIVE_BENCHMARK, isBenchmarkIssueKey, scopedBenchmarkCql } from './benchmark/live-scope.mjs';
@@ -143,19 +146,27 @@ resolver.define('scanB1', async ({ payload }) => {
   }
 });
 
-// Read-only investigation path. The B1 engine, planner and retrieval module
-// are unchanged; this is a distinct, user-authorized presentation of evidence.
-// The frozen DSBENCH tickets remain server-scoped to the benchmark corpus.
+// DSBENCH stays on the historical, scoped investigation path.
 resolver.define('startInvestigation', async ({ payload }) => {
   try {
     if (!validIssueKey(payload?.issueKey)) throw new Error('Invalid issue key.');
     const issue = await gateway.readIssue(payload.issueKey);
     const profile = profileJiraChange(issue);
     const scoped = investigationScope(payload.issueKey, issue);
-    const plan = planDiscoveryQueries(profile, {
+    const model = process.env.DRIFTSIGNAL_DISCOVERY_MODEL?.trim();
+    const assisted = Boolean(model && !scoped && getAppContext()?.environmentType === 'STAGING');
+    const basePlan = planDiscoveryQueries(profile, {
       maxCqlQueries: scoped ? LIVE_BENCHMARK.maxCqlCalls : 4,
-      maxDirectLinks: scoped ? 0 : 5,
+      maxDirectLinks: scoped ? 0 : assisted ? 2 : 5,
     });
+    const narrative = assisted ? await profileNarrative(issue, createNarrativeProposer({
+      model,
+      chat: async request => {
+        const { chat } = await import('@forge/llm');
+        return chat(request);
+      },
+    })) : null;
+    const plan = narrative ? addNarrativeQueries(basePlan, narrative) : basePlan;
     const authorizedPageEvidence = new Map();
     const readGateway = createB1Gateway({ scoped });
     const retrieval = await runB1Retrieval(plan, {
@@ -174,7 +185,7 @@ resolver.define('startInvestigation', async ({ payload }) => {
             return { results: data.results, next: data?._links?.next || data?.next || null };
           },
         });
-        const excerpt = evidenceFromReadablePage(page, profile);
+        const excerpt = evidenceFromReadablePage(page, profile, narrative);
         authorizedPageEvidence.set(String(pageId), {
           ...(excerpt ?? {}),
           pageTitle: verified.pageTitle,
@@ -186,9 +197,10 @@ resolver.define('startInvestigation', async ({ payload }) => {
       maxCqlCalls: scoped ? LIVE_BENCHMARK.maxCqlCalls : 4,
       readBudget: scoped ? LIVE_BENCHMARK.readBudget : 10,
       searchLimit: scoped ? LIVE_BENCHMARK.searchLimit : 20,
+      ...(assisted ? { findRelatedPage: findCatalogueLink } : {}),
     });
     const report = toPublicInvestigation({
-      profile, issue, plan, retrieval, authorizedPageEvidence, scoped,
+      profile, issue, plan, retrieval, authorizedPageEvidence, scoped, narrative,
     });
     return {
       ok: true,
@@ -196,7 +208,7 @@ resolver.define('startInvestigation', async ({ payload }) => {
         ...report,
         documents: report.documents.map(document => ({
           ...document,
-          ...rovoTrial.flags({ issueKey: report.issueKey, pageId: document.pageId }),
+          ...(assisted ? {} : rovoTrial.flags({ issueKey: report.issueKey, pageId: document.pageId })),
         })),
       },
     };
