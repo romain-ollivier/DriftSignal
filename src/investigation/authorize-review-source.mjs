@@ -6,7 +6,7 @@ import { isBenchmarkIssueKey, LIVE_BENCHMARK } from '../benchmark/live-scope.mjs
  * All injected calls MUST be performed as the invoking Atlassian user.
  * The browser supplies only issueKey and pageId, never versions or actor.
  */
-export async function authorizeReviewSource({
+export async function readAuthorizedReviewSources({
   issueKey, pageId, readIssue, readPage, readAncestors,
 }) {
   if (!validIssueKey(issueKey) || !validPageId(pageId)) {
@@ -52,9 +52,17 @@ export async function authorizeReviewSource({
   }
 
   return {
-    issueKey,
-    pageId: String(pageId),
-    jiraUpdated: issue.fields.updated,
-    pageVersion: page.version.number,
+    source: {
+      issueKey,
+      pageId: String(pageId),
+      jiraUpdated: issue.fields.updated,
+      pageVersion: page.version.number,
+    },
+    issue,
+    page,
   };
+}
+
+export async function authorizeReviewSource(options) {
+  return (await readAuthorizedReviewSources(options)).source;
 }

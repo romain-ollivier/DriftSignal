@@ -16,10 +16,11 @@ import { toPublicLiveBenchmark } from './benchmark/public-live-report.mjs';
 import { evidenceFromReadablePage, toPublicInvestigation } from './investigation/public-investigation.mjs';
 import { investigationScope } from './investigation/scope.mjs';
 import { authorizeInvestigationPage } from './investigation/authorize-investigation-page.mjs';
-import { authorizeReviewSource } from './investigation/authorize-review-source.mjs';
+import { authorizeReviewSource, readAuthorizedReviewSources } from './investigation/authorize-review-source.mjs';
 import { createPrivateReviewJournal } from './investigation/review-journal.mjs';
 import { privateReviewStorage } from './investigation/forge-kvs-storage.mjs';
 import { assertViewedSource } from './investigation/viewed-source.mjs';
+import { createForgeRovoTrial } from './rovo/trial-forge.mjs';
 
 const Resolver = ResolverModule.default ?? ResolverModule;
 const resolver = new Resolver();
@@ -186,11 +187,18 @@ resolver.define('startInvestigation', async ({ payload }) => {
       readBudget: scoped ? LIVE_BENCHMARK.readBudget : 10,
       searchLimit: scoped ? LIVE_BENCHMARK.searchLimit : 20,
     });
+    const report = toPublicInvestigation({
+      profile, issue, plan, retrieval, authorizedPageEvidence, scoped,
+    });
     return {
       ok: true,
-      data: toPublicInvestigation({
-        profile, issue, plan, retrieval, authorizedPageEvidence, scoped,
-      }),
+      data: {
+        ...report,
+        documents: report.documents.map(document => ({
+          ...document,
+          ...rovoTrial.flags({ issueKey: report.issueKey, pageId: document.pageId }),
+        })),
+      },
     };
   } catch {
     // Never reveal unread or unauthorized page identities through errors.
@@ -202,21 +210,25 @@ resolver.define('startInvestigation', async ({ payload }) => {
 // Source versions are freshly read asUser; the browser cannot attest them.
 const reviewJournal = createPrivateReviewJournal(privateReviewStorage);
 
-async function currentAuthorizedReviewSource(issueKey, pageId) {
-  return authorizeReviewSource({
-    issueKey, pageId,
-    readIssue: key => gateway.readIssue(key),
-    readPage: id => gateway.readPage(id),
-    async readAncestors(id) {
-      const response = await api.asUser().requestConfluence(
-        route`/wiki/api/v2/pages/${id}/ancestors?limit=100`,
-        { headers: { Accept: 'application/json' } },
-      );
-      const data = await requireOk(response, 'Confluence ancestors');
-      return { results: data.results, next: data?._links?.next || data?.next || null };
-    },
-  });
-}
+const reviewSourceGateway = {
+  readIssue: key => gateway.readIssue(key),
+  readPage: id => gateway.readPage(id),
+  async readAncestors(id) {
+    const response = await api.asUser().requestConfluence(
+      route`/wiki/api/v2/pages/${id}/ancestors?limit=100`,
+      { headers: { Accept: 'application/json' } },
+    );
+    const data = await requireOk(response, 'Confluence ancestors');
+    return { results: data.results, next: data?._links?.next || data?.next || null };
+  },
+};
+
+const currentAuthorizedReviewSource = (issueKey, pageId) =>
+  authorizeReviewSource({ ...reviewSourceGateway, issueKey, pageId });
+
+const rovoTrial = createForgeRovoTrial((issueKey, pageId) =>
+  readAuthorizedReviewSources({ ...reviewSourceGateway, issueKey, pageId }));
+rovoTrial.register(resolver);
 function authenticatedReviewActor(context) {
   if (typeof context?.accountId !== 'string' || !context.accountId.trim() ||
       context.accountType === 'anonymous') {
@@ -326,4 +338,6 @@ resolver.define('scanBenchmarkB1', async ({ payload }) => {
 });
 
 export const handler = resolver.getDefinitions();
+export const rovoTrialEvidence = rovoTrial.readEvidence;
+export const rovoTrialDraft = rovoTrial.prepareDraft;
 

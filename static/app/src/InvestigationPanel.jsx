@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { invoke, router } from '@forge/bridge';
 import PrivateReviewControls from './PrivateReviewControls.jsx';
+import RovoTrialControls from './RovoTrialControls.jsx';
 
 /**
  * MVP 1: read-only investigation; does not save decisions, classify drift,
@@ -125,6 +126,11 @@ export default function InvestigationPanel({ issueKey, onAccessUnverified }) {
                 jiraUpdated={report.jiraUpdated}
                 pageVersion={doc.contentEvidence?.pageVersion ?? null}
                 onAccessUnverified={() => invalidateSourceEvidence(report.clientRunId)} />
+              {doc.rovoTrial && <RovoTrialControls
+                viewed={{ issueKey: report.issueKey, pageId: doc.pageId,
+                  jiraUpdated: report.jiraUpdated, pageVersion: doc.contentEvidence?.pageVersion }}
+                showModelCheck={doc.rovoTrialModel}
+                onAccessUnverified={() => invalidateSourceEvidence(report.clientRunId)} />}
             </div>}
           </div>)}
       </div>

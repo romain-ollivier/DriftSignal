@@ -1,0 +1,182 @@
+import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import { adfToText, htmlToPlainText, validIssueKey, validPageId } from '../core.mjs';
+import { assertViewedSource } from '../investigation/viewed-source.mjs';
+
+const SESSION_MS = 10 * 60 * 1000;
+const DRAFT_MS = 24 * 60 * 60 * 1000;
+const MAX_TOKEN = 8192;
+
+export class TrialSourceUnavailable extends Error {
+  constructor() {
+    super('Recheck the current Jira and Confluence sources.');
+  }
+}
+
+export function trialConfig(appContext, env) {
+  const issueKey = env.DRIFTSIGNAL_TRIAL_ISSUE;
+  const pageId = env.DRIFTSIGNAL_TRIAL_PAGE;
+  const secret = env.DRIFTSIGNAL_TRIAL_SECRET;
+  const installation = appContext?.installationAri?.installationId;
+  if (appContext?.environmentType !== 'STAGING' || !installation
+      || !validIssueKey(issueKey) || issueKey.startsWith('DSBENCH-') || !validPageId(pageId)
+      || typeof secret !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(secret)) return null;
+  const key = Buffer.from(secret, 'base64url');
+  if (key.length !== 32 || key.toString('base64url') !== secret) return null;
+  return { issueKey, pageId, key, installation };
+}
+
+export function isTrialTarget(config, { issueKey, pageId } = {}) {
+  return Boolean(config && issueKey === config.issueKey && pageId === config.pageId);
+}
+
+export function trialActor(context) {
+  const direct = context?.accountId;
+  const principal = context?.principal?.accountId;
+  const actor = direct ?? principal;
+  if (typeof actor !== 'string' || !actor.trim() || actor.length > 200
+      || context?.accountType === 'anonymous' || (direct && principal && direct !== principal)) {
+    throw new Error('An authenticated reviewer is required.');
+  }
+  return actor;
+}
+
+const purpose = type => Buffer.from('driftsignal:rovo-trial:v1:' + type);
+
+function seal(key, type, data) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', key, iv).setAAD(purpose(type));
+  const encrypted = Buffer.concat([cipher.update(JSON.stringify(data), 'utf8'), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64url');
+}
+
+function unseal(config, actor, type, token, now) {
+  if (!config || typeof token !== 'string' || token.length > MAX_TOKEN
+      || !/^[A-Za-z0-9_-]+$/.test(token)) throw new Error('Invalid trial reference.');
+  const encoded = Buffer.from(token, 'base64url');
+  if (encoded.length <= 28 || encoded.toString('base64url') !== token) {
+    throw new Error('Invalid trial reference.');
+  }
+  const decipher = createDecipheriv('aes-256-gcm', config.key, encoded.subarray(0, 12))
+    .setAAD(purpose(type)).setAuthTag(encoded.subarray(12, 28));
+  const value = JSON.parse(Buffer.concat([decipher.update(encoded.subarray(28)), decipher.final()]));
+  if (value.actor !== actor || value.installation !== config.installation || value.expiresAt <= now) {
+    throw new Error('Trial reference expired or unavailable.');
+  }
+  return value;
+}
+
+function boundedEvidence(text) {
+  return text.split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean).slice(0, 12).join('\n').slice(0, 1400);
+}
+
+function evidence({ issue, page, source }) {
+  const description = issue.fields.description;
+  return {
+    source,
+    jira: boundedEvidence(typeof description === 'string' ? description : adfToText(description)),
+    confluence: boundedEvidence(htmlToPlainText(page.body.storage.value)),
+  };
+}
+
+function draftFrom(input, evidence) {
+  const { jiraQuote, before, after } = input ?? {};
+  const texts = [jiraQuote, before, after];
+  if (texts.some(text => typeof text !== 'string' || !text.trim() || Buffer.byteLength(text) > 700)
+      || !evidence.jira.includes(jiraQuote) || !evidence.confluence.includes(before)
+      || before.trim() === after.trim()) throw new Error('A replacement and literal source quotes are required.');
+  return { jiraQuote, before, after };
+}
+
+function draftKey(config, actor, source) {
+  const identity = [config.installation, actor, source.issueKey, source.pageId,
+    source.jiraUpdated, source.pageVersion];
+  return 'rovo-trial:v1:' + createHash('sha256').update(JSON.stringify(identity)).digest('hex');
+}
+
+export function createRovoTrial({ readSources, storage, signChannel, publish, now = Date.now }) {
+  async function currentEvidence(config, viewed) {
+    if (!isTrialTarget(config, viewed)) throw new TrialSourceUnavailable();
+    try {
+      const current = await readSources(viewed.issueKey, viewed.pageId);
+      assertViewedSource(current.source, viewed);
+      return evidence(current);
+    } catch {
+      throw new TrialSourceUnavailable();
+    }
+  }
+
+  function channel(session) {
+    return 'driftsignal-rovo-' + session.id;
+  }
+
+  function claims(session) {
+    return { session: session.id, installation: session.installation, actor: session.actor };
+  }
+
+  return {
+    currentEvidence,
+    async start(config, actor, viewed) {
+      const { source } = await currentEvidence(config, viewed);
+      const session = {
+        id: randomUUID(), installation: config.installation, actor, source, expiresAt: now() + SESSION_MS,
+      };
+      return {
+        reference: seal(config.key, 'case', session),
+        channel: channel(session),
+        subscriptionToken: await signChannel(channel(session), claims(session), 'subscribe'),
+      };
+    },
+    async readEvidence(config, actor, reference) {
+      const session = unseal(config, actor, 'case', reference, now());
+      return currentEvidence(config, session.source);
+    },
+    async prepare(config, actor, input) {
+      const session = unseal(config, actor, 'case', input?.reference, now());
+      const current = await currentEvidence(config, session.source);
+      const draft = draftFrom(input, current);
+      const proposal = seal(config.key, 'proposal', { ...session, draft });
+      const token = await signChannel(channel(session), claims(session), 'publish');
+      await publish(channel(session), { proposal }, token);
+    },
+    async preview(config, actor, viewed, proposal) {
+      const incoming = unseal(config, actor, 'proposal', proposal, now());
+      const current = await currentEvidence(config, viewed);
+      assertViewedSource(current.source, incoming.source);
+      return {
+        source: current.source,
+        draft: draftFrom(incoming.draft, current),
+        confirmation: seal(config.key, 'confirmation', incoming),
+      };
+    },
+    async save(config, actor, viewed, confirmation, displayedDraft) {
+      const incoming = unseal(config, actor, 'confirmation', confirmation, now());
+      const current = await currentEvidence(config, viewed);
+      assertViewedSource(current.source, incoming.source);
+      const draft = draftFrom(incoming.draft, current);
+      if (!isDeepStrictEqual(displayedDraft, draft)) throw new Error('Review the exact proposed text first.');
+
+      const key = draftKey(config, actor, current.source);
+      const record = { source: current.source, draft, expiresAt: now() + DRAFT_MS };
+      try {
+        await storage.putNew(key, record);
+        return record;
+      } catch (error) {
+        // Resolve a duplicate submit or an uncertain write without overwriting the winner.
+        const saved = await storage.get(key);
+        if (saved?.expiresAt > now() && isDeepStrictEqual(saved.source, current.source)
+            && isDeepStrictEqual(saved.draft, draft)) return saved;
+        throw error;
+      }
+    },
+    async load(config, actor, viewed) {
+      const current = await currentEvidence(config, viewed);
+      const { source } = current;
+      const saved = await storage.get(draftKey(config, actor, source));
+      if (!(saved?.expiresAt > now()) || !isDeepStrictEqual(saved.source, source)) return null;
+      return { ...saved, draft: draftFrom(saved.draft, current) };
+    },
+  };
+}

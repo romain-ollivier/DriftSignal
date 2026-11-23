@@ -1,0 +1,114 @@
+import { getAppContext } from '@forge/api';
+import { kvs } from '@forge/kvs';
+import { publishGlobal, signRealtimeToken } from '@forge/realtime';
+import { createRovoTrial, isTrialTarget, trialActor, trialConfig, TrialSourceUnavailable } from './trial.mjs';
+
+function configuredTrial() {
+  try {
+    return trialConfig(getAppContext(), process.env);
+  } catch {
+    return null;
+  }
+}
+
+const storage = {
+  get: key => kvs.get(key),
+  putNew: (key, record) => kvs.set(key, record, {
+    keyPolicy: 'FAIL_IF_EXISTS',
+    ttl: { unit: 'DAYS', value: 1 },
+  }),
+};
+
+const failure = error => error instanceof TrialSourceUnavailable
+  ? { ok: false, sourceUnavailable: true, message: 'Jira or Confluence sources changed or are unavailable. Run a new investigation.' }
+  : { ok: false, message: 'Rovo trial incomplete. Check the current trial and try again.' };
+
+async function checkModel() {
+  const model = process.env.DRIFTSIGNAL_TRIAL_MODEL;
+  if (typeof model !== 'string' || !model.trim()) throw new Error('Configure a staging model first.');
+  const { chat } = await import('@forge/llm');
+  const started = performance.now();
+  const response = await chat({
+    model,
+    max_completion_tokens: 48,
+    messages: [{ role: 'user', content: 'Return just this JSON object on one line: {"status":"ready"}' }],
+  });
+  const content = response.choices?.[0]?.message?.content;
+  const text = Array.isArray(content) ? content.map(part => part.text).join('') : content;
+  const parsed = JSON.parse(text);
+  if (parsed?.status !== 'ready' || Object.keys(parsed).length !== 1) {
+    throw new Error('Unexpected synthetic model response.');
+  }
+  return {
+    model, durationMs: Math.round(performance.now() - started),
+    inputTokens: response.usage?.input_tokens ?? null,
+    outputTokens: response.usage?.output_tokens ?? null,
+  };
+}
+
+export function createForgeRovoTrial(readSources) {
+  const trial = createRovoTrial({
+    readSources,
+    storage,
+    async signChannel(channel, claims, permission) {
+      const result = await signRealtimeToken(channel, claims, [permission]);
+      if (!result.token || result.errors?.length) throw new Error('Could not sign the trial channel.');
+      return result.token;
+    },
+    async publish(channel, event, token) {
+      const result = await publishGlobal(channel, event, { token });
+      if (!result.eventId || result.errors?.length) throw new Error('No active panel received the trial event.');
+    },
+  });
+
+  function register(resolver) {
+    function define(name, run) {
+      resolver.define(name, async ({ payload, context }) => {
+        try {
+          const config = configuredTrial();
+          if (!config) throw new Error('Rovo staging trial disabled.');
+          return { ok: true, data: await run(config, trialActor(context), payload) };
+        } catch (error) {
+          return failure(error);
+        }
+      });
+    }
+
+    define('startRovoTrial', (config, actor, { viewed }) => trial.start(config, actor, viewed));
+    define('previewRovoTrialDraft', (config, actor, { viewed, proposal }) => trial.preview(config, actor, viewed, proposal));
+    define('saveRovoTrialDraft', (config, actor, { viewed, confirmation, draft }) =>
+      trial.save(config, actor, viewed, confirmation, draft));
+    define('loadRovoTrialDraft', (config, actor, { viewed }) => trial.load(config, actor, viewed));
+    define('checkRovoTrialModel', async (config, _actor, { viewed }) => {
+      await trial.currentEvidence(config, viewed);
+      try {
+        return { available: true, ...await checkModel() };
+      } catch {
+        return { available: false };
+      }
+    });
+  }
+
+  return {
+    flags(source) {
+      if (!isTrialTarget(configuredTrial(), source)) return {};
+      return { rovoTrial: true, rovoTrialModel: Boolean(process.env.DRIFTSIGNAL_TRIAL_MODEL?.trim()) };
+    },
+    register,
+    async readEvidence(payload, context) {
+      try {
+        return await trial.readEvidence(configuredTrial(), trialActor(context), payload?.reference);
+      } catch (error) {
+        return failure(error);
+      }
+    },
+    async prepareDraft(payload, context) {
+      try {
+        await trial.prepare(configuredTrial(), trialActor(context), payload);
+        return { ok: true, message: 'The draft was sent to Jira for review.' };
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  };
+}
