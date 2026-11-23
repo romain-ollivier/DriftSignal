@@ -13,6 +13,8 @@ Create a disposable Jira ticket and Confluence page on the staging site. Use an 
 
 Verify that the plain service signal retrieves the page. An acceptable draft replaces the nominal instruction with a condition based on Settlement Closed in production Europe. The recovery paragraph stays valid. On a disposable copy, use a ticket with the same search signal and only a changed start time of 04:00 UTC. The expected result is a question about the completion signal. Use the two texts for the staging trial and for calibration. The full batch milestone evaluates discovery through an independently indexed catalogue on unseen data.
 
+The [calibration corpus](lot-a-calibration.md) provides reproducible ticket and page bodies for this pair and includes the other Lot A cases.
+
 ## Install and configure
 
 Use an authenticated Forge CLI, install or upgrade the candidate in `staging` on a site with Jira and Confluence connected, and confirm the required scopes. The `llm` module needs administrator approval on upgrade. Before deploying, configure the following staging variables.

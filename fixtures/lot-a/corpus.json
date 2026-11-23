@@ -1,0 +1,367 @@
+{
+  "revision": "A-CAL-1",
+  "tickets": [
+    {
+      "id": "endpoint-retired",
+      "family": "endpoint",
+      "summary": "Production dispatch moves to the new carrier route",
+      "description": [
+        "Service: waybill-edge",
+        "Environment: production",
+        "Old endpoint: /dispatch/v1/labels",
+        "New endpoint: /dispatch/v2/labels",
+        "Deployment status: Deployed to production",
+        "After the carrier cutover, /dispatch/v1/labels is closed for normal production traffic. The isolated reversal drill can still use it."
+      ]
+    },
+    {
+      "id": "endpoint-staging",
+      "family": "endpoint",
+      "summary": "Routing cutover rehearsal in staging",
+      "description": [
+        "Service: north-routing",
+        "Environment: staging",
+        "Old endpoint: /routing/v2/quote",
+        "New endpoint: /routing/v3/quote",
+        "Deployment status: Deployed to staging",
+        "Production stays on /routing/v2/quote until the network change is approved."
+      ]
+    },
+    {
+      "id": "endpoint-narrative",
+      "family": "endpoint",
+      "summary": "Support for new archive receipt contract",
+      "description": [
+        "The archive workers now send receipts to /archive/v4/receipts in production.",
+        "We still need partner confirmation on whether the old route /archive/v3/receipts is disabled or will continue to accept requests during the overlap."
+      ]
+    },
+    {
+      "id": "endpoint-restricted",
+      "family": "endpoint",
+      "summary": "Private treasury operator migration",
+      "description": [
+        "Service: amber-clearing",
+        "Environment: production",
+        "Old endpoint: /clearing/v1/window",
+        "New endpoint: /clearing/v2/window",
+        "Deployment status: Deployed to production",
+        "The old window route was disabled for production operators after the migration."
+      ]
+    },
+    {
+      "id": "batch-eu",
+      "family": "batch",
+      "summary": "European settlement reconciliation",
+      "description": [
+        "Service: settlement-pilot",
+        "Environment: production",
+        "Deployment status: Deployed to production",
+        "In production Europe, reconcile after the Settlement Closed signal.",
+        "In manual recovery, retain the 02:15 UTC check."
+      ]
+    },
+    {
+      "id": "batch-start",
+      "family": "batch",
+      "summary": "Shift the settlement archive start time",
+      "description": [
+        "Service: settlement-archive",
+        "Environment: production",
+        "Deployment status: Deployed to production",
+        "The batch now starts at 04:00 UTC. The completion signal and expected duration are still being confirmed."
+      ]
+    },
+    {
+      "id": "batch-indirect",
+      "family": "batch",
+      "summary": "Release the snapshot handoff on completion",
+      "description": [
+        "Service: agate-sweep",
+        "Environment: production",
+        "Deployment status: Deployed to production",
+        "The ledger team must now wait for Snapshot Finalized before comparing the exported totals. The time-based handoff was retired."
+      ]
+    },
+    {
+      "id": "batch-local-clock",
+      "family": "batch",
+      "summary": "Switch export to the Paris operations calendar",
+      "description": [
+        "Service: carrier-billing",
+        "Environment: production",
+        "Deployment status: Deployed to production",
+        "For Paris billing, the invoice export begins at 06:00 Europe/Paris on local business days. The repeatable operator check is after the Export Ready event.",
+        "The Singapore export and its runbook keep their existing schedule."
+      ]
+    },
+    {
+      "id": "recovery-drain",
+      "family": "recovery",
+      "summary": "Require queue drain before order replay recovery",
+      "description": [
+        "Service: order-replay",
+        "Environment: production",
+        "Deployment status: Deployed to production",
+        "Before any normal worker restart, stop intake and wait for the queue depth to reach zero. Restart only after the drain is complete."
+      ]
+    },
+    {
+      "id": "recovery-exception",
+      "family": "recovery",
+      "summary": "Clarify emergency restart exception",
+      "description": [
+        "Service: violet-worker",
+        "Environment: production",
+        "Deployment status: Deployed to production",
+        "Normal recovery requires draining the queue. In a declared emergency, immediate restart remains authorized if the affected region reports zero queued work."
+      ]
+    },
+    {
+      "id": "recovery-conflict",
+      "family": "recovery",
+      "summary": "Clarify the consumer preflight requirement",
+      "description": [
+        "Service: coral-stream",
+        "Environment: production",
+        "Deployment status: Deployed to production",
+        "Operations note: run the consistency preflight before restarting the consumer.",
+        "Release note: preflight can be skipped for verified clean partitions. It remains unclear which evidence establishes a clean partition."
+      ]
+    },
+    {
+      "id": "recovery-consumer",
+      "family": "recovery",
+      "summary": "Update refund consumer reconciliation after ledger promotion",
+      "description": [
+        "Service: refund-ledger",
+        "Environment: production",
+        "Deployment status: Deployed to production",
+        "After promoting the replacement ledger, refund settlement must verify the account snapshot age before submitting any replay.",
+        "This preflight applies in Europe. Americas retains its reconciliation procedure."
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "id": "dispatch-runbook",
+      "title": "Gestion des étiquettes de transport",
+      "body": "<p>Service: waybill-edge</p><h2>Normal operations</h2><p>Send dispatch label requests to /dispatch/v1/labels.</p><h2>Reversal drill</h2><p>Use /dispatch/v1/labels only in the isolated reversal drill.</p>"
+    },
+    {
+      "id": "dispatch-catalogue",
+      "title": "Transport systems ownership",
+      "body": "<p>Platform Dispatch owns waybill-edge and gets paged if normal label traffic fails.</p>"
+    },
+    {
+      "id": "dispatch-api-archive",
+      "title": "Archive des contrats transport",
+      "body": "<h2>Historical notes</h2><p>The 2025 client contract used /dispatch/v1/labels before the carrier cutover.</p>"
+    },
+    {
+      "id": "routing-live-guide",
+      "title": "Delivery quote on-call procedure",
+      "body": "<p>Service: north-routing</p><h2>Production</h2><p>Use /routing/v2/quote for live delivery quotes.</p><h2>Staging</h2><p>Use /routing/v3/quote during the rehearsal.</p>"
+    },
+    {
+      "id": "routing-release-notes",
+      "title": "Notes de la répétition réseau",
+      "body": "<p>The north-routing sandbox exercises /routing/v3/quote before the production change window opens.</p>"
+    },
+    {
+      "id": "routing-historical-poc",
+      "title": "Quote sandbox experiment",
+      "body": "<p>A historical proposal for /routing/v3/quote used sample street names in a local prototype.</p>"
+    },
+    {
+      "id": "archive-partner-guide",
+      "title": "Réception des écritures déposées",
+      "body": "<h2>Receipt intake</h2><p>Send partner receipts to /archive/v3/receipts.</p><h2>Background</h2><p>External partners may roll out the new contract at different times.</p>"
+    },
+    {
+      "id": "archive-schema",
+      "title": "Receipt format reference",
+      "body": "<p>The receipt schema adds a batch reference on /archive/v4/receipts. This record describes the message fields.</p>"
+    },
+    {
+      "id": "archive-training",
+      "title": "Demonstration receipt payloads",
+      "body": "<p>Training dataset for sample receipts generated using an offline archive viewer.</p>"
+    },
+    {
+      "id": "clearing-private-guide",
+      "title": "Amber Treasury Window Procedure",
+      "readProfiles": ["A"],
+      "body": "<p>Service: amber-clearing</p><h2>Open the window</h2><p>Start the production window via /clearing/v1/window.</p>"
+    },
+    {
+      "id": "clearing-public-overview",
+      "title": "Clearing ownership overview",
+      "body": "<p>amber-clearing belongs to Treasury Platform. Escalate production changes to the on-call lead.</p>"
+    },
+    {
+      "id": "clearing-mock-guide",
+      "title": "Clearing simulation in training",
+      "body": "<p>The amber-clearing exercise sends a fake window request to a local sandbox.</p>"
+    },
+    {
+      "id": "settlement-eu-guide",
+      "title": "Clôture comptable",
+      "body": "<p>Service: settlement-pilot</p><h2>Normal operations</h2><p>Reconcile at 02:15 UTC.</p><h2>Manual recovery</h2><p>Retain the 02:15 UTC check.</p>"
+    },
+    {
+      "id": "settlement-pilot-register",
+      "title": "Registre des signaux de règlement",
+      "body": "<p>The settlement-pilot service publishes Settlement Closed after posting its last European record. A start signal can appear before posting begins.</p>"
+    },
+    {
+      "id": "settlement-emea-training",
+      "title": "Atelier de formation au rapprochement",
+      "body": "<p>The training version of settlement-pilot uses a dummy Settlement Closed event at fixed times.</p>"
+    },
+    {
+      "id": "settlement-archive-guide",
+      "title": "Settled statements delivery check",
+      "body": "<p>Service: settlement-archive</p><h2>Operator check</h2><p>Verify the export files at 02:45 UTC.</p><h2>On failure</h2><p>Check the exporter status and record the last completed batch ID.</p>"
+    },
+    {
+      "id": "settlement-archive-calendar",
+      "title": "Planning du job d’archivage",
+      "body": "<p>settlement-archive starts at 04:00 UTC. This page lists the start slot and ownership.</p>"
+    },
+    {
+      "id": "settlement-archive-baseline",
+      "title": "Historique des exports de règlement",
+      "body": "<p>Archive of old settlement-archive start times from past operations windows.</p>"
+    },
+    {
+      "id": "agate-catalogue",
+      "title": "Agate downstream catalogue",
+      "body": "<p>Service: agate-sweep</p><h2>Downstream consumers</h2><p>The ledger team validates totals using the guide Rapprochement de fin de journée.</p>"
+    },
+    {
+      "id": "agate-dependent-guide",
+      "title": "Rapprochement de fin de journée",
+      "body": "<h2>Ledger operator checks</h2><p>Compare the exported totals at 18:10 UTC.</p><h2>Evidence</h2><p>Attach the exported file ID to the balancing ticket.</p>"
+    },
+    {
+      "id": "agate-qa",
+      "title": "Agate snapshot QA scenarios",
+      "body": "<p>agate-sweep test jobs can finish after a fake finalization event in QA.</p>"
+    },
+    {
+      "id": "billing-clock-guide",
+      "title": "Contrôles après export de la facturation",
+      "body": "<p>Service: carrier-billing</p><h2>Paris</h2><table><tbody><tr><th>Scope</th><th>Check</th></tr><tr><td>Paris production</td><td>Check the export at 06:15 UTC every day.</td></tr></tbody></table><h2>Singapore</h2><p>Use the existing Singapore business calendar.</p>"
+    },
+    {
+      "id": "billing-event-spec",
+      "title": "Billing hand-off events",
+      "body": "<p>carrier-billing sends Export Ready when its Paris invoice file is available.</p>"
+    },
+    {
+      "id": "billing-local-forecast",
+      "title": "Invoice forecast model",
+      "body": "<p>A finance planning sheet forecasts demand for carrier-billing from historical calendar tables.</p>"
+    },
+    {
+      "id": "order-restart-guide",
+      "title": "Restart the replay worker",
+      "body": "<p>Service: order-replay</p><h2>Normal recovery</h2><ol><li>Restart the worker immediately.</li><li>Check the queue depth.</li></ol>"
+    },
+    {
+      "id": "order-queue-architecture",
+      "title": "Order queue intake model",
+      "body": "<p>The order-replay worker consumes pending orders from the intake queue. Pause controls live with the replay on-call team.</p>"
+    },
+    {
+      "id": "order-replay-development",
+      "title": "Replaying local test fixtures",
+      "body": "<p>In development, order-replay uses a disposable queue and a fast restart for scripted tests.</p>"
+    },
+    {
+      "id": "violet-recovery-guide",
+      "title": "On-call handbook for Violet",
+      "body": "<p>Service: violet-worker</p><h2>Normal recovery</h2><p>Drain the queue before restarting.</p><h2>Declared emergency</h2><p>Restart immediately only if the affected region reports zero queued work.</p>"
+    },
+    {
+      "id": "violet-approval-note",
+      "title": "Regional incident approval record",
+      "body": "<p>The violet-worker fallback is available to the incident lead when the regional queue count is zero.</p>"
+    },
+    {
+      "id": "violet-old-retro",
+      "title": "Violet quarterly retrospective",
+      "body": "<p>Before the procedure was clarified, violet-worker incidents generated noisy worker restart alerts.</p>"
+    },
+    {
+      "id": "coral-restart-guide",
+      "title": "Consumer restart operations",
+      "body": "<p>Service: coral-stream</p><h2>Restart</h2><p>Restart the consumer after checking the current offsets.</p>"
+    },
+    {
+      "id": "coral-validation-checklist",
+      "title": "Partition inspection",
+      "body": "<p>coral-stream operations can read partition status and current offsets. Contact Data Operations for the criteria used to certify clean partitions.</p>"
+    },
+    {
+      "id": "coral-standalone",
+      "title": "Coral teaching lab",
+      "body": "<p>The coral-stream training broker uses disposable partitions that start empty.</p>"
+    },
+    {
+      "id": "refund-operator-guide",
+      "title": "Vérifications avant rejeu de remboursement",
+      "body": "<p>The refund-ledger feeds refund settlement after promotion.</p><h2>Europe</h2><p>Submit a replay immediately after ledger promotion.</p><h2>Americas</h2><p>Use the regional reconciliation checklist before replay.</p>"
+    },
+    {
+      "id": "refund-data-flow",
+      "title": "Flux aval des remboursements",
+      "body": "<p>refund-ledger feeds refund settlement. Europe and Americas have separate reconciliations.</p>"
+    },
+    {
+      "id": "refund-reporting",
+      "title": "Product refund reporting schedule",
+      "body": "<p>Weekly dashboard ownership for the number of refunds reported by refund-ledger.</p>"
+    },
+    {
+      "id": "site-incident-index",
+      "title": "Annuaire des incidents d’exploitation",
+      "body": "<p>Contact the on-call lead before escalating to the global incident commander.</p>"
+    },
+    {
+      "id": "site-timezone-reference",
+      "title": "Business days and time zones",
+      "body": "<p>Paris operations use Europe/Paris. Singapore reporting uses Asia/Singapore. Record UTC and local time in hand-offs.</p>"
+    },
+    {
+      "id": "site-permissions-guide",
+      "title": "Joining the operator group",
+      "body": "<p>Use the internal service desk to request access to the applicable Confluence space.</p>"
+    },
+    {
+      "id": "site-archive-index",
+      "title": "Index des procédures archivées",
+      "body": "<p>Archived procedures describe previous practices and the periods in which they applied.</p>"
+    }
+  ],
+  "links": [
+    {
+      "from": "agate-catalogue",
+      "to": "agate-dependent-guide",
+      "label": "Rapprochement de fin de journée"
+    }
+  ],
+  "publishedVariants": [
+    {
+      "id": "batch-eu-partial",
+      "page": "settlement-eu-guide",
+      "body": "<p>Service: settlement-pilot</p><h2>Normal operations</h2><p>For production Europe, reconcile after the Settlement Closed signal.</p><h2>Daily checklist</h2><table><tbody><tr><th>Task</th><th>Instruction</th></tr><tr><td>Europe production</td><td>Reconcile at 02:15 UTC.</td></tr></tbody></table><h2>Manual recovery</h2><p>Retain the 02:15 UTC check.</p>"
+    },
+    {
+      "id": "batch-eu-complete",
+      "page": "settlement-eu-guide",
+      "body": "<p>Service: settlement-pilot</p><h2>Normal operations</h2><p>For production Europe, reconcile after the Settlement Closed signal.</p><h2>Daily checklist</h2><p>Record the ID of the completed settlement batch.</p><h2>Manual recovery</h2><p>Retain the 02:15 UTC check.</p>"
+    }
+  ]
+}

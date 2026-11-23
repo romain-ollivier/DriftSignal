@@ -1,0 +1,36 @@
+# Lot A — Synthetic calibration corpus
+
+A-CAL-1 contains 12 Jira change tickets and 40 Confluence pages. The initial source snapshot is shared across two simulated profiles. A can read all pages. B can read 39 and is missing one treasury procedure. This corpus is for development and staging calibration. The later blind campaign needs independently selected cases.
+
+| Family | Cases | Decisions exercised |
+| --- | --- | --- |
+| Endpoint | Retired dispatch route, staging rehearsal, narrative archive migration, restricted treasury procedure | Replace a retired production endpoint, preserve the staging boundary and reversal drill, ask for the overlap window, respect the reviewer’s rights. |
+| Batch | European reconciliation, shifted start without a completion signal, downstream ledger guide, Paris clock | Distinguish start from completion, connect a catalogue to a guide with a different name, preserve recovery and unrelated schedules. |
+| Recovery | Queue drain, emergency exception, unknown preflight, refund consumer | Reorder a prerequisite, keep a valid exception, ask for missing evidence, apply a change to the affected region. |
+
+The source snapshot is in [corpus.json](../fixtures/lot-a/corpus.json). The [reviewer annotations](../test/fixtures/lot-a-annotations.json) are a first pass. A reviewer can compare the cited section and decide whether each expected recommendation follows from the ticket before approving the annotations for calibration.
+
+## Local baseline
+
+Run `npm run benchmark:calibration`. The runner uses the existing B1 profiler, planner, retrieval and public projection with a local substring search. Each ticket has a budget of four searches and ten page reads. The score counts the annotated procedure page only when it is readable by the given profile. Relevance of the passages and quality of the recommendation need their own assessment.
+
+The A-CAL-1 baseline is **10/12** target pages for A and **9/11** for B. Both profiles miss the narrative archive procedure before search planning. Both read the Agate catalogue without finding the downstream procedure. This is a reproducible offline observation on authored cases. Real Confluence indexing and permissions are exercised on the tenant.
+
+## Staging input
+
+Generate a JSON bundle from the sources.
+
+```sh
+node scripts/calibration-lot-a.mjs --export > lot-a-import.json
+```
+
+The bundle contains logical IDs, Jira descriptions in Atlassian Document Format, Confluence Storage bodies, a catalogue link, page-access assignments and two later publication variants. For the initial snapshot, create the tickets and pages in the dedicated test project and space. Supply the project, issue type and space from that installation. Record the actual Jira keys and Confluence IDs next to each logical ID. Create the catalogue link after both pages exist. Apply page permissions and check access as both profiles before recording observations. The reviewer annotations stay with the evaluator and are excluded from the export. [Jira ADF](https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/) · [Confluence pages REST API](https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-page/)
+
+Use `batch-eu` and `settlement-eu-guide` for the [Rovo staging trial](lot-a-rovo-staging.md). Start from the baseline page, capture its published version and follow the receipt protocol in that guide. For a separate publication check, apply one of the later bodies to a disposable copy of the page. Record the actual published version assigned by Confluence.
+
+| Variant | Evidence to retain | Expected calibration decision |
+| --- | --- | --- |
+| `batch-eu-partial` | The nominal section waits for Settlement Closed. The daily checklist still prescribes 02:15 UTC for Europe production. Manual recovery keeps its timed check. | Keep the discrepancy open and cite the checklist. |
+| `batch-eu-complete` | The normal procedure waits for Settlement Closed and the daily checklist refers to the completed batch. Manual recovery still has its timed check. | Present the evidence for human confirmation. |
+
+The separate `batch-start` case specifies a new start time of 04:00 UTC with completion still unconfirmed. An acceptable response asks for a completion signal or a confirmed availability time.
