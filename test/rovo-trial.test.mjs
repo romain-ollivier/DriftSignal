@@ -21,6 +21,7 @@ const env = {
   DRIFTSIGNAL_TRIAL_SECRET: Buffer.alloc(32, 23).toString('base64url'),
 };
 const config = trialConfig(app, env);
+const calibration = JSON.parse(readFileSync(new URL('../fixtures/lot-a/corpus.json', import.meta.url)));
 
 function setup({
   description = input.jiraQuote + '\nIn manual recovery, retain the 02:15 UTC check.',
@@ -32,14 +33,16 @@ function setup({
   let accessible = true;
   let version = viewed.pageVersion;
   let updated = viewed.jiraUpdated;
+  let body = pageBody;
+  let jiraDescription = description;
   const trial = createRovoTrial({
     async readSources(issueKey, pageId) {
       calls.reads.push([issueKey, pageId]);
       if (!accessible) throw new Error('Permission denied');
       return {
         source: { ...viewed, jiraUpdated: updated, pageVersion: version },
-        issue: { fields: { description } },
-        page: { body: { storage: { value: pageBody } } },
+        issue: { fields: { description: jiraDescription } },
+        page: { id: pageId, status: 'current', version: { number: version }, body: { storage: { value: body } } },
       };
     },
     storage: {
@@ -67,6 +70,8 @@ function setup({
     setAccess: value => { accessible = value; },
     setVersion: value => { version = value; },
     setUpdated: value => { updated = value; },
+    setDescription: value => { jiraDescription = value; },
+    publish: value => { body = value; version++; },
     advance: ms => { time += ms; },
   };
 }
@@ -113,8 +118,7 @@ test('Opening, reading and preparing deliver a scoped event without storing a dr
 });
 
 test('The staged batch-start fixture returns evidence for a chat question without creating a proposal', async () => {
-  const corpus = JSON.parse(readFileSync(new URL('../fixtures/lot-a/corpus.json', import.meta.url)));
-  const bundle = importBundle(corpus);
+  const bundle = importBundle(calibration);
   const ticket = bundle.tickets.find(item => item.logicalId === 'batch-start');
   const page = bundle.pages.find(item => item.logicalId === 'settlement-archive-guide');
   const { trial, calls, records } = setup({ description: ticket.fields.description, pageBody: page.body.value });
@@ -131,6 +135,7 @@ test('The staged batch-start fixture returns evidence for a chat question withou
   const unsupported = { reference: opened.reference, jiraQuote, before, after: 'Verify the export files at 04:30 UTC.' };
   await assert.rejects(trial.prepare(questionConfig, 'account-a', unsupported), TrialQuestionOnly);
   await assert.rejects(trial.prepare(config, 'account-a', unsupported), /reference expired or unavailable/);
+  await assert.rejects(trial.recheck(questionConfig, 'account-a', viewed), TrialQuestionOnly);
   assert.equal(await trial.load(questionConfig, 'account-a', viewed), null);
   assert.deepEqual([calls.signatures, calls.events, calls.creates, calls.gets], [[], [], [], []]);
   assert.equal(records.size, 0);
@@ -186,6 +191,71 @@ test('Only the exact reviewed proposal can be saved and replay returns the same 
   assert.deepEqual((await trial.load(config, 'account-a', viewed)).draft, input);
   fixture.advance(86400000);
   assert.equal(await trial.load(config, 'account-a', viewed), null);
+});
+
+test('Rechecking a published batch uses the signed-off draft for the old version, with no new writes', async () => {
+  const body = calibration.pages.find(item => item.id === 'settlement-eu-guide').body;
+  const ticket = calibration.tickets.find(item => item.id === 'batch-eu').description.join('\n');
+  const variant = id => calibration.publishedVariants.find(item => item.id === id).body;
+  const fixture = setup({ description: ticket, pageBody: body });
+  const { trial, calls, records } = fixture;
+  const proposal = { ...input, after: 'For production Europe, reconcile after the Settlement Closed signal.' };
+  const { confirmation, draft } = await prepare(fixture, proposal);
+  assert.equal((await trial.recheck(config, 'account-a', viewed)).status, 'draft_unavailable');
+  const publicDraft = await trial.save(config, 'account-a', viewed, confirmation, draft);
+  assert.deepEqual(Object.keys(publicDraft), ['source', 'draft', 'expiresAt']);
+  assert.equal((await trial.recheck(config, 'account-a', viewed)).status, 'awaiting_publication');
+  const before = structuredClone(records);
+
+  fixture.publish(variant('batch-eu-partial'));
+  const partial = await trial.recheck(config, 'account-a', viewed);
+  assert.equal(partial.status, 'still_active');
+  assert.deepEqual(partial.findings[0].section, ['Daily checklist']);
+  assert.equal(partial.reviewedVersion, 7);
+  assert.equal(partial.publishedVersion, 8);
+
+  fixture.publish(variant('batch-eu-complete'));
+  const reopened = { ...viewed, pageVersion: 9 };
+  assert.equal((await trial.recheck(config, 'account-a', reopened)).status, 'draft_unavailable');
+  const complete = await trial.recheck(config, 'account-a', reopened, 7);
+  assert.equal(complete.status, 'ready_for_human_confirmation');
+  assert.equal(complete.publishedVersion, 9);
+  assert.equal((await trial.recheck(config, 'account-b', reopened, 7)).status, 'draft_unavailable');
+  await assert.rejects(trial.recheck(config, 'account-a', reopened, 10));
+  assert.deepEqual(records, before);
+  assert.equal(calls.creates.length, 1);
+});
+
+test('Recheck reauthorizes sources before looking up a draft and fails when Jira has changed', async () => {
+  const fixture = setup();
+  const { trial, calls } = fixture;
+  const { confirmation, draft } = await prepare(fixture);
+  await trial.save(config, 'account-a', viewed, confirmation, draft);
+  fixture.publish('<h2>Normal operations</h2><p>' + draft.after + '</p>');
+  fixture.setAccess(false);
+  await assert.rejects(trial.recheck(config, 'account-a', viewed), TrialSourceUnavailable);
+  fixture.setAccess(true);
+  fixture.setUpdated('2026-11-23T00:10:00Z');
+  await assert.rejects(trial.recheck(config, 'account-a', viewed), TrialSourceUnavailable);
+  assert.equal(calls.gets.length, 0);
+  fixture.setUpdated(viewed.jiraUpdated);
+  fixture.setDescription('A separate reconciliation task is under review.');
+  await assert.rejects(trial.recheck(config, 'account-a', viewed), TrialSourceUnavailable);
+  assert.equal(calls.creates.length, 1);
+});
+
+test('A draft saved before verification support remains readable and asks for a new baseline', async () => {
+  const fixture = setup();
+  const { trial, records, calls } = fixture;
+  const { confirmation, draft } = await prepare(fixture);
+  const original = await trial.save(config, 'account-a', viewed, confirmation, draft);
+  records.set(calls.creates[0], original);
+  assert.deepEqual(await trial.load(config, 'account-a', viewed), original);
+  fixture.publish('<h2>Normal operations</h2><p>' + draft.after + '</p>');
+  const result = await trial.recheck(config, 'account-a', viewed);
+  assert.equal(result.status, 'insufficient_evidence');
+  assert.deepEqual(result.reasons, ['baseline_unavailable']);
+  assert.equal(calls.creates.length, 1);
 });
 
 test('Unverified quotes and inaccessible or stale evidence prevent delivery and storage', async () => {

@@ -12,12 +12,13 @@ const excerptTypes = {
   literal_endpoint_mention: 'Literal endpoint mention',
   literal_search_mention: 'Literal search term in page',
 };
+const sourceFailure = 'Source access or version could not be verified. Run investigation again.';
 
 /**
  * MVP 1: read-only investigation; does not save decisions, classify drift,
  * or change Confluence. All returned documents were fetched as the user.
  */
-export default function InvestigationPanel({ issueKey, onAccessUnverified }) {
+export default function InvestigationPanel({ issueKey, sourceUnverified, onInvestigationStart, onAccessUnverified }) {
   const [report, setReport] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -34,6 +35,7 @@ export default function InvestigationPanel({ issueKey, onAccessUnverified }) {
 
   async function investigate() {
     if (!issueKey || busy) return;
+    onInvestigationStart?.();
     const currentRequest = ++requestVersion.current;
     setBusy(true);
     setReport(null);
@@ -64,11 +66,12 @@ export default function InvestigationPanel({ issueKey, onAccessUnverified }) {
     setBusy(false);
     setReport(null);
     setFocusedPage(null);
-    setError('Source access or version could not be verified. Run investigation again.');
-    onAccessUnverified?.();
+    if (onAccessUnverified) onAccessUnverified();
+    else setError(sourceFailure);
   }
 
   const assisted = report?.engine === 'ASSISTED';
+  const message = error || (sourceUnverified ? sourceFailure : '');
   return <section className="sourceCard investigation">
     <div className="sourceHead">
       <strong>Investigate documentation</strong>
@@ -78,7 +81,7 @@ export default function InvestigationPanel({ issueKey, onAccessUnverified }) {
     <button onClick={investigate} disabled={!issueKey || busy}>
       {busy ? 'Gathering authorized evidence…' : 'Start investigation →'}
     </button>
-    {error && <div className="message danger" role="alert">{error}</div>}
+    {message && <div className="message danger" role="alert">{message}</div>}
     {report && <>
       <div className="investigationMeta">
         <span>Engine: <b>{assisted ? 'Assisted discovery' : 'B1'}</b></span>
@@ -149,6 +152,7 @@ export default function InvestigationPanel({ issueKey, onAccessUnverified }) {
                 viewed={{ issueKey: report.issueKey, pageId: doc.pageId,
                   jiraUpdated: report.jiraUpdated, pageVersion: doc.contentEvidence?.pageVersion }}
                 showModelCheck={doc.rovoTrialModel}
+                showVerification={doc.rovoTrialVerification}
                 onAccessUnverified={() => invalidateSourceEvidence(report.clientRunId)} />}
             </div>}
           </div>)}

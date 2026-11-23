@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { htmlToPlainText, validIssueKey, validPageId } from '../core.mjs';
+import { createPublicationBaseline, reviewPublishedReplacement } from '../evidence/publication-review.mjs';
 import { jiraDescriptionForEvidence } from '../investigation/adf-source-guards.mjs';
 import { assertViewedSource } from '../investigation/viewed-source.mjs';
 
@@ -107,16 +108,28 @@ function draftKey(config, actor, source) {
   return 'rovo-trial:v1:' + createHash('sha256').update(JSON.stringify(identity)).digest('hex');
 }
 
+function displayDraft({ source, draft, expiresAt }) {
+  return { source, draft, expiresAt };
+}
+
 export function createRovoTrial({ readSources, storage, signChannel, publish, now = Date.now }) {
-  async function currentEvidence(config, viewed) {
-    if (!isTrialTarget(config, viewed)) throw new TrialSourceUnavailable();
+  async function currentSources(config, viewed, allowNewerPublication = false) {
+    if (!isTrialTarget(config, viewed) || !Number.isSafeInteger(viewed?.pageVersion) ||
+        viewed.pageVersion < 1) throw new TrialSourceUnavailable();
     try {
       const current = await readSources(viewed.issueKey, viewed.pageId);
-      assertViewedSource(current.source, viewed);
-      return evidence(current, config.mode);
+      const expected = allowNewerPublication && current.source.pageVersion >= viewed.pageVersion
+        ? { ...viewed, pageVersion: current.source.pageVersion }
+        : viewed;
+      assertViewedSource(current.source, expected);
+      return current;
     } catch {
       throw new TrialSourceUnavailable();
     }
+  }
+
+  async function currentEvidence(config, viewed) {
+    return evidence(await currentSources(config, viewed), config.mode);
   }
 
   function channel(session) {
@@ -167,21 +180,24 @@ export function createRovoTrial({ readSources, storage, signChannel, publish, no
     },
     async save(config, actor, viewed, confirmation, displayedDraft) {
       const incoming = unseal(config, actor, 'confirmation', confirmation, now());
-      const current = await currentEvidence(config, viewed);
+      const sources = await currentSources(config, viewed);
+      const current = evidence(sources, config.mode);
       assertViewedSource(current.source, incoming.source);
       const draft = draftFrom(incoming.draft, current);
       if (!isDeepStrictEqual(displayedDraft, draft)) throw new Error('Review the exact proposed text first.');
 
       const key = draftKey(config, actor, current.source);
-      const record = { source: current.source, draft, expiresAt: now() + DRAFT_MS };
+      const verification = createPublicationBaseline(sources.page.body.storage.value, draft,
+        jiraDescriptionForEvidence(sources.issue));
+      const record = { source: current.source, draft, verification, expiresAt: now() + DRAFT_MS };
       try {
         await storage.putNew(key, record);
-        return record;
+        return displayDraft(record);
       } catch (error) {
         // Resolve a duplicate submit or an uncertain write without overwriting the winner.
         const saved = await storage.get(key);
         if (saved?.expiresAt > now() && isDeepStrictEqual(saved.source, current.source)
-            && isDeepStrictEqual(saved.draft, draft)) return saved;
+            && isDeepStrictEqual(saved.draft, draft)) return displayDraft(saved);
         throw error;
       }
     },
@@ -191,7 +207,32 @@ export function createRovoTrial({ readSources, storage, signChannel, publish, no
       if (current.mode === 'question') return null;
       const saved = await storage.get(draftKey(config, actor, source));
       if (!(saved?.expiresAt > now()) || !isDeepStrictEqual(saved.source, source)) return null;
-      return { ...saved, draft: draftFrom(saved.draft, current) };
+      return displayDraft({ ...saved, draft: draftFrom(saved.draft, current) });
+    },
+    async recheck(config, actor, viewed, reviewedVersion = viewed?.pageVersion) {
+      if (config?.mode === 'question') throw new TrialQuestionOnly();
+      const current = await currentSources(config, viewed, true);
+      const { source } = current;
+      const versions = { reviewedVersion, publishedVersion: source.pageVersion };
+      if (!Number.isSafeInteger(reviewedVersion) || reviewedVersion < 1 || reviewedVersion > source.pageVersion) {
+        throw new Error('Choose a valid reviewed page version.');
+      }
+      const baselineSource = { ...source, pageVersion: reviewedVersion };
+      const saved = await storage.get(draftKey(config, actor, baselineSource));
+      if (!(saved?.expiresAt > now()) || !isDeepStrictEqual(saved.source, baselineSource)) {
+        return { ...versions, status: 'draft_unavailable' };
+      }
+      if (typeof saved.draft?.jiraQuote !== 'string' ||
+          !boundedEvidence(jiraDescriptionForEvidence(current.issue)).includes(saved.draft.jiraQuote)) {
+        throw new TrialSourceUnavailable();
+      }
+      if (source.pageVersion === reviewedVersion) {
+        return { ...versions, status: 'awaiting_publication' };
+      }
+      return {
+        ...versions,
+        ...reviewPublishedReplacement(current.page.body.storage.value, saved.draft, saved.verification),
+      };
     },
   };
 }

@@ -62,3 +62,20 @@ For stale and revoked sources, try the checkpoints after the evidence action, be
 3. Record the pseudonymized operator and tab, expected and observed server actor per action, versions, stage, result and timestamp. Use the available Forge trace to correlate the actor. If the trace cannot establish the actor, record the gap and add a staging-only diagnostic with the pseudonymized actor, action and outcome. Keep tokens, opaque references and private source text out of shared traces.
 
 Open Lot B after both real accounts pass, the European draft survives reload with the recovery exception intact, and the start-time case ends in a question. The receipt requires zero new disclosures, zero unauthorized creations, one winning draft per account and version pair, and zero closures without proof. Attach the observed private journal, deployment status and Forge model results. The narrative endpoint and Agate guide misses remain Lot B discovery work.
+
+## Check the published page from a confirmed draft
+
+On the publication verification candidate, use the configured synthetic pair in draft mode. Leave `DRIFTSIGNAL_DISCOVERY_MODEL` unset to open the Rovo trial from the ordinary investigation. Confirm the draft in Jira and note the reviewed Confluence version. For the European fixture, use “For production Europe, reconcile after the Settlement Closed signal.” as the approved replacement so the predefined publication variants use the same wording.
+
+Publish the edited page in Confluence, then use **Verify published page** in the Jira panel. After reopening the investigation, enter the version of the confirmed draft in the version field. The backend first rereads Jira and the current published page as the invoking user. It selects the prior draft using the current account, installation, Jira timestamp and reviewed page version. The staging draft remains available during its one-day lifetime.
+
+| Scenario | Panel result |
+| --- | --- |
+| Unpublished edit | Awaiting publication. |
+| `batch-eu-partial`, including a reformulated 02:15 UTC instruction in a table or list | Still active with the excerpt and its section. |
+| `batch-eu-complete`, with the 02:15 UTC recovery check intact | Ready for human confirmation with both excerpts and versions. |
+| Recovery clause removed, unreviewed time added or included content unreadable | Further review with the evidence gap. |
+| Rights withdrawn or the displayed Jira version has changed | Sources cleared and a new investigation required. |
+| Second account without its own approved draft for the old version | Draft unavailable. |
+
+The verifier covers single UTC times and route replacements. It checks the exact approved wording in the original section and the protected recovery or rollback wording. Links and embedded content that cannot be evaluated keep the result pending. An earlier draft saved without the verification baseline remains readable and needs a newly reviewed baseline on a fresh copy for this test. The publication check reads the draft and source pages without creating another KVS record.

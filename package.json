@@ -17,7 +17,8 @@
     "@forge/kvs": "2.1.0",
     "@forge/llm": "1.1.0",
     "@forge/realtime": "1.0.3",
-    "@forge/resolver": "^1.6.0"
+    "@forge/resolver": "^1.6.0",
+    "parse5": "7.3.0"
   },
   "engines": {
     "node": ">=22"

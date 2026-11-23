@@ -20,6 +20,7 @@ export default function App() {
   const [issueKey, setIssueKey] = useState('');
   const [securityEpoch, setSecurityEpoch] = useState(0);
   const securityVersion = useRef(0);
+  const [sourceUnverified, setSourceUnverified] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [data, setData] = useState(null);
@@ -54,6 +55,7 @@ export default function App() {
     if (securityVersion.current !== expectedEpoch) return;
     securityVersion.current += 1;
     setSecurityEpoch(securityVersion.current);
+    setSourceUnverified(true);
     setData(null); setB0Data(null); setB1Data(null);
     setBenchResults({ B0: null, B1: null });
     setBusy(false); setB0Busy(false); setB1Busy(false); setBenchBusy(false);
@@ -135,6 +137,8 @@ export default function App() {
       <p>Compare a declared Jira API change with Confluence runbooks and review the underlying evidence.</p>
     </section>
     <InvestigationPanel key={securityEpoch} issueKey={issueKey}
+      sourceUnverified={sourceUnverified}
+      onInvestigationStart={() => setSourceUnverified(false)}
       onAccessUnverified={() => invalidateAllEvidence(securityEpoch)} />
     <section className="scanCard">
       <div className="label">JIRA CHANGE</div>

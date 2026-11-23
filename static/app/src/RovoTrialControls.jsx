@@ -1,13 +1,51 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { invoke, realtime, rovo } from '@forge/bridge';
 
-export default function RovoTrialControls({ viewed, showModelCheck, onAccessUnverified }) {
+const publicationStatus = {
+  draft_unavailable: 'Your confirmed draft is unavailable for this version.',
+  awaiting_publication: 'Publish a newer version in Confluence, then check again.',
+  still_active: 'An instruction with the old value still appears active.',
+  insufficient_evidence: 'The publication needs further review.',
+  ready_for_human_confirmation: 'The published correction is ready for human confirmation.',
+};
+const publicationReasons = {
+  baseline_unavailable: 'A supported verification baseline is unavailable for this draft.',
+  replacement_unverified: 'The approved replacement was not found in the reviewed section.',
+  exception_unverified: 'A protected exception could not be verified in its section.',
+  unresolved_legacy_reference: 'An old value still appears in a context that needs review.',
+  unreviewed_value: 'A new or changed operational value needs review.',
+  linked_content: 'The page contains references that this check could not verify.',
+  embedded_content: 'The page contains embedded content that this check could not read.',
+  hidden_content: 'The page contains hidden content that this check could not verify.',
+  invalid_markup: 'Some page markup needs manual review.',
+  empty_body: 'No readable page text was available.',
+  body_too_large: 'The page exceeds the review size limit.',
+  nesting_limit: 'Some content exceeds the nesting limit.',
+  block_limit: 'Some content exceeds the review block limit.',
+  nested_heading: 'A heading inside a list or table needs manual review.',
+};
+const findingLabels = {
+  legacy_instruction: 'Old instruction',
+  legacy_reference: 'Old reference to review',
+  unreviewed_value: 'New value to review',
+};
+
+function PublicationExcerpt({ evidence, label }) {
+  return <div>
+    <p className="note">{label} · {evidence.section.join(' › ') || 'Page'} · <code>{evidence.path}</code></p>
+    <blockquote className="investigationQuote">{evidence.quote}</blockquote>
+  </div>;
+}
+
+export default function RovoTrialControls({ viewed, showModelCheck, showVerification, onAccessUnverified }) {
   const session = useRef(null);
   const mounted = useRef(true);
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [preview, setPreview] = useState(null);
   const [saved, setSaved] = useState(null);
+  const [reviewedVersion, setReviewedVersion] = useState(String(viewed.pageVersion ?? ''));
+  const [publication, setPublication] = useState(null);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
 
@@ -41,6 +79,7 @@ export default function RovoTrialControls({ viewed, showModelCheck, onAccessUnve
     setError('');
     setStatus('');
     setSaved(null);
+    setPublication(null);
     try {
       const enabled = await rovo.isEnabled();
       if (!isCurrent()) return;
@@ -113,6 +152,7 @@ export default function RovoTrialControls({ viewed, showModelCheck, onAccessUnve
     setBusy(true);
     setError('');
     setStatus('');
+    setPublication(null);
     try {
       const result = await call(name, fields);
       if (mounted.current) onSuccess(result);
@@ -124,17 +164,20 @@ export default function RovoTrialControls({ viewed, showModelCheck, onAccessUnve
   }
 
   const draft = preview?.draft ?? saved?.draft;
+  const version = Number(reviewedVersion);
+  const locked = busy || waiting || Boolean(preview);
   return <div className="privateReview">
     <strong>Rovo staging trial</strong>
     <p className="note">Read questions in Rovo. Review any proposed replacement here before saving a private draft.</p>
     <div className="investigationActions">
-      <button type="button" className="secondary" disabled={busy || waiting || Boolean(preview)} onClick={openTrial}>Review with Rovo</button>
-      <button type="button" className="secondary" disabled={busy || waiting || Boolean(preview)}
+      <button type="button" className="secondary" disabled={locked} onClick={openTrial}>Review with Rovo</button>
+      <button type="button" className="secondary" disabled={locked}
         onClick={() => run('loadRovoTrialDraft', {}, result => {
           setSaved(result);
+          if (result) setReviewedVersion(String(result.source.pageVersion));
           setStatus(result ? 'Saved draft loaded.' : 'No saved draft for these source versions.');
         })}>Load saved draft</button>
-      {showModelCheck && <button type="button" className="secondary" disabled={busy || waiting || Boolean(preview)}
+      {showModelCheck && <button type="button" className="secondary" disabled={locked}
         onClick={() => run('checkRovoTrialModel', {}, result => {
           if (!result.available) {
             setError('The configured Forge model did not return the expected test result.');
@@ -148,7 +191,7 @@ export default function RovoTrialControls({ viewed, showModelCheck, onAccessUnve
     {draft && <>
       <p className="note">Jira evidence</p>
       <blockquote className="investigationQuote">{draft.jiraQuote}</blockquote>
-      <p className="note">Current instruction</p>
+      <p className="note">Instruction in the reviewed version</p>
       <blockquote className="investigationQuote">{draft.before}</blockquote>
       <p className="note">Proposed instruction</p>
       <blockquote className="investigationQuote" style={{ whiteSpace: 'pre-wrap' }}>{draft.after}</blockquote>
@@ -156,11 +199,41 @@ export default function RovoTrialControls({ viewed, showModelCheck, onAccessUnve
     {preview && <button type="button" className="secondary" disabled={busy}
       onClick={() => run('saveRovoTrialDraft', { confirmation: preview.confirmation, draft: preview.draft }, result => {
         setSaved(result);
+        setReviewedVersion(String(result.source.pageVersion));
         setPreview(null);
         setStatus('Private draft saved.');
       })}>Confirm and save this draft</button>}
     {(waiting || preview) && <button type="button" className="secondary" disabled={busy}
       onClick={discardDraft}>Cancel Rovo trial</button>}
+    {showVerification && <div className="investigationDetail">
+      <label className="note">Page version of your confirmed draft{' '}
+        <input type="number" min="1" step="1" value={reviewedVersion} disabled={locked}
+          onChange={event => {
+            setReviewedVersion(event.target.value);
+            setPublication(null);
+          }} />
+      </label>
+      <div className="investigationActions">
+        <button type="button" className="secondary" disabled={locked || !Number.isSafeInteger(version) || version < 1}
+          onClick={() => run('recheckRovoTrialPublication', { reviewedVersion: version }, setPublication)}>
+          Verify published page
+        </button>
+      </div>
+      {publication && <div>
+        <p role="status">{publicationStatus[publication.status]}</p>
+        <p className="note">Reviewed v{publication.reviewedVersion} · Published v{publication.publishedVersion}</p>
+        {Number.isInteger(publication.reviewedBlocks) &&
+          <p className="note">{publication.reviewedBlocks} text blocks checked.</p>}
+        {Boolean(publication.reasons?.length) && <ul className="note">
+          {publication.reasons.map(reason => <li key={reason}>{publicationReasons[reason]}</li>)}
+        </ul>}
+        {publication.replacement && <PublicationExcerpt evidence={publication.replacement} label="Published replacement" />}
+        {publication.preservedExceptions?.map((evidence, index) =>
+          <PublicationExcerpt key={index} evidence={evidence} label="Preserved exception" />)}
+        {publication.findings?.map((finding, index) =>
+          <PublicationExcerpt key={index} evidence={finding} label={findingLabels[finding.reason]} />)}
+      </div>}
+    </div>}
     {status && <p className="note" role="status">{status}</p>}
     {error && <p className="message danger" role="alert">{error}</p>}
   </div>;

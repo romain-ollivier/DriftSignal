@@ -85,6 +85,8 @@ export function createForgeRovoTrial(readSources) {
     define('saveRovoTrialDraft', (config, actor, { viewed, confirmation, draft }) =>
       trial.save(config, actor, viewed, confirmation, draft));
     define('loadRovoTrialDraft', (config, actor, { viewed }) => trial.load(config, actor, viewed));
+    define('recheckRovoTrialPublication', (config, actor, { viewed, reviewedVersion }) =>
+      trial.recheck(config, actor, viewed, reviewedVersion));
     define('checkRovoTrialModel', async (config, _actor, { viewed }) => {
       await trial.currentEvidence(config, viewed);
       try {
@@ -97,8 +99,13 @@ export function createForgeRovoTrial(readSources) {
 
   return {
     flags(source) {
-      if (!isTrialTarget(configuredTrial(), source)) return {};
-      return { rovoTrial: true, rovoTrialModel: Boolean(process.env.DRIFTSIGNAL_TRIAL_MODEL?.trim()) };
+      const config = configuredTrial();
+      if (!isTrialTarget(config, source)) return {};
+      return {
+        rovoTrial: true,
+        rovoTrialModel: Boolean(process.env.DRIFTSIGNAL_TRIAL_MODEL?.trim()),
+        rovoTrialVerification: config.mode === 'draft',
+      };
     },
     register,
     async readEvidence(payload, context) {
