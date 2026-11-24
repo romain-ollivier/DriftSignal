@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { htmlToPlainText, validIssueKey, validPageId } from '../core.mjs';
-import { createPublicationBaseline, reviewPublishedReplacement } from '../evidence/publication-review.mjs';
+import { createPublicationBaseline, endpointReplacementStatus, reviewPublishedReplacement } from '../evidence/publication-review.mjs';
 import { readPublishedBlocks } from '../evidence/published-page.mjs';
 import { jiraDescriptionForEvidence } from '../investigation/adf-source-guards.mjs';
 import { assertViewedSource } from '../investigation/viewed-source.mjs';
@@ -10,6 +10,13 @@ import { verifiedCatalogueProof } from './catalogue-proof.mjs';
 const SESSION_MS = 10 * 60 * 1000;
 const DRAFT_MS = 24 * 60 * 60 * 1000;
 const MAX_TOKEN = 8192;
+const endpointQuestions = {
+  endpoint_replacement_unverified: 'Which exact route should replace the old path while preserving the current instruction and parameters?',
+  endpoint_retirement_unverified: 'Can you confirm whether the old route is retired for normal production traffic and which rollback exception still applies?',
+  endpoint_production_unverified: 'Which Jira evidence confirms that the replacement route is deployed for this production scope?',
+  endpoint_citation_unverified: 'Which exact Jira statement attests to retirement of the old route for normal production traffic?',
+  endpoint_passage_unverified: 'Which published nominal instruction should change, and which rollback steps must be preserved?',
+};
 
 export class TrialSourceUnavailable extends Error {
   constructor() {
@@ -18,8 +25,8 @@ export class TrialSourceUnavailable extends Error {
 }
 
 export class TrialQuestionOnly extends Error {
-  constructor() {
-    super('Ask for the missing evidence in Rovo chat.');
+  constructor(question = 'Ask for the missing evidence in Rovo chat.') {
+    super(question);
   }
 }
 
@@ -119,6 +126,18 @@ function draftFrom(input, evidence) {
       || !evidence.jira.includes(jiraQuote) || !evidence.confluence.includes(before)
       || before.trim() === after.trim()) throw new Error('A replacement and literal source quotes are required.');
   return { jiraQuote, before, after, ...(evidence.catalogue ? { catalogueQuote: evidence.catalogue.quote } : {}) };
+}
+
+function evaluateDraft(draft, sources, captureBaseline = false) {
+  const jira = jiraDescriptionForEvidence(sources.issue);
+  const status = endpointReplacementStatus(draft, jira);
+  if (status && status !== 'qualified') return { question: endpointQuestions[status] };
+  if (!status && !captureBaseline) return {};
+  const verification = createPublicationBaseline(sources.page.body.storage.value, draft, jira, {
+    preserveRemainingInstructions: status === 'qualified' || Boolean(sources.catalogueProof),
+  });
+  if (status === 'qualified' && !verification) return { question: endpointQuestions.endpoint_passage_unverified };
+  return { verification };
 }
 
 function digest(value) {
@@ -265,6 +284,13 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       throw new TrialSourceUnavailable();
     }
     if (published.pageVersion === reviewed.pageVersion) return { status: 'awaiting_publication' };
+    const endpointStatus = endpointReplacementStatus(saved.draft, publication.jira);
+    if (endpointStatus && endpointStatus !== 'qualified') {
+      return { status: 'insufficient_evidence', reasons: [endpointStatus], findings: [] };
+    }
+    if (endpointStatus === 'qualified' && !Array.isArray(saved.verification?.remainingInstructions)) {
+      return { status: 'insufficient_evidence', reasons: ['baseline_unavailable'], findings: [] };
+    }
     return reviewPublishedReplacement(publication.body, saved.draft, saved.verification);
   }
 
@@ -290,29 +316,38 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
     },
     async prepare(config, actor, input) {
       const session = unseal(config, actor, 'case', input?.reference, now());
-      const current = await currentEvidence(config, session.source);
-      const draft = draftFrom(input, current);
-      const proposal = seal(config.key, 'proposal', { ...session, draft });
+      const sources = await currentSources(config, session.source);
+      const draft = draftFrom(input, evidence(sources, config.mode));
+      const { question } = evaluateDraft(draft, sources);
+      const proposal = seal(config.key, 'proposal', { ...session, ...(question ? { question } : { draft }) });
       const token = await signChannel(channel(session), claims(session), 'publish');
       await publish(channel(session), { proposal }, token);
+      return question;
     },
     async preview(config, actor, viewed, proposal) {
       const incoming = unseal(config, actor, 'proposal', proposal, now());
-      const current = await currentEvidence(config, viewed);
+      const sources = await currentSources(config, viewed);
+      const current = evidence(sources, config.mode);
       assertTrialSource(current.source, incoming.source);
-      return draftPreview(config, incoming, draftFrom(incoming.draft, current));
+      if (incoming.question) return { question: incoming.question };
+      const draft = draftFrom(incoming.draft, current);
+      const { question } = evaluateDraft(draft, sources);
+      return question ? { question } : draftPreview(config, incoming, draft);
     },
     async amend(config, actor, viewed, confirmation, after) {
-      const { incoming, current } = await authorizedProposal(config, actor, viewed, confirmation);
-      return draftPreview(config, incoming, draftFrom({ ...incoming.draft, after }, current));
+      const { incoming, current, sources } = await authorizedProposal(config, actor, viewed, confirmation);
+      const draft = draftFrom({ ...incoming.draft, after }, current);
+      const { question } = evaluateDraft(draft, sources);
+      if (question) throw new TrialQuestionOnly(question);
+      return draftPreview(config, incoming, draft);
     },
     async save(config, actor, viewed, confirmation, displayedDraft) {
       const { incoming, sources, current } = await authorizedProposal(config, actor, viewed, confirmation);
       const draft = draftFrom(incoming.draft, current);
       if (!isDeepStrictEqual(displayedDraft, draft)) throw new Error('Review the exact proposed text first.');
 
-      const verification = createPublicationBaseline(sources.page.body.storage.value, draft,
-        jiraDescriptionForEvidence(sources.issue), { preserveRemainingInstructions: Boolean(sources.catalogueProof) });
+      const { verification, question } = evaluateDraft(draft, sources, true);
+      if (question) throw new TrialQuestionOnly(question);
       const amended = Boolean(incoming.originalAfterDigest && incoming.originalAfterDigest !== digest(draft.after));
       const record = { source: current.source, proposalId: incoming.id, draft, amended, verification, expiresAt: now() + DRAFT_MS };
       const saved = await recordDecision(config, actor, current.source, record, existing =>

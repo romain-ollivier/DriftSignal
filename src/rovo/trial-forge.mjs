@@ -109,12 +109,12 @@ export function createForgeRovoTrial({ readSources, readCatalogue }) {
   }
 
   return {
-    flags(source, { assisted = false, via } = {}) {
+    flags(source, { via } = {}) {
       const config = configuredTrial();
       if (!isTrialTarget(config, source)) return {};
-      const catalogue = config.cataloguePageId && assisted && via?.pageId === config.cataloguePageId
+      const catalogue = config.cataloguePageId && via?.pageId === config.cataloguePageId
         ? catalogueSnapshot(via) : null;
-      if (config.cataloguePageId ? !catalogue : assisted) return {};
+      if (config.cataloguePageId ? !catalogue : via) return {};
       return {
         rovoTrial: true,
         rovoTrialModel: Boolean(process.env.DRIFTSIGNAL_TRIAL_MODEL?.trim()),
@@ -132,8 +132,10 @@ export function createForgeRovoTrial({ readSources, readCatalogue }) {
     },
     async prepareDraft(payload, context) {
       try {
-        await trial.prepare(configuredTrial(), trialActor(context), payload);
-        return { ok: true, message: 'The draft was sent to Jira for review.' };
+        const question = await trial.prepare(configuredTrial(), trialActor(context), payload);
+        return question
+          ? { ok: true, status: 'question_required', message: question }
+          : { ok: true, message: 'The draft was sent to Jira for review.' };
       } catch (error) {
         return failure(error);
       }

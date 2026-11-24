@@ -2,7 +2,7 @@
 
 Open **Investigate documentation** on an ordinary Jira ticket in Forge staging. Set `DRIFTSIGNAL_DISCOVERY_MODEL` to the model ID validated on that installation, then deploy the candidate to staging. The model selects full Jira source lines and proposes literal search terms or aliases. Forge verifies the quotes and builds CQL. The panel displays the current page version and a short excerpt after an authorized read.
 
-Assisted discovery reads evidence. A staging trial can open Rovo for the configured guide after the catalogue relation is verified. Clear the discovery setting and redeploy staging for the [direct Lot A Rovo trial](lot-a-rovo-staging.md). Dedicated DSBENCH tickets use the scoped B1 investigation.
+Assisted discovery reads evidence. A staging trial can open Rovo for a direct search result matching the configured pair. A result found through a catalogue requires that configured catalogue and its verified relation. Clear the discovery setting and redeploy staging to exercise the historical discovery path in the [Lot A Rovo trial](lot-a-rovo-staging.md). Dedicated DSBENCH tickets use the scoped B1 investigation.
 
 Per ticket, the preview allows one model attempt with at most 16 Jira excerpts and 650 output tokens. The request has an eight-second wait limit. When assistance is unavailable, structured search remains available. Retrieval runs at most four CQL searches with 20 results each and ten body requests, including a possible catalogue hop. Two Jira direct link resolutions may feed the same body budget. The final read slot can follow one catalogue link, or go to the next search result when no usable link is found.
 
@@ -13,6 +13,19 @@ Start with published synthetic pages and record the Jira updated timestamp, cata
 | Narrative archive endpoint | The model selects the Jira line about the overlap, and a grounded term retrieves the published guide. The excerpt still shows the uncertainty about when the old route will be disabled. |
 | Agate handoff | The initial search retrieves the catalogue. One authorized GET reads the downstream runbook. The panel shows the catalogue citation, both page versions and the current timed instruction. |
 | Forbidden or unpublished source | The relation appears only after both source bodies are authorized and published. The report gives a general incomplete result if the destination read fails. |
+
+## Dispatch endpoint staging trial
+
+Configure the `endpoint-retired` Jira ticket and the published `dispatch-runbook` page from A-CAL-1 in draft mode. Keep the discovery model enabled to exercise a direct search result in the assisted flow. The endpoint proof uses the declared old and new paths, an explicit production deployment and a Jira statement that retires the old path for normal production traffic. Rovo cites this statement and changes only the path in the nominal instruction. The approved replacement retains the surrounding command, method and parameters.
+
+| Check | Expected result |
+| --- | --- |
+| Open the Dispatch guide and submit a supported swap for the nominal route | The panel previews the replacement and the Jira retirement citation. An explicit confirmation saves the private draft. |
+| Publish the approved route and retain the original reversal drill and staging instructions | Verification shows the approved replacement and the preserved instructions. The operator can confirm the verified correction. |
+| Put the old route into a nominal checklist or remove its reversal clause | Verification identifies the surviving occurrence or missing exception and keeps the correction open. |
+| Try the narrative endpoint with the old route still uncertain, a future cutover, or an acknowledged staging deployment | Forge returns a question when an unsupported route swap is submitted. Jira shows the question and leaves the panel available for a new review. The result has no approval control or private draft. |
+
+This check covers a single relative route substitution in the configured staging pair. The trial asks for evidence when a statement is ambiguous or outside the supported proof format.
 
 ## Agate staging trial
 

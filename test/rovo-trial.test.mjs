@@ -136,6 +136,18 @@ function agateFixture() {
   };
 }
 
+function dispatchFixture({ description, pageBody } = {}) {
+  const ticket = calibration.tickets.find(item => item.id === 'endpoint-retired');
+  const guide = pageBody ?? calibration.pages.find(item => item.id === 'dispatch-runbook').body;
+  const jira = description ?? ticket.description.join('\n');
+  const recommendation = {
+    jiraQuote: ticket.description.at(-1).split('. ')[0] + '.',
+    before: 'Send dispatch label requests to /dispatch/v1/labels.',
+    after: 'Send dispatch label requests to /dispatch/v2/labels.',
+  };
+  return { ...setup({ description: jira, pageBody: guide }), jira, guide, recommendation };
+}
+
 test('Rovo trial is restricted to staging, an explicit synthetic pair and a trusted actor', () => {
   assert.equal(isTrialTarget(config, viewed), true);
   assert.equal(isTrialTarget(config, { ...viewed, pageId: '43' }), false);
@@ -193,6 +205,120 @@ test('The staged batch-start fixture returns evidence for a chat question withou
   assert.equal(await trial.load(questionConfig, 'account-a', viewed), null);
   assert.deepEqual([calls.signatures, calls.events, calls.creates, calls.gets], [[], [], [], []]);
   assert.equal(records.size, 0);
+});
+
+test('The dispatch route goes from a grounded draft to a confirmed publication with its reversal drill intact', async () => {
+  const staging = '<h2>Staging</h2><p>Send rehearsal label requests to /dispatch/v1/labels.</p>';
+  const fixture = dispatchFixture({ pageBody: dispatchFixture().guide + staging });
+  const { trial, calls, records, guide, recommendation } = fixture;
+  const preview = await prepare(fixture, recommendation);
+  assert.deepEqual(preview.draft, recommendation);
+  assert.equal(records.size, 0);
+  await trial.save(config, 'account-a', viewed, preview.confirmation, preview.draft);
+  assert.equal((await trial.recheck(config, 'account-a', viewed)).status, 'awaiting_publication');
+  const corrected = guide.replace(recommendation.before, recommendation.after);
+  fixture.publish(corrected.replace('<h2>Reversal drill</h2>',
+    '<h2>Smoke test</h2><table><tr><td>Call /dispatch/v1/labels.</td></tr></table><h2>Reversal drill</h2>'));
+  const partial = await trial.recheck(config, 'account-a', viewed);
+  assert.equal(partial.status, 'still_active');
+  assert.equal(partial.findings[0].section[0], 'Smoke test');
+  assert.equal(partial.verificationToken, undefined);
+  fixture.publish(corrected.replace('Use /dispatch/v1/labels only in the isolated reversal drill.', 'Use the new route.'));
+  const missingException = await trial.recheck(config, 'account-a', viewed);
+  assert.equal(missingException.status, 'insufficient_evidence');
+  assert.ok(missingException.reasons.includes('exception_unverified'));
+  fixture.publish(corrected);
+  const review = await trial.recheck(config, 'account-a', viewed);
+  assert.equal(review.status, 'ready_for_human_confirmation');
+  assert.equal(review.replacement.quote, recommendation.after);
+  assert.deepEqual(review.preservedExceptions.map(item => item.section), [['Reversal drill']]);
+  assert.ok(review.preservedInstructions.some(item => item.section.includes('Staging')));
+  assert.equal(calls.resolutions.length, 0);
+  assert.equal((await trial.recheck(config, 'account-b', viewed)).status, 'draft_unavailable');
+  assert.equal((await trial.confirmPublication(config, 'account-a', viewed, review.verificationToken)).status, 'resolved_verified');
+  assert.equal(calls.resolutions.length, 1);
+});
+
+test('A deployed V2 with unresolved or contradictory retirement returns only a scoped question', async () => {
+  const { jira, recommendation } = dispatchFixture();
+  const deployment = 'Deployment status: Deployed to production';
+  for (const description of [
+    jira.split('\n').slice(0, -1).join('\n'),
+    jira.replace('is closed', 'will be closed'),
+    jira + '\nProduction callers still use /dispatch/v1/labels.',
+    jira + '\nIt remains active in production for some callers.',
+  ]) {
+    const fixture = dispatchFixture({ description });
+    const { trial, calls, records } = fixture;
+    const { reference } = await trial.start(config, 'account-a', viewed);
+    const question = await trial.prepare(config, 'account-a', { ...recommendation, reference, jiraQuote: deployment });
+    assert.match(question, /whether the old route is retired for normal production traffic/);
+    const { proposal } = calls.events.at(-1).event;
+    assert.deepEqual(await trial.preview(config, 'account-a', viewed, proposal), { question });
+    await assert.rejects(trial.preview(config, 'account-b', viewed, proposal));
+    fixture.setVersion(viewed.pageVersion + 1);
+    await assert.rejects(trial.preview(config, 'account-a', viewed, proposal), TrialSourceUnavailable);
+    assert.equal(records.size, 0);
+    assert.equal(calls.gets.length, 0);
+  }
+
+  const ticket = calibration.tickets.find(item => item.id === 'endpoint-narrative');
+  const guide = calibration.pages.find(item => item.id === 'archive-partner-guide');
+  const narrative = setup({ description: ticket.description.join('\n'), pageBody: guide.body });
+  const outcome = await prepare(narrative, {
+    jiraQuote: ticket.description[0],
+    before: 'Send partner receipts to /archive/v3/receipts.',
+    after: 'Send partner receipts to /archive/v4/receipts.',
+  });
+  assert.match(outcome.question, /whether the old route is retired/);
+  assert.equal(outcome.confirmation, undefined);
+  assert.equal(narrative.records.size, 0);
+});
+
+test('Dispatch needs production deployment, the retirement citation and a nominal path-only replacement', async () => {
+  const fixture = dispatchFixture();
+  const { guide, jira, recommendation, records, trial } = fixture;
+  for (const status of ['May be deployed to production', 'Not deployed to production', 'Deployed to staging']) {
+    const unconfirmed = dispatchFixture({ description: jira.replace('Deployed to production', status) });
+    assert.match((await prepare(unconfirmed, recommendation)).question, /confirms that the replacement route is deployed/);
+  }
+  const pending = await prepare(fixture, { ...recommendation, jiraQuote: 'New endpoint: /dispatch/v2/labels' });
+  assert.match(pending.question, /exact Jira statement/);
+  const reversal = 'Use /dispatch/v1/labels only in the isolated reversal drill.';
+  assert.match((await prepare(fixture, {
+    ...recommendation, before: reversal, after: reversal.replace('/v1/', '/v2/'),
+  })).question, /published nominal instruction/);
+  const staging = dispatchFixture({ pageBody: guide.replace('Normal operations', 'Staging') });
+  assert.match((await prepare(staging, recommendation)).question, /published nominal instruction/);
+  const shared = dispatchFixture({ pageBody: guide.replace('Normal operations', 'Production and staging') });
+  assert.match((await prepare(shared, recommendation)).question, /published nominal instruction/);
+  const cropped = await prepare(fixture, { ...recommendation, before: 'Send dispatch label requests' });
+  assert.match(cropped.question, /exact route should replace the old path/);
+
+  const preview = await prepare(fixture, recommendation);
+  await assert.rejects(trial.amend(config, 'account-a', viewed, preview.confirmation,
+    'Send dispatch label requests to /dispatch/v2/labels?force=true.'), TrialQuestionOnly);
+  await assert.rejects(trial.amend(config, 'account-a', viewed, preview.confirmation,
+    'Delete dispatch labels via /dispatch/v2/labels.'), TrialQuestionOnly);
+  assert.equal(records.size, 0);
+});
+
+test('A previously saved route draft without retirement evidence cannot certify a published replacement', async () => {
+  const fixture = dispatchFixture();
+  const { trial, calls, records, jira, guide, recommendation } = fixture;
+  const preview = await prepare(fixture, recommendation);
+  await trial.save(config, 'account-a', viewed, preview.confirmation, preview.draft);
+  const [key] = calls.creates;
+  const saved = records.get(key);
+  const jiraQuote = 'Deployment status: Deployed to production';
+  records.set(key, { ...saved, draft: { ...saved.draft, jiraQuote } });
+  fixture.setDescription(jira.split('\n').slice(0, -1).join('\n'));
+  fixture.publish(guide.replace(recommendation.before, recommendation.after));
+  const report = await trial.recheck(config, 'account-a', viewed);
+  assert.equal(report.status, 'insufficient_evidence');
+  assert.deepEqual(report.reasons, ['endpoint_retirement_unverified']);
+  assert.equal(report.verificationToken, undefined);
+  assert.equal(calls.resolutions.length, 0);
 });
 
 test('Rovo withholds unverified Jira page references and their labels from evidence and citations', async () => {

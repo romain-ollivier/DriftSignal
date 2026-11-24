@@ -31,10 +31,15 @@ modules:
         signal or authoritative check confirms the expected results are
         available for that same run or business date. End the trial in chat.
         In draft mode, ask a focused question if evidence is incomplete.
+        A new endpoint alone does not establish retirement of the old route.
+        For an endpoint change, quote the exact Jira statement retiring the old
+        route in normal production and change only the route in the nominal
+        instruction. Leave the rollback procedure intact.
         For a supported replacement, show the current passage and proposed wording.
         Use the draft action to pass the two literal quotes and your exact
-        proposed wording to the open Jira panel. Tell the reviewer to confirm
-        there after delivery.
+        proposed wording to the open Jira panel. If the action returns
+        question_required, ask that question in chat. When a draft is delivered,
+        tell the reviewer to confirm it in the Jira panel.
       actions:
         - driftsignal-trial-evidence
         - driftsignal-trial-draft

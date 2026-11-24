@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { profileJiraChange } from '../discovery/change-profiler.mjs';
 import { normalizeEvidenceText, readPublishedBlocks } from './published-page.mjs';
 
 const UTC_CLOCK = /\b([01]?\d|2[0-3])\s*[:h]\s*([0-5]\d)(?:\s*(UTC|Z)\b)?\b/giu;
@@ -6,6 +7,12 @@ const ROUTE = /(?:\/[a-z0-9_.~%-]+){2,}/gi;
 const RECOVERY = /\b(?:manual recovery|reprise manuelle)\b/iu;
 const ROLLBACK = /\b(?:rollback|reversal drill|retour arri[eè]re)\b/iu;
 const KEEP = /\b(?:retain|preserve|keep|still use|continue to use|conserver|maintenir)\b/iu;
+const ENVIRONMENT = /\b(?:staging|pre[- ]?prod(?:uction)?|sandbox|development|(?:test|qa) environment|recette|production|prod)\b/giu;
+const PRODUCTION = /^prod(?:uction)?$/iu;
+const CUTOVER_PREFIX = /^(?:after the (?:(?!(?:next|planned|future|pending|proposed)\b)[\w-]+ ){0,8}cutover,\s+)?(?:the (?:old|legacy) (?:route|endpoint) )?$/iu;
+const RETIRED = /^\s+(?:is|was|has been) (?:closed|disabled|retired|withdrawn) (?:for|from) (?:(?:normal|nominal) )?(?:production|prod) (?:traffic|calls|requests|use)[.!]?$/iu;
+const DEPLOYED_TO_PRODUCTION = /^deployed (?:to|in) (?:production|prod)[.!]?$/iu;
+const CONTINUED_USE = /\b(?:it|(?:old|legacy|previous) (?:route|endpoint))\s+(?:is still|remains|continues|still (?:accepts|serves|handles)|can still|may still)\b/iu;
 const CONTEXTUAL = /\b(?:previously|formerly|historical|retired|deprecated|no longer|do not|never|auparavant|anciennement|historique|ne plus)\b/iu;
 const ACTION = /\b(?:reconcil\w*|compar\w*|perform\w*|verif\w*|check\w*|use|send|call|run|execute|request\w*|wait|start|rapproch\w*|contr[oô]l\w*|attendr\w*|utilis\w*|envoi\w*)\b/iu;
 const MAX_BASELINE_SIGNATURES = 256;
@@ -19,6 +26,58 @@ function values(text, kind) {
     }));
   }
   return [...text.matchAll(ROUTE)].map(match => ({ value: match[0].replace(/\.$/, ''), offset: match.index }));
+}
+
+function withoutTerminalPunctuation(text) {
+  return text.replace(/[.!?]$/u, '');
+}
+
+export function endpointReplacementStatus(draft, jiraDescription) {
+  const before = draft?.before ?? '';
+  const after = draft?.after ?? '';
+  const previous = values(before, 'endpoint');
+  const replacement = values(after, 'endpoint');
+  if (!previous.length && !replacement.length) return null;
+  const [oldRoute] = previous;
+  const [newRoute] = replacement;
+  // A trial changes a route, preserving the method, caller context and parameters.
+  if (previous.length !== 1 || replacement.length !== 1 || oldRoute.value === newRoute.value ||
+      (oldRoute.offset > 0 && !/[\s'"`(]/u.test(before[oldRoute.offset - 1])) ||
+      after !== before.slice(0, oldRoute.offset) + newRoute.value + before.slice(oldRoute.offset + oldRoute.value.length)) {
+    return 'endpoint_replacement_unverified';
+  }
+
+  const statements = jiraDescription.split(/\r?\n|(?<=[.!?])\s+/u).map(text => text.trim());
+  const oldMentions = new Set(statements.filter(text => values(text, 'endpoint').some(route => route.value === oldRoute.value)));
+  const retirement = [...oldMentions].find(text => {
+    const [route, other] = values(text, 'endpoint');
+    return !other && CUTOVER_PREFIX.test(text.slice(0, route.offset)) &&
+      RETIRED.test(text.slice(route.offset + route.value.length));
+  });
+  if (!retirement) return 'endpoint_retirement_unverified';
+
+  const profile = profileJiraChange({ fields: { description: jiraDescription } });
+  const endpoints = profile.signals.filter(signal => signal.family === 'endpoint');
+  const pureDeclarations = endpoints.filter(({ source, normalizedValue }) =>
+    withoutTerminalPunctuation(source.quote.slice(source.quote.indexOf(':') + 1).trim()) === normalizedValue);
+  const oldDeclarations = pureDeclarations.filter(signal => signal.role === 'old' && signal.normalizedValue === oldRoute.value);
+  const declaredNew = endpoints.filter(signal => signal.role === 'new');
+  const deployments = profile.signals.filter(signal => signal.family === 'deployment_state');
+  if (!oldDeclarations.length || !declaredNew.length ||
+      !declaredNew.every(signal => pureDeclarations.includes(signal) && signal.normalizedValue === newRoute.value) ||
+      profile.context.environment !== 'production' || profile.context.deploymentState !== 'deployed' ||
+      !deployments.every(signal => DEPLOYED_TO_PRODUCTION.test(signal.rawValue))) return 'endpoint_production_unverified';
+
+  const conflicting = statements.some(text => {
+    if (text === retirement) return false;
+    if (ROLLBACK.test(text) && KEEP.test(text) && !CONTEXTUAL.test(text) && !/\b(?:normal|nominal)\b/iu.test(text)) return false;
+    if (oldMentions.has(text)) {
+      return !oldDeclarations.some(signal => withoutTerminalPunctuation(signal.source.quote) === withoutTerminalPunctuation(text));
+    }
+    return CONTINUED_USE.test(text) && /\b(?:production|prod)\b/iu.test(text);
+  });
+  if (conflicting) return 'endpoint_retirement_unverified';
+  return draft.jiraQuote?.includes(retirement) ? 'qualified' : 'endpoint_citation_unverified';
 }
 
 function proposedChange(draft) {
@@ -42,6 +101,10 @@ function exceptionRole(name) {
 
 function blockRole(block) {
   return exceptionRole(block.section.join(' / '));
+}
+
+function sectionEnvironments(block) {
+  return block.section.join(' ').match(ENVIRONMENT) ?? [];
 }
 
 function digest(value) {
@@ -69,7 +132,8 @@ export function createPublicationBaseline(storage, draft, jiraDescription, { pre
   if (gaps.length) return null;
   const matches = blocks.filter(block => block.kind !== 'heading' &&
     !blockRole(block) && block.text === change.before);
-  if (matches.length !== 1) return null;
+  if (matches.length !== 1 || (change.kind === 'endpoint' &&
+      sectionEnvironments(matches[0]).some(scope => !PRODUCTION.test(scope)))) return null;
 
   const protectedBlocks = blocks.filter(block => blockRole(block) && hasOld(block.text, change));
   const jiraLines = jiraDescription.split(/\r?\n/);
@@ -128,9 +192,11 @@ export function reviewPublishedReplacement(storage, draft, baseline) {
       digest(block.section) === baseline.sectionDigest;
     const reviewedReplacement = exactReplacement && !replacement;
     if (reviewedReplacement) replacement = finding(block);
+    let preservedInstruction = false;
     if (remaining && block.kind !== 'heading' && !reviewedReplacement) {
       const count = remaining.get(id) ?? 0;
       if (count > 0) {
+        preservedInstruction = true;
         remaining.set(id, count - 1);
         if (preservedInstructions.length < 8) preservedInstructions.push(finding(block));
       } else {
@@ -141,7 +207,9 @@ export function reviewPublishedReplacement(storage, draft, baseline) {
     const tokens = values(block.text, change.kind);
     const old = tokens.find(item => item.value === change.old);
     if (old && allowedExceptions.has(id)) preserved.set(id, finding(block, old.offset));
-    if (old && !allowedExceptions.has(id)) {
+    const scopes = change.kind === 'endpoint' && preservedInstruction ? sectionEnvironments(block) : [];
+    const preservedNonProduction = scopes.length > 0 && !scopes.some(scope => PRODUCTION.test(scope));
+    if (old && !allowedExceptions.has(id) && !preservedNonProduction) {
       const operational = !blockRole(block) && !CONTEXTUAL.test(block.text) &&
         (block.kind === 'code' || block.text === change.before || ACTION.test(block.text));
       if (operational) active++;

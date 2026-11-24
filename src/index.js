@@ -208,7 +208,7 @@ resolver.define('startInvestigation', async ({ payload }) => {
         ...report,
         documents: report.documents.map(document => ({
           ...document,
-          ...rovoTrial.flags({ issueKey: report.issueKey, pageId: document.pageId }, { assisted, via: document.via }),
+          ...rovoTrial.flags({ issueKey: report.issueKey, pageId: document.pageId }, { via: document.via }),
         })),
       },
     };

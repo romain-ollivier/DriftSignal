@@ -13,6 +13,10 @@ const publicationStatus = {
 const publicationReasons = {
   baseline_unavailable: 'A supported verification baseline is unavailable for this draft.',
   replacement_unverified: 'The approved replacement was not found in the reviewed section.',
+  endpoint_replacement_unverified: 'The endpoint replacement needs a supported route change.',
+  endpoint_retirement_unverified: 'Retirement of the old route for nominal production traffic is unverified.',
+  endpoint_production_unverified: 'Deployment of the replacement in the affected production scope is unverified.',
+  endpoint_citation_unverified: 'The Jira citation does not establish retirement of the old route.',
   exception_unverified: 'A protected exception could not be verified in its section.',
   instruction_unverified: 'An existing guide instruction could not be verified.',
   instruction_added_or_changed: 'A guide instruction was added or changed outside the approved replacement.',
@@ -111,8 +115,11 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
         try {
           const result = await call('previewRovoTrialDraft', { proposal: event.proposal }, isCurrent);
           if (isCurrent()) {
-            setPreview(result);
-            setStatus('Review this draft before saving.');
+            if (result.question) setStatus(result.question);
+            else {
+              setPreview(result);
+              setStatus('Review this draft before saving.');
+            }
           }
         } catch (cause) {
           if (isCurrent()) setError(cause.message);
