@@ -27,9 +27,11 @@ modules:
         guide instructions. If the evidence includes a catalogue, use its verified
         service and link to explain the relation to the guide. Propose a change to
         the single affected instruction.
-        When the evidence action returns question mode, ask in the chat which
-        signal or authoritative check confirms the expected results are
-        available for that same run or business date. End the trial in chat.
+        When the evidence action returns question mode, ask its question in
+        chat. If none is provided, ask which signal or authoritative check
+        confirms results are available for that same run or business date.
+        Stop after the question. A batch start time alone never establishes
+        when its results are available for a downstream check.
         In draft mode, ask a focused question if evidence is incomplete.
         A new endpoint alone does not establish retirement of the old route.
         For an endpoint change, quote the exact Jira statement retiring the old

@@ -207,6 +207,136 @@ test('The staged batch-start fixture returns evidence for a chat question withou
   assert.equal(records.size, 0);
 });
 
+test('A timed downstream check opens a batch question in default draft mode when Jira only gives the start', async () => {
+  const bundle = importBundle(calibration);
+  const ticket = bundle.tickets.find(item => item.logicalId === 'batch-start');
+  const page = bundle.pages.find(item => item.logicalId === 'settlement-archive-guide');
+  const fixture = setup({ description: ticket.fields.description, pageBody: page.body.value });
+  const { trial, calls, records } = fixture;
+  const reviewer = 'account-a';
+  const opened = await trial.start(config, reviewer, viewed);
+  assert.equal(opened.mode, 'question');
+  assert.match(opened.question, /same batch run or business date/);
+  assert.match(opened.question, /manual recovery/);
+  assert.equal(opened.channel, undefined);
+  const evidence = await trial.readEvidence(config, reviewer, opened.reference);
+  assert.equal(evidence.mode, 'question');
+  assert.equal(evidence.question, opened.question);
+  assert.match(evidence.jira, /starts at 04:00 UTC/);
+  assert.match(evidence.confluence, /Verify the export files at 02:45 UTC/);
+  for (const after of ['Verify the export files at 04:00 UTC.', 'Verify the export files at 04:30 UTC.']) {
+    await assert.rejects(trial.prepare(config, reviewer, { reference: opened.reference, after }), TrialQuestionOnly);
+  }
+  assert.equal(await trial.load(config, reviewer, viewed), null);
+  await assert.rejects(trial.recheck(config, reviewer, viewed), TrialQuestionOnly);
+  await assert.rejects(trial.readEvidence(config, 'account-b', opened.reference));
+  fixture.setAccess(false);
+  await assert.rejects(trial.readEvidence(config, reviewer, opened.reference), TrialSourceUnavailable);
+  assert.deepEqual([calls.signatures, calls.events, calls.creates, calls.gets], [[], [], [], []]);
+  assert.equal(records.size, 0);
+});
+
+test('Other batch checks and kickoff signals do not establish availability for the reviewed results', async () => {
+  const start = 'The batch now starts at 04:00 UTC.';
+  const pageBody = '<h2>Operator check</h2><p>Verify the export files at 02:45 UTC.</p>';
+  for (const suggestion of [
+    'Verify the invoices after the Billing Ready event.',
+    'Verify the export files after the EXPORT_STARTED event.',
+    'In manual recovery, verify the export files after the Archive Ready event.',
+    'Verify the export files after the Archive Ready event? It is still pending.',
+    'Verify the export files after the Archive Ready event. Archive Ready is not authorized for this run.',
+    'Verify the export files after the Archive Ready event. Verify the export files after the Upload Complete event.',
+  ]) {
+    const { trial, calls } = setup({ description: start + '\n' + suggestion, pageBody });
+    assert.equal((await trial.start(config, 'account-a', viewed)).mode, 'question', suggestion);
+    assert.deepEqual(calls.signatures, []);
+  }
+  const calendar = setup({ description: start, pageBody: '<p>Start the batch at 02:45 UTC.</p>' });
+  assert.equal((await calendar.trial.start(config, 'account-a', viewed)).mode, 'draft');
+});
+
+test('An explicit completion event opens a fresh draft for the same result check and preserves recovery', async () => {
+  const starts = 'The batch now starts at 04:00 UTC.';
+  const completion = 'Verify the export files after the Archive Ready signal.';
+  const recovery = 'In manual recovery, retain the 02:45 UTC check.';
+  const before = 'Verify the export files at 02:45 UTC.';
+  const after = 'After Archive Ready, verify the export files.';
+  const pageBody = '<h2>Operator check</h2><p>' + before + '</p><h2>Manual recovery</h2><p>' + recovery + '</p>';
+  const fixture = setup({ description: starts, pageBody });
+  const { trial, calls, records } = fixture;
+  const initial = await trial.start(config, 'account-a', viewed);
+  assert.equal(initial.mode, 'question');
+  const current = { ...viewed, jiraUpdated: '2026-11-23T00:05:00Z' };
+  fixture.setUpdated(current.jiraUpdated);
+  fixture.setDescription([starts, completion, recovery, 'The expected duration is still being confirmed.'].join('\n'));
+  await assert.rejects(trial.readEvidence(config, 'account-a', initial.reference), TrialSourceUnavailable);
+
+  const valid = { jiraQuote: completion, before, after };
+  for (const proposal of [
+    { ...valid, after: 'Verify the export files at 04:00 UTC.' },
+    { ...valid, after: 'Verify the export files at 04:30 UTC.' },
+    { ...valid, after: 'Verify the export files after Export Ready.' },
+    { ...valid, after: 'Verify the invoices after Archive Ready.' },
+    { ...valid, jiraQuote: starts },
+    { ...valid, before: 'Verify the export files', after: 'Verify the export files at 04:00 UTC.' },
+  ]) {
+    const response = await prepare(fixture, proposal, config, current);
+    assert.match(response.question, /same batch run/);
+    assert.equal(response.confirmation, undefined);
+    assert.equal(records.size, 0);
+  }
+  const preview = await prepare(fixture, valid, config, current);
+  assert.deepEqual(preview.draft, valid);
+  await assert.rejects(trial.amend(config, 'account-a', current, preview.confirmation, 'Verify the export files at 04:00 UTC.'), TrialQuestionOnly);
+  await trial.save(config, 'account-a', current, preview.confirmation, preview.draft);
+  fixture.publish(pageBody.replace(before, after));
+  const verified = await trial.recheck(config, 'account-a', current);
+  assert.equal(verified.status, 'ready_for_human_confirmation');
+  assert.equal(verified.replacement.quote, after);
+  assert.equal(verified.preservedExceptions[0].quote, recovery);
+  assert.equal(calls.resolutions.length, 0);
+});
+
+test('The Paris export waits for its named event and keeps the Singapore procedure unchanged', async () => {
+  const bundle = importBundle(calibration);
+  const ticket = bundle.tickets.find(item => item.logicalId === 'batch-local-clock');
+  const guide = bundle.pages.find(item => item.logicalId === 'billing-clock-guide');
+  const fixture = setup({ description: ticket.fields.description, pageBody: guide.body.value });
+  const jiraQuote = 'The repeatable operator check is after the Export Ready event.';
+  const before = 'Check the export at 06:15 UTC every day.';
+  const after = 'For each export on a Paris local business day, check the export after the Export Ready event.';
+  const preview = await prepare(fixture, { jiraQuote, before, after });
+  assert.equal(preview.draft.after, after);
+  await fixture.trial.save(config, 'account-a', viewed, preview.confirmation, preview.draft);
+  const published = guide.body.value.replace(before, after);
+  fixture.publish(published.replace('Use the existing Singapore business calendar.', 'Use the Paris business calendar.'));
+  assert.equal((await fixture.trial.recheck(config, 'account-a', viewed)).status, 'insufficient_evidence');
+  fixture.publish(published);
+  const report = await fixture.trial.recheck(config, 'account-a', viewed);
+  assert.equal(report.status, 'ready_for_human_confirmation');
+  assert.ok(report.preservedInstructions.some(item => item.section.includes('Singapore')));
+});
+
+test('An earlier batch draft does not certify a suggested event after the completion evidence is missing', async () => {
+  const start = 'The batch now starts at 04:00 UTC.';
+  const completion = 'Verify the export files after Archive Ready.';
+  const before = 'Verify the export files at 02:45 UTC.';
+  const page = '<h2>Operator check</h2><p>' + before + '</p>';
+  const fixture = setup({ description: start + '\n' + completion, pageBody: page });
+  const { trial, calls, records } = fixture;
+  const approved = await prepare(fixture, { jiraQuote: completion, before, after: completion });
+  await trial.save(config, 'account-a', viewed, approved.confirmation, approved.draft);
+  const [key] = calls.creates;
+  const record = records.get(key);
+  records.set(key, { ...record, draft: { ...record.draft, jiraQuote: start } });
+  fixture.setDescription(start);
+  fixture.publish(page.replace(before, completion));
+  const report = await trial.recheck(config, 'account-a', viewed);
+  assert.equal(report.status, 'insufficient_evidence');
+  assert.deepEqual(report.reasons, ['batch_completion_unverified']);
+  assert.equal(report.verificationToken, undefined);
+});
+
 test('The dispatch route goes from a grounded draft to a confirmed publication with its reversal drill intact', async () => {
   const staging = '<h2>Staging</h2><p>Send rehearsal label requests to /dispatch/v1/labels.</p>';
   const fixture = dispatchFixture({ pageBody: dispatchFixture().guide + staging });

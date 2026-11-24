@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { htmlToPlainText, validIssueKey, validPageId } from '../core.mjs';
+import { batchReplacementStatus, needsBatchCompletion } from '../evidence/batch-completion.mjs';
 import { createPublicationBaseline, endpointReplacementStatus, reviewPublishedReplacement } from '../evidence/publication-review.mjs';
 import { readPublishedBlocks } from '../evidence/published-page.mjs';
 import { jiraDescriptionForEvidence } from '../investigation/adf-source-guards.mjs';
@@ -10,6 +11,7 @@ import { verifiedCatalogueProof } from './catalogue-proof.mjs';
 const SESSION_MS = 10 * 60 * 1000;
 const DRAFT_MS = 24 * 60 * 60 * 1000;
 const MAX_TOKEN = 8192;
+const batchCompletionQuestion = 'Which signal or authoritative check confirms availability for this same batch run or business date, and which manual recovery instruction remains valid?';
 const endpointQuestions = {
   endpoint_replacement_unverified: 'Which exact route should replace the old path while preserving the current instruction and parameters?',
   endpoint_retirement_unverified: 'Can you confirm whether the old route is retired for normal production traffic and which rollback exception still applies?',
@@ -102,13 +104,16 @@ function boundedEvidence(text) {
 
 function evidence({ issue, page, source, catalogueProof }, mode) {
   const body = page.body.storage.value;
+  const jira = jiraDescriptionForEvidence(issue);
+  const needsCompletion = mode === 'draft' && needsBatchCompletion(jira, body);
   const text = catalogueProof
     ? readPublishedBlocks(body).blocks.map(block => block.text).join('\n')
     : htmlToPlainText(body);
   return {
-    mode,
+    mode: needsCompletion ? 'question' : mode,
+    ...(needsCompletion ? { question: batchCompletionQuestion } : {}),
     source,
-    jira: boundedEvidence(jiraDescriptionForEvidence(issue)),
+    jira: boundedEvidence(jira),
     confluence: boundedEvidence(text),
     ...(catalogueProof ? { catalogue: {
       service: catalogueProof.service,
@@ -119,7 +124,7 @@ function evidence({ issue, page, source, catalogueProof }, mode) {
 }
 
 function draftFrom(input, evidence) {
-  if (evidence.mode === 'question') throw new TrialQuestionOnly();
+  if (evidence.mode === 'question') throw new TrialQuestionOnly(evidence.question);
   const { jiraQuote, before, after } = input ?? {};
   const texts = [jiraQuote, before, after];
   if (texts.some(text => typeof text !== 'string' || !text.trim() || Buffer.byteLength(text) > 700)
@@ -130,13 +135,19 @@ function draftFrom(input, evidence) {
 
 function evaluateDraft(draft, sources, captureBaseline = false) {
   const jira = jiraDescriptionForEvidence(sources.issue);
-  const status = endpointReplacementStatus(draft, jira);
-  if (status && status !== 'qualified') return { question: endpointQuestions[status] };
-  if (!status && !captureBaseline) return {};
-  const verification = createPublicationBaseline(sources.page.body.storage.value, draft, jira, {
-    preserveRemainingInstructions: status === 'qualified' || Boolean(sources.catalogueProof),
+  const body = sources.page.body.storage.value;
+  const batchStatus = batchReplacementStatus(draft, jira, body);
+  if (batchStatus === 'batch_completion_unverified') return { question: batchCompletionQuestion };
+  const endpointStatus = endpointReplacementStatus(draft, jira);
+  if (endpointStatus && endpointStatus !== 'qualified') return { question: endpointQuestions[endpointStatus] };
+  const requireBaseline = endpointStatus === 'qualified' || batchStatus === 'qualified';
+  if (!requireBaseline && !captureBaseline) return {};
+  const verification = createPublicationBaseline(body, draft, jira, {
+    preserveRemainingInstructions: requireBaseline || Boolean(sources.catalogueProof),
   });
-  if (status === 'qualified' && !verification) return { question: endpointQuestions.endpoint_passage_unverified };
+  if (requireBaseline && !verification) return {
+    question: batchStatus === 'qualified' ? batchCompletionQuestion : endpointQuestions.endpoint_passage_unverified,
+  };
   return { verification };
 }
 
@@ -260,6 +271,7 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
     }
     const jira = jiraDescriptionForEvidence(current.issue);
     const body = current.page.body.storage.value;
+    if (needsBatchCompletion(jira, body)) throw new TrialQuestionOnly(batchCompletionQuestion);
     const reviewed = { ...source, pageVersion: reviewedVersion };
     const versions = {
       reviewedVersion, publishedVersion: source.pageVersion,
@@ -284,11 +296,16 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       throw new TrialSourceUnavailable();
     }
     if (published.pageVersion === reviewed.pageVersion) return { status: 'awaiting_publication' };
+    const batchStatus = batchReplacementStatus(saved.draft, publication.jira);
+    if (batchStatus && batchStatus !== 'qualified') {
+      return { status: 'insufficient_evidence', reasons: [batchStatus], findings: [] };
+    }
     const endpointStatus = endpointReplacementStatus(saved.draft, publication.jira);
     if (endpointStatus && endpointStatus !== 'qualified') {
       return { status: 'insufficient_evidence', reasons: [endpointStatus], findings: [] };
     }
-    if (endpointStatus === 'qualified' && !Array.isArray(saved.verification?.remainingInstructions)) {
+    if ((endpointStatus === 'qualified' || batchStatus === 'qualified') &&
+        !Array.isArray(saved.verification?.remainingInstructions)) {
       return { status: 'insufficient_evidence', reasons: ['baseline_unavailable'], findings: [] };
     }
     return reviewPublishedReplacement(publication.body, saved.draft, saved.verification);
@@ -297,12 +314,13 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
   return {
     currentEvidence,
     async start(config, actor, viewed) {
-      const { source, mode } = await currentEvidence(config, viewed);
+      const { source, mode, question } = await currentEvidence(config, viewed);
       const session = {
-        id: randomUUID(), installation: config.installation, actor, source, mode, expiresAt: now() + SESSION_MS,
+        id: randomUUID(), installation: config.installation, actor, source, mode: config.mode, expiresAt: now() + SESSION_MS,
+        ...(question ? { question } : {}),
       };
       const reference = seal(config.key, 'case', session);
-      if (mode === 'question') return { mode, reference };
+      if (mode === 'question') return { mode, reference, ...(question ? { question } : {}) };
       return {
         mode,
         reference,
@@ -312,11 +330,13 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
     },
     async readEvidence(config, actor, reference) {
       const session = unseal(config, actor, 'case', reference, now());
-      return currentEvidence(config, session.source);
+      const current = await currentEvidence(config, session.source);
+      return session.question ? { ...current, mode: 'question', question: session.question } : current;
     },
     async prepare(config, actor, input) {
       const session = unseal(config, actor, 'case', input?.reference, now());
       const sources = await currentSources(config, session.source);
+      if (session.question) throw new TrialQuestionOnly(session.question);
       const draft = draftFrom(input, evidence(sources, config.mode));
       const { question } = evaluateDraft(draft, sources);
       const proposal = seal(config.key, 'proposal', { ...session, ...(question ? { question } : { draft }) });
@@ -329,7 +349,7 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       const sources = await currentSources(config, viewed);
       const current = evidence(sources, config.mode);
       assertTrialSource(current.source, incoming.source);
-      if (incoming.question) return { question: incoming.question };
+      if (current.question || incoming.question) return { question: current.question ?? incoming.question };
       const draft = draftFrom(incoming.draft, current);
       const { question } = evaluateDraft(draft, sources);
       return question ? { question } : draftPreview(config, incoming, draft);

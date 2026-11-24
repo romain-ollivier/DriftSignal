@@ -13,6 +13,7 @@ const publicationStatus = {
 const publicationReasons = {
   baseline_unavailable: 'A supported verification baseline is unavailable for this draft.',
   replacement_unverified: 'The approved replacement was not found in the reviewed section.',
+  batch_completion_unverified: 'The available evidence does not support the proposed completion condition for this run.',
   endpoint_replacement_unverified: 'The endpoint replacement needs a supported route change.',
   endpoint_retirement_unverified: 'Retirement of the old route for nominal production traffic is unverified.',
   endpoint_production_unverified: 'Deployment of the replacement in the affected production scope is unverified.',
@@ -104,9 +105,9 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
       if (trial.mode === 'question') {
         await rovo.open({
           ...agent,
-          prompt: 'Review the evidence and ask for the same batch’s completion evidence in chat. Reference: ' + trial.reference,
+          prompt: 'Read the authorized evidence. Ask the returned completion question in this chat. Reference: ' + trial.reference,
         });
-        if (isCurrent()) setStatus('Continue with the evidence question in the Rovo chat.');
+        if (isCurrent()) setStatus(trial.question ?? 'Continue with the evidence question in the Rovo chat.');
         return;
       }
       const subscription = await realtime.subscribeGlobal(trial.channel, async event => {

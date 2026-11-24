@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { profileJiraChange } from '../discovery/change-profiler.mjs';
+import { clockValues } from './batch-completion.mjs';
 import { normalizeEvidenceText, readPublishedBlocks } from './published-page.mjs';
 
-const UTC_CLOCK = /\b([01]?\d|2[0-3])\s*[:h]\s*([0-5]\d)(?:\s*(UTC|Z)\b)?\b/giu;
 const ROUTE = /(?:\/[a-z0-9_.~%-]+){2,}/gi;
 const RECOVERY = /\b(?:manual recovery|reprise manuelle)\b/iu;
 const ROLLBACK = /\b(?:rollback|reversal drill|retour arri[eè]re)\b/iu;
@@ -18,13 +18,7 @@ const ACTION = /\b(?:reconcil\w*|compar\w*|perform\w*|verif\w*|check\w*|use|send
 const MAX_BASELINE_SIGNATURES = 256;
 
 function values(text, kind) {
-  if (kind === 'utc_clock') {
-    return [...text.matchAll(UTC_CLOCK)].map(match => ({
-      value: match[1].padStart(2, '0') + ':' + match[2],
-      utc: Boolean(match[3]),
-      offset: match.index,
-    }));
-  }
+  if (kind === 'utc_clock') return clockValues(text);
   return [...text.matchAll(ROUTE)].map(match => ({ value: match[0].replace(/\.$/, ''), offset: match.index }));
 }
 

@@ -44,6 +44,19 @@ When the publication report is ready, use **Confirm verified correction** to rec
 | Catalogue version changes, the link points elsewhere, or access is withdrawn | The old chain is rejected before a new draft save or a publication result. A fresh catalogue version requires a fresh confirmation. |
 | The second account can read the three sources | It can open its own review and sees its own drafts. |
 
+## Batch start and completion evidence
+
+Use `batch-start` with `settlement-archive-guide` in default draft mode. Forge reads Jira and the current guide before opening Rovo. A declared start clock and a timed nominal result check trigger a question when Jira provides no usable completion condition for that check. The question asks what confirms availability for the same run or business date and which manual recovery instruction remains valid.
+
+| Check | Expected result |
+| --- | --- |
+| Jira specifies a 04:00 UTC start and the guide checks the export at 02:45 UTC | The panel and Rovo show a completion question. There is no Realtime draft subscription or storage write. |
+| Add an explicit Jira statement to verify the export files after a named readiness signal, then reopen the investigation | A new review can preview a replacement that cites the statement and preserves the result check. The previous review is stale. |
+| Try the start clock, a calculated clock, a start signal or an event for a different result check | Forge asks for completion evidence and leaves the draft unavailable. A previous saved draft without that proof cannot certify the published correction. |
+| Switch to `batch-local-clock` and the Paris billing guide | The `Export Ready` condition can replace the Paris check. Publication verification requires the Singapore instruction to remain. |
+
+The staging rule recognizes explicit start statements and named completion conditions associated with the reviewed result check. It leaves unclear or conflicting conditions open for review. A page documenting the batch start itself remains eligible for its ordinary draft review.
+
 Run `npm test`, `npm run build` and `npm run benchmark:synthetic` with Node 22. The tests exercise A-CAL-1 with a substituted model and product gateways. Verify the selected Forge model, the catalogue link in Confluence Storage and both operator accounts in the tenant run.
 
 ## Review an amended or rejected proposal

@@ -1,0 +1,112 @@
+import { normalizeEvidenceText, readPublishedBlocks } from './published-page.mjs';
+
+const UTC_CLOCK = /\b([01]?\d|2[0-3])\s*[:h]\s*([0-5]\d)(?:\s*(UTC|Z)\b)?\b/giu;
+const BATCH_START = /\b(?:batch|job|export|traitement|lot)\b[^.!?;]{0,100}\b(?:(?:starts?|begins?|launches|d[ée]marre|commence)\s+(?:at|à)|(?:start(?: time)?|kickoff|d[ée]marrage)\s*:)\s*$/iu;
+const RESULT_CHECK = /\b(?:(?<verify>(?:check|verif|v[ée]rifi|validat|contr[oô]l)\w*)|(?<compare>compar\w*)|(?<reconcile>(?:reconcil|rapproch)\w*)|(?<consume>consum\w*))\b/iu;
+const NON_NOMINAL_BATCH = /\b(?:staging|sandbox|training|simulation|test environment|(?:another|different|previous) (?:batch|job|run|export)|manual recovery|reprise manuelle|on failure|rollback|reversal drill|retour arri[eè]re)\b/iu;
+const UNCERTAIN_BATCH = /\b(?:not|never|maybe|might|may|could|should|if|pending|unknown|unclear|being confirmed|tbd|pas encore|pourrait|à confirmer)\b/iu;
+const NAMED_CONDITION = /^(?:(?:the|le|la)\s+)?(?:(?:signal|événement)\s+)?(?:"([^"]+)"|“([^”]+)”|«\s*([^»]+?)\s*»|\x60([^\x60]+)\x60|([A-ZÀ-ÖØ-Þ0-9][\p{L}\p{N}_-]*(?:\s+[A-ZÀ-ÖØ-Þ0-9][\p{L}\p{N}_-]*){0,5}))(?:\s+(?:signal|event|événement))?[.!]?$/u;
+const START_CONDITION = /\b(?:start(?:s|ed|ing)?|begin(?:s|ning)?|began|launch\w*|kickoff|kick off|d[ée]marr\w*)\b/iu;
+const CONTEXTUAL = /\b(?:previously|formerly|historical|retired|deprecated|no longer|do not|never|auparavant|anciennement|historique|ne plus)\b/iu;
+
+export function clockValues(text) {
+  return [...text.matchAll(UTC_CLOCK)].map(match => ({
+    value: match[1].padStart(2, '0') + ':' + match[2],
+    utc: Boolean(match[3]),
+    offset: match.index,
+  }));
+}
+
+function startsAtClock(text) {
+  return clockValues(text).some(clock => BATCH_START.test(text.slice(0, clock.offset)));
+}
+
+function resultTask(text) {
+  const match = text.match(RESULT_CHECK);
+  if (!match) return null;
+  const action = Object.keys(match.groups).find(name => match.groups[name]);
+  const target = text.slice(match.index + match[0].length).trim()
+    .replace(/^(?:the|les?|la|des)\s+/iu, '')
+    .replace(/\s+(?:at|à)\s*$/iu, '')
+    .replace(/[.!]$/u, '');
+  return { action, target: normalizeEvidenceText(target).toLowerCase().replace(/^is$/u, '') };
+}
+
+function timedResultCheck(text) {
+  if (typeof text !== 'string' || startsAtClock(text)) return null;
+  const [clock] = clockValues(text);
+  const check = text.match(RESULT_CHECK);
+  if (!clock || !check) return null;
+  return resultTask(check.index < clock.offset ? text.slice(0, clock.offset) : text.slice(check.index));
+}
+
+function completionCondition(text) {
+  if (NON_NOMINAL_BATCH.test(text) || UNCERTAIN_BATCH.test(text) || CONTEXTUAL.test(text) ||
+      text.endsWith('?') || clockValues(text).length) return null;
+  const after = text.match(/^(.+?)\s+(?:after|apr[eè]s)\s+(.+)$/iu);
+  const leading = text.match(/^(?:after|apr[eè]s)\s+([^,]+),\s*(.+)$/iu);
+  const wait = text.match(/\b(?:wait for|attendre)\s+(.+?)\s+(?:before|avant de)\s+(.+)$/iu);
+  const [label, instruction] = leading ? [leading[1], leading[2]]
+    : after ? [after[2], after[1]] : wait ? [wait[1], wait[2]] : [];
+  const result = instruction && resultTask(instruction);
+  const match = label?.trim().match(NAMED_CONDITION);
+  const name = normalizeEvidenceText(match?.slice(1).find(Boolean) ?? '').toLowerCase();
+  return result && name && !START_CONDITION.test(name.replace(/[_-]/gu, ' '))
+    ? { name, result } : null;
+}
+
+function batchCompletionProofs(jira) {
+  const paragraphs = jira.split(/\r?\n/u).map(line => line.split(/(?<=[.!?])\s+/u).map(text => text.trim()));
+  const statements = paragraphs.flat();
+  const starts = new Set(statements.filter(text => !UNCERTAIN_BATCH.test(text) && !CONTEXTUAL.test(text) && startsAtClock(text)));
+  if (!starts.size) return null;
+  const uncertain = statements.filter(text => !NON_NOMINAL_BATCH.test(text) &&
+    (UNCERTAIN_BATCH.test(text) || CONTEXTUAL.test(text)));
+  if (uncertain.some(text => UNCERTAIN_BATCH.test(text) &&
+      /\b(?:completion|finish|availability|fin|disponibilit[ée])\b/iu.test(text))) return [];
+  const disputedConditions = uncertain.map(text => normalizeEvidenceText(text).toLowerCase());
+  return paragraphs.flatMap(paragraph => paragraph.flatMap((statement, index) => {
+    const condition = completionCondition(statement);
+    if (!condition) return [];
+    const disputed = disputedConditions.some(text => text.includes(condition.name));
+    const followsStart = index > 0 && starts.has(paragraph[index - 1]);
+    return disputed ? [] : [{ ...condition, statement, followsStart }];
+  }));
+}
+
+function proofsForResult(proofs, result) {
+  const matches = proofs.filter(proof => proof.result.action === result.action &&
+    (proof.result.target === result.target ||
+      (!proof.result.target && proof.followsStart && proof.name.split(/[\s_-]+/u).includes(result.target))));
+  return new Set(matches.map(proof => proof.name)).size === 1 ? matches : [];
+}
+
+function nominalChecks(storage) {
+  return readPublishedBlocks(storage).blocks.flatMap(block => {
+    const section = block.section.join(' ');
+    if (block.kind === 'heading' || NON_NOMINAL_BATCH.test(section) || CONTEXTUAL.test(section)) return [];
+    const result = timedResultCheck(block.text);
+    return result ? [{ text: block.text, result }] : [];
+  });
+}
+
+export function needsBatchCompletion(jira, storage) {
+  const proofs = batchCompletionProofs(jira);
+  if (!proofs) return false;
+  const checks = nominalChecks(storage);
+  return checks.length > 0 && !checks.some(({ result }) => proofsForResult(proofs, result).length);
+}
+
+export function batchReplacementStatus(draft, jira, storage) {
+  const proofs = batchCompletionProofs(jira);
+  if (!proofs || typeof draft?.before !== 'string') return null;
+  const result = timedResultCheck(draft.before);
+  if (!result) {
+    const croppedCheck = storage && nominalChecks(storage).some(({ text }) => text.includes(normalizeEvidenceText(draft.before)));
+    return croppedCheck ? 'batch_completion_unverified' : null;
+  }
+  const condition = completionCondition(draft?.after ?? '');
+  const supported = condition && condition.result.action === result.action && condition.result.target === result.target &&
+    proofsForResult(proofs, result).some(proof => proof.name === condition.name && draft.jiraQuote?.includes(proof.statement));
+  return supported ? 'qualified' : 'batch_completion_unverified';
+}
