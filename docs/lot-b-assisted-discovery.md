@@ -8,6 +8,8 @@ Assisted discovery reads evidence. A staging trial can open Rovo for a readable 
 
 Set `DRIFTSIGNAL_TRIAL_PROJECT` to the key of the dedicated synthetic Jira project. Configure the staging trial secret and the discovery model, then deploy the candidate. The project setting takes precedence over the single-pair trial variables. Use default draft mode so the batch start case can select question mode based on the sources.
 
+Use the [staging corpus plan and preflight](lot-b-staging-corpus.md) to load the source snapshot and check the two operators' access before comparing runs.
+
 For each ticket in the project, run **Investigate documentation**, expand an authorized result and select **Review with Rovo**. The investigation issues a ten-minute selection bound to the account, installation, ticket and page versions, including the catalogue snapshot for an indirect result. Each operator runs their own investigation. Forge rereads the current sources before the review, draft decisions and publication verification. After an expired selection or a source change, run the investigation again. To verify a correction on a newly published page, use the originally approved page version in the verification field.
 
 Run Dispatch, Agate and the batch start case on the same installation. Check that a selection from one ticket or account is refused on another, and withdraw catalogue access during an Agate review to verify that consultation and saving stop. Capture the results under both accounts before opening the reserved campaign.
