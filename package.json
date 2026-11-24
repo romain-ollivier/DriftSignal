@@ -10,7 +10,8 @@
     "check": "npm test && npm run build",
     "demo": "node scripts/demo.mjs",
     "benchmark:synthetic": "node scripts/benchmark-v1.mjs",
-    "benchmark:calibration": "node scripts/calibration-lot-a.mjs"
+    "benchmark:calibration": "node scripts/calibration-lot-a.mjs",
+    "benchmark:lot-b": "node scripts/calibration-lot-b.mjs"
   },
   "dependencies": {
     "@forge/api": "^5.1.1",

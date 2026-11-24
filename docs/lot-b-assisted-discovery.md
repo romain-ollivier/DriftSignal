@@ -27,7 +27,20 @@ Select **Inspect passages** to see ranked excerpts with their section and appare
 
 These are reading aids for a human review. Check the full page when an excerpt is shortened, structure is ambiguous or page coverage is partial. Links and dynamic inclusions remain outside the excerpt. Merged tables can provide readable text with their table context marked partial. Extraction uses the pages already read within the investigation budget.
 
-On the A-CAL-1 calibration, feed each reader the annotated target page only when the profile can read it. Compare the first displayed quote with the annotated quote and check its section in the structured result. With no model-suggested terms, the structured result ranks the target first for 12 of 12 readable cases for A and 11 of 11 for B. The single-excerpt reader displays the target in 3 of 12 cases for A and 2 of 11 for B. This comparison measures passage selection given the page. The reserved B cases measure discovery and passage selection together.
+## Local calibration from ticket to passage
+
+Run `npm run benchmark:lot-b` under Node 22 for a summary, or `node scripts/calibration-lot-b.mjs --json` for per-ticket results. The runner starts from each A-CAL-1 Jira ticket and searches the same corpus of 40 pages. It uses the same investigation code as the Jira panel for retrieval, authorized page projection and passage selection. Confluence search is simulated with substring matches, access uses the fixture roles and the narrative arm replays one accepted Jira citation for the archive endpoint.
+
+All variants use the same limits per ticket and profile. There are up to four searches, 20 hits per search, two direct links and ten page reads. The catalogue variant can spend one of those reads on the linked guide. The scorer consults the annotations after the investigation and excludes inaccessible targets from the denominators.
+
+| Variant | Target page found A / B | Target in first three passages A / B |
+| --- | --- | --- |
+| B1 single excerpt | 10/12 · 9/11 | 3/12 · 2/11 |
+| B1 with structured passages | 10/12 · 9/11 | 10/12 · 9/11 |
+| Add one catalogue hop | 11/12 · 10/11 | 11/12 · 10/11 |
+| Replay the narrative endpoint citation | 12/12 · 11/11 | 12/12 · 11/11 |
+
+Rank follows the displayed page order and each page's passage order. A hit needs the expected page and exact quote. A structured result also needs the expected section. Agate appears at rank two after the catalogue hop. Each of the four recovery cases has its target passage in the first three for both profiles. These are authored calibration cases. The reserved campaign measures live search and the quality of Rovo's recommendations on unseen cases.
 
 ## Dispatch endpoint staging trial
 

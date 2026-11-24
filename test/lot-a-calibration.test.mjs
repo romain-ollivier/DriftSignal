@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { adfToText, htmlToPlainText } from '../src/core.mjs';
 import { importBundle, runCalibration } from '../scripts/calibration-lot-a.mjs';
+import { runPassageCalibration } from '../scripts/calibration-lot-b.mjs';
 
 const corpus = JSON.parse(readFileSync(new URL('../fixtures/lot-a/corpus.json', import.meta.url)));
 const annotations = JSON.parse(readFileSync(new URL('./fixtures/lot-a-annotations.json', import.meta.url)));
@@ -127,5 +128,39 @@ test('Local B1 calibration exposes the narrative and catalogue gaps with denomin
     assert.equal(row('batch-indirect').outcome, 'catalogue-only');
     assert.equal(row('batch-eu').outcome, 'target-read');
     assert.equal(row('endpoint-restricted').outcome, profile === 'A' ? 'target-read' : 'outside-profile');
+  }
+});
+
+test('Lot B calibration isolates gains at equal budgets and scores only readable targets', async () => {
+  const { budget, summary, cases } = await runPassageCalibration(corpus, annotations);
+  assert.deepEqual(summary.map(row => [row.variant, row.persona, row.readableTargets, row.pagesFound, row.topThree]), [
+    ['b1', 'A', 12, 10, 3], ['b1', 'B', 11, 9, 2],
+    ['structured_passages', 'A', 12, 10, 10], ['structured_passages', 'B', 11, 9, 9],
+    ['catalogue_hop', 'A', 12, 11, 11], ['catalogue_hop', 'B', 11, 10, 10],
+    ['narrative_replay', 'A', 12, 12, 12], ['narrative_replay', 'B', 11, 11, 11],
+  ]);
+  for (const profile of profiles) {
+    const at = (variant, ticket) => cases.find(row => row.variant === variant && row.persona === profile && row.ticket === ticket);
+    assert.equal(at('structured_passages', 'batch-indirect').outcome, 'catalogue-only');
+    const agate = at('catalogue_hop', 'batch-indirect');
+    assert.equal(agate.cataloguePath, true);
+    assert.equal(agate.passageRank, 2);
+    assert.equal(agate.sectionMatch, true);
+    assert.equal(at('catalogue_hop', 'endpoint-narrative').outcome, 'no-query');
+    assert.equal(at('narrative_replay', 'endpoint-narrative').passageRank, 1);
+    for (const ticket of tickets) {
+      const baseline = at('b1', ticket);
+      const structured = at('structured_passages', ticket);
+      assert.deepEqual([structured.pageRead, structured.cqlCalls, structured.reads],
+        [baseline.pageRead, baseline.cqlCalls, baseline.reads]);
+    }
+  }
+  for (const row of cases) {
+    assert.ok(row.cqlCalls <= budget.maxCqlCalls && row.directLinks <= budget.maxDirectLinks && row.reads <= budget.readBudget);
+    if (row.ticket === 'endpoint-restricted' && row.persona === 'B') {
+      assert.equal(row.outcome, 'outside-profile');
+      assert.equal(row.passageRank, null);
+      assert.equal(row.pageRead, null);
+    }
   }
 });

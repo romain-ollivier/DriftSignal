@@ -5,13 +5,10 @@ import { htmlToPlainText } from '../src/core.mjs';
 import { importBundle } from '../scripts/calibration-lot-a.mjs';
 import { profileJiraChange } from '../src/discovery/change-profiler.mjs';
 import { planDiscoveryQueries } from '../src/discovery/query-planner.mjs';
-import { runB1Retrieval } from '../src/discovery/retrieval-b1.mjs';
 import { addNarrativeQueries, profileNarrative } from '../src/discovery/narrative-profile.mjs';
 import { createNarrativeProposer } from '../src/discovery/narrative-forge.mjs';
 import { findCatalogueLink } from '../src/discovery/catalogue-link.mjs';
-import { createPassageReader } from '../src/evidence/investigation-passages.mjs';
-import { authorizeInvestigationPage } from '../src/investigation/authorize-investigation-page.mjs';
-import { evidenceFromReadablePage, toPublicInvestigation } from '../src/investigation/public-investigation.mjs';
+import { runInvestigation } from '../src/investigation/run-investigation.mjs';
 
 const corpus = JSON.parse(readFileSync(new URL('../fixtures/lot-a/corpus.json', import.meta.url)));
 const bundle = importBundle(corpus);
@@ -63,16 +60,11 @@ async function investigate(issue, gateway, propose, budget = {}) {
   const base = planDiscoveryQueries(profile, { maxCqlQueries: 4, maxDirectLinks: 2 });
   const narrative = propose ? await profileNarrative(issue, propose) : null;
   const plan = narrative ? addNarrativeQueries(base, narrative) : base;
-  const readEvidence = narrative ? createPassageReader(issue, profile, narrative)
-    : page => evidenceFromReadablePage(page, profile);
-  const evidence = new Map();
-  const retrieval = await runB1Retrieval(plan, { ...gateway, async readPage(pageId, origin) {
-    const page = await gateway.readPage(pageId, origin);
-    const verified = await authorizeInvestigationPage({ page, pageId, siteId: origin, scoped: false });
-    evidence.set(pageId, { ...verified, ...readEvidence(page) });
-    return page;
-  } }, { now: () => 0, ...budget, ...(narrative ? { findRelatedPage: findCatalogueLink } : {}) });
-  return toPublicInvestigation({ profile, issue, plan, retrieval, authorizedPageEvidence: evidence, narrative });
+  const { report } = await runInvestigation({
+    issue, profile, plan, gateway, narrative,
+    options: { now: () => 0, ...budget, ...(narrative ? { findRelatedPage: findCatalogueLink } : {}) },
+  });
+  return report;
 }
 
 test('A grounded model suggestion reaches the narrative endpoint guide and preserves uncertainty', async () => {

@@ -16,10 +16,8 @@ import { toPublicB1Retrieval } from './discovery/public-retrieval-b1.mjs';
 import { cqlFromIntent, normalizeCqlResponse, resolveDirectPage } from './discovery/confluence-cql.mjs';
 import { LIVE_BENCHMARK, isBenchmarkIssueKey, scopedBenchmarkCql } from './benchmark/live-scope.mjs';
 import { toPublicLiveBenchmark } from './benchmark/public-live-report.mjs';
-import { evidenceFromReadablePage, toPublicInvestigation } from './investigation/public-investigation.mjs';
-import { createPassageReader } from './evidence/investigation-passages.mjs';
+import { runInvestigation } from './investigation/run-investigation.mjs';
 import { investigationScope } from './investigation/scope.mjs';
-import { authorizeInvestigationPage } from './investigation/authorize-investigation-page.mjs';
 import { authorizeReviewSource, readAuthorizedReviewSources } from './investigation/authorize-review-source.mjs';
 import { createPrivateReviewJournal } from './investigation/review-journal.mjs';
 import { privateReviewStorage } from './investigation/forge-kvs-storage.mjs';
@@ -168,42 +166,16 @@ resolver.define('startInvestigation', async ({ payload }) => {
       },
     })) : null;
     const plan = narrative ? addNarrativeQueries(basePlan, narrative) : basePlan;
-    const readEvidence = narrative ? createPassageReader(issue, profile, narrative)
-      : page => evidenceFromReadablePage(page, profile);
-    const authorizedPageEvidence = new Map();
-    const readGateway = createB1Gateway({ scoped });
-    const retrieval = await runB1Retrieval(plan, {
-      ...readGateway,
-      async readPage(pageId, siteId) {
-        // Explicitly asUser and same verified site as the unchanged B1 gateway.
-        const page = await readGateway.readPage(pageId, siteId);
-        const verified = await authorizeInvestigationPage({
-          page, pageId, siteId, scoped,
-          readAncestors: async id => {
-            const response = await api.asUser().requestConfluence(
-              route`/wiki/api/v2/pages/${id}/ancestors?limit=100`,
-              { headers: { Accept: 'application/json' } },
-            );
-            const data = await requireOk(response, 'Confluence ancestors');
-            return { results: data.results, next: data?._links?.next || data?.next || null };
-          },
-        });
-        const excerpt = readEvidence(page);
-        authorizedPageEvidence.set(String(pageId), {
-          ...(excerpt ?? {}),
-          pageTitle: verified.pageTitle,
-          siteOrigin: verified.siteOrigin,
-        });
-        return page;
+    const { report } = await runInvestigation({
+      issue, profile, plan, scoped, narrative,
+      gateway: createB1Gateway({ scoped }),
+      readAncestors: reviewSourceGateway.readAncestors,
+      options: {
+        maxCqlCalls: scoped ? LIVE_BENCHMARK.maxCqlCalls : 4,
+        readBudget: scoped ? LIVE_BENCHMARK.readBudget : 10,
+        searchLimit: scoped ? LIVE_BENCHMARK.searchLimit : 20,
+        ...(assisted ? { findRelatedPage: findCatalogueLink } : {}),
       },
-    }, {
-      maxCqlCalls: scoped ? LIVE_BENCHMARK.maxCqlCalls : 4,
-      readBudget: scoped ? LIVE_BENCHMARK.readBudget : 10,
-      searchLimit: scoped ? LIVE_BENCHMARK.searchLimit : 20,
-      ...(assisted ? { findRelatedPage: findCatalogueLink } : {}),
-    });
-    const report = toPublicInvestigation({
-      profile, issue, plan, retrieval, authorizedPageEvidence, scoped, narrative,
     });
     return {
       ok: true,
