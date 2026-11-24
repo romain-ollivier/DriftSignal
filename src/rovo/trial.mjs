@@ -2,8 +2,10 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID }
 import { isDeepStrictEqual } from 'node:util';
 import { htmlToPlainText, validIssueKey, validPageId } from '../core.mjs';
 import { createPublicationBaseline, reviewPublishedReplacement } from '../evidence/publication-review.mjs';
+import { readPublishedBlocks } from '../evidence/published-page.mjs';
 import { jiraDescriptionForEvidence } from '../investigation/adf-source-guards.mjs';
 import { assertViewedSource } from '../investigation/viewed-source.mjs';
+import { verifiedCatalogueProof } from './catalogue-proof.mjs';
 
 const SESSION_MS = 10 * 60 * 1000;
 const DRAFT_MS = 24 * 60 * 60 * 1000;
@@ -24,16 +26,18 @@ export class TrialQuestionOnly extends Error {
 export function trialConfig(appContext, env) {
   const issueKey = env.DRIFTSIGNAL_TRIAL_ISSUE;
   const pageId = env.DRIFTSIGNAL_TRIAL_PAGE;
+  const cataloguePageId = env.DRIFTSIGNAL_TRIAL_CATALOGUE_PAGE || null;
   const secret = env.DRIFTSIGNAL_TRIAL_SECRET;
   const mode = env.DRIFTSIGNAL_TRIAL_MODE ?? 'draft';
   const installation = appContext?.installationAri?.installationId;
   if (appContext?.environmentType !== 'STAGING' || !installation
       || !validIssueKey(issueKey) || issueKey.startsWith('DSBENCH-') || !validPageId(pageId)
+      || (cataloguePageId !== null && (!validPageId(cataloguePageId) || cataloguePageId === pageId))
       || typeof secret !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(secret)
       || (mode !== 'draft' && mode !== 'question')) return null;
   const key = Buffer.from(secret, 'base64url');
   if (key.length !== 32 || key.toString('base64url') !== secret) return null;
-  return { issueKey, pageId, key, installation, mode };
+  return { issueKey, pageId, cataloguePageId, key, installation, mode };
 }
 
 export function isTrialTarget(config, { issueKey, pageId } = {}) {
@@ -83,12 +87,21 @@ function boundedEvidence(text) {
     .filter(Boolean).slice(0, 12).join('\n').slice(0, 1400);
 }
 
-function evidence({ issue, page, source }, mode) {
+function evidence({ issue, page, source, catalogueProof }, mode) {
+  const body = page.body.storage.value;
+  const text = catalogueProof
+    ? readPublishedBlocks(body).blocks.map(block => block.text).join('\n')
+    : htmlToPlainText(body);
   return {
     mode,
     source,
     jira: boundedEvidence(jiraDescriptionForEvidence(issue)),
-    confluence: boundedEvidence(htmlToPlainText(page.body.storage.value)),
+    confluence: boundedEvidence(text),
+    ...(catalogueProof ? { catalogue: {
+      service: catalogueProof.service,
+      section: catalogueProof.section,
+      quote: catalogueProof.quote,
+    } } : {}),
   };
 }
 
@@ -99,12 +112,13 @@ function draftFrom(input, evidence) {
   if (texts.some(text => typeof text !== 'string' || !text.trim() || Buffer.byteLength(text) > 700)
       || !evidence.jira.includes(jiraQuote) || !evidence.confluence.includes(before)
       || before.trim() === after.trim()) throw new Error('A replacement and literal source quotes are required.');
-  return { jiraQuote, before, after };
+  return { jiraQuote, before, after, ...(evidence.catalogue ? { catalogueQuote: evidence.catalogue.quote } : {}) };
 }
 
 function draftKey(config, actor, source) {
   const identity = [config.installation, actor, source.issueKey, source.pageId,
     source.jiraUpdated, source.pageVersion];
+  if (source.catalogue) identity.push(source.catalogue.pageId, source.catalogue.pageVersion, source.catalogue.digest);
   return 'rovo-trial:v1:' + createHash('sha256').update(JSON.stringify(identity)).digest('hex');
 }
 
@@ -112,17 +126,27 @@ function displayDraft({ source, draft, expiresAt }) {
   return { source, draft, expiresAt };
 }
 
-export function createRovoTrial({ readSources, storage, signChannel, publish, now = Date.now }) {
+function assertTrialSource(current, expected) {
+  assertViewedSource(current, expected);
+  if (!isDeepStrictEqual(current.catalogue, expected.catalogue)) throw new TrialSourceUnavailable();
+}
+
+export function createRovoTrial({ readSources, readCatalogue, storage, signChannel, publish, now = Date.now }) {
   async function currentSources(config, viewed, allowNewerPublication = false) {
     if (!isTrialTarget(config, viewed) || !Number.isSafeInteger(viewed?.pageVersion) ||
-        viewed.pageVersion < 1) throw new TrialSourceUnavailable();
+        viewed.pageVersion < 1 ||
+        (viewed.catalogue?.pageId ?? null) !== (config.cataloguePageId ?? null)) throw new TrialSourceUnavailable();
     try {
       const current = await readSources(viewed.issueKey, viewed.pageId);
       const expected = allowNewerPublication && current.source.pageVersion >= viewed.pageVersion
         ? { ...viewed, pageVersion: current.source.pageVersion }
         : viewed;
       assertViewedSource(current.source, expected);
-      return current;
+      if (!config.cataloguePageId) return current;
+      const catalogue = await readCatalogue(config.cataloguePageId);
+      const proof = verifiedCatalogueProof(current, catalogue, config.cataloguePageId);
+      if (!proof || !isDeepStrictEqual(proof.snapshot, viewed.catalogue)) throw new TrialSourceUnavailable();
+      return { ...current, source: { ...current.source, catalogue: proof.snapshot }, catalogueProof: proof };
     } catch {
       throw new TrialSourceUnavailable();
     }
@@ -171,7 +195,7 @@ export function createRovoTrial({ readSources, storage, signChannel, publish, no
     async preview(config, actor, viewed, proposal) {
       const incoming = unseal(config, actor, 'proposal', proposal, now());
       const current = await currentEvidence(config, viewed);
-      assertViewedSource(current.source, incoming.source);
+      assertTrialSource(current.source, incoming.source);
       return {
         source: current.source,
         draft: draftFrom(incoming.draft, current),
@@ -182,13 +206,13 @@ export function createRovoTrial({ readSources, storage, signChannel, publish, no
       const incoming = unseal(config, actor, 'confirmation', confirmation, now());
       const sources = await currentSources(config, viewed);
       const current = evidence(sources, config.mode);
-      assertViewedSource(current.source, incoming.source);
+      assertTrialSource(current.source, incoming.source);
       const draft = draftFrom(incoming.draft, current);
       if (!isDeepStrictEqual(displayedDraft, draft)) throw new Error('Review the exact proposed text first.');
 
       const key = draftKey(config, actor, current.source);
       const verification = createPublicationBaseline(sources.page.body.storage.value, draft,
-        jiraDescriptionForEvidence(sources.issue));
+        jiraDescriptionForEvidence(sources.issue), { preserveRemainingInstructions: Boolean(sources.catalogueProof) });
       const record = { source: current.source, draft, verification, expiresAt: now() + DRAFT_MS };
       try {
         await storage.putNew(key, record);
@@ -213,7 +237,10 @@ export function createRovoTrial({ readSources, storage, signChannel, publish, no
       if (config?.mode === 'question') throw new TrialQuestionOnly();
       const current = await currentSources(config, viewed, true);
       const { source } = current;
-      const versions = { reviewedVersion, publishedVersion: source.pageVersion };
+      const versions = {
+        reviewedVersion, publishedVersion: source.pageVersion,
+        ...(source.catalogue ? { catalogueVersion: source.catalogue.pageVersion } : {}),
+      };
       if (!Number.isSafeInteger(reviewedVersion) || reviewedVersion < 1 || reviewedVersion > source.pageVersion) {
         throw new Error('Choose a valid reviewed page version.');
       }
@@ -223,7 +250,8 @@ export function createRovoTrial({ readSources, storage, signChannel, publish, no
         return { ...versions, status: 'draft_unavailable' };
       }
       if (typeof saved.draft?.jiraQuote !== 'string' ||
-          !boundedEvidence(jiraDescriptionForEvidence(current.issue)).includes(saved.draft.jiraQuote)) {
+          !boundedEvidence(jiraDescriptionForEvidence(current.issue)).includes(saved.draft.jiraQuote) ||
+          (current.catalogueProof && saved.draft.catalogueQuote !== current.catalogueProof.quote)) {
         throw new TrialSourceUnavailable();
       }
       if (source.pageVersion === reviewedVersion) {

@@ -23,6 +23,7 @@ Use an authenticated Forge CLI, install or upgrade the candidate in `staging` on
 | --- | --- |
 | `DRIFTSIGNAL_TRIAL_ISSUE` | The synthetic ticket’s canonical Jira key. |
 | `DRIFTSIGNAL_TRIAL_PAGE` | Its synthetic Confluence page ID. |
+| `DRIFTSIGNAL_TRIAL_CATALOGUE_PAGE` | The catalogue ID for the assisted Agate trial. Leave it unset for the direct pairs in this guide. |
 | `DRIFTSIGNAL_TRIAL_SECRET` | An encrypted Forge environment variable containing 32 random bytes encoded as unpadded base64url. |
 | `DRIFTSIGNAL_TRIAL_MODE` | `draft` (default) for the settlement pair. Set `question` for the `batch-start` pair. |
 | `DRIFTSIGNAL_TRIAL_MODEL` | Optional Claude model ID available on the staging installation. Configuring it enables the explicit synthetic model check. |
@@ -57,7 +58,7 @@ For stale and revoked sources, try the checkpoints after the evidence action, be
 
 ### Storage and identity observations
 
-1. Before each cancellation, question, refusal or concurrency check, have an authorized observer inventory the synthetic `rovo-trial:v1:` keys for the actor, pair and relevant source versions in the staging installation. The suffix is the SHA-256 of the JSON array `[installationId, accountId, issueKey, pageId, jiraUpdated, pageVersion]`, with a string page ID and a numeric page version. Include both the original and new version pairs when a source changes. Start with fresh keys or record the starting contents and counts.
+1. Before each cancellation, question, refusal or concurrency check, have an authorized observer inventory the synthetic `rovo-trial:v1:` keys for the actor, pair and relevant source versions in the staging installation. For a direct pair the suffix is the SHA-256 of the JSON array `[installationId, accountId, issueKey, pageId, jiraUpdated, pageVersion]`, with a string page ID and a numeric page version. The [assisted Agate trial](lot-b-assisted-discovery.md#agate-staging-trial) appends the catalogue ID, version and citation digest. Include both the original and new source tuples when a source changes. Start with fresh keys or record the starting contents and counts.
 2. Confirm the observer can find a positive control from an authorized save. After the attempt, repeat the inventory on the original and new keys. Verify zero creations and no mutation for a refusal, cancellation or question. For a successful confirmation, record one creation and compare the saved triplet with the text that was confirmed. The application panel provides the operator’s result and the storage view provides the write evidence. [Forge staging app storage](https://developer.atlassian.com/platform/forge/view-app-storage/)
 3. Record the pseudonymized operator and tab, expected and observed server actor per action, versions, stage, result and timestamp. Use the available Forge trace to correlate the actor. If the trace cannot establish the actor, record the gap and add a staging-only diagnostic with the pseudonymized actor, action and outcome. Keep tokens, opaque references and private source text out of shared traces.
 

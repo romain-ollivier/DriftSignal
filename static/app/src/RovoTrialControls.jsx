@@ -12,6 +12,8 @@ const publicationReasons = {
   baseline_unavailable: 'A supported verification baseline is unavailable for this draft.',
   replacement_unverified: 'The approved replacement was not found in the reviewed section.',
   exception_unverified: 'A protected exception could not be verified in its section.',
+  instruction_unverified: 'An existing guide instruction could not be verified.',
+  instruction_added_or_changed: 'A guide instruction was added or changed outside the approved replacement.',
   unresolved_legacy_reference: 'An old value still appears in a context that needs review.',
   unreviewed_value: 'A new or changed operational value needs review.',
   linked_content: 'The page contains references that this check could not verify.',
@@ -28,6 +30,7 @@ const findingLabels = {
   legacy_instruction: 'Old instruction',
   legacy_reference: 'Old reference to review',
   unreviewed_value: 'New value to review',
+  unreviewed_instruction: 'Instruction to review',
 };
 
 function PublicationExcerpt({ evidence, label }) {
@@ -163,7 +166,8 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
     }
   }
 
-  const draft = preview?.draft ?? saved?.draft;
+  const activeDraft = preview ?? saved;
+  const draft = activeDraft?.draft;
   const version = Number(reviewedVersion);
   const locked = busy || waiting || Boolean(preview);
   return <div className="privateReview">
@@ -191,6 +195,10 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
     {draft && <>
       <p className="note">Jira evidence</p>
       <blockquote className="investigationQuote">{draft.jiraQuote}</blockquote>
+      {draft.catalogueQuote && <>
+        <p className="note">Catalogue evidence · v{activeDraft.source.catalogue.pageVersion}</p>
+        <blockquote className="investigationQuote">{draft.catalogueQuote}</blockquote>
+      </>}
       <p className="note">Instruction in the reviewed version</p>
       <blockquote className="investigationQuote">{draft.before}</blockquote>
       <p className="note">Proposed instruction</p>
@@ -221,7 +229,8 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
       </div>
       {publication && <div>
         <p role="status">{publicationStatus[publication.status]}</p>
-        <p className="note">Reviewed v{publication.reviewedVersion} · Published v{publication.publishedVersion}</p>
+        <p className="note">Reviewed v{publication.reviewedVersion} · Published v{publication.publishedVersion}
+          {Number.isInteger(publication.catalogueVersion) ? ' · Catalogue v' + publication.catalogueVersion : ''}</p>
         {Number.isInteger(publication.reviewedBlocks) &&
           <p className="note">{publication.reviewedBlocks} text blocks checked.</p>}
         {Boolean(publication.reasons?.length) && <ul className="note">
@@ -230,6 +239,8 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
         {publication.replacement && <PublicationExcerpt evidence={publication.replacement} label="Published replacement" />}
         {publication.preservedExceptions?.map((evidence, index) =>
           <PublicationExcerpt key={index} evidence={evidence} label="Preserved exception" />)}
+        {publication.preservedInstructions?.map((evidence, index) =>
+          <PublicationExcerpt key={index} evidence={evidence} label="Preserved guide instruction" />)}
         {publication.findings?.map((finding, index) =>
           <PublicationExcerpt key={index} evidence={finding} label={findingLabels[finding.reason]} />)}
       </div>}

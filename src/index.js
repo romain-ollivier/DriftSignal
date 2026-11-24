@@ -208,7 +208,7 @@ resolver.define('startInvestigation', async ({ payload }) => {
         ...report,
         documents: report.documents.map(document => ({
           ...document,
-          ...(assisted ? {} : rovoTrial.flags({ issueKey: report.issueKey, pageId: document.pageId })),
+          ...rovoTrial.flags({ issueKey: report.issueKey, pageId: document.pageId }, { assisted, via: document.via }),
         })),
       },
     };
@@ -238,8 +238,10 @@ const reviewSourceGateway = {
 const currentAuthorizedReviewSource = (issueKey, pageId) =>
   authorizeReviewSource({ ...reviewSourceGateway, issueKey, pageId });
 
-const rovoTrial = createForgeRovoTrial((issueKey, pageId) =>
-  readAuthorizedReviewSources({ ...reviewSourceGateway, issueKey, pageId }));
+const rovoTrial = createForgeRovoTrial({
+  readSources: (issueKey, pageId) => readAuthorizedReviewSources({ ...reviewSourceGateway, issueKey, pageId }),
+  readCatalogue: reviewSourceGateway.readPage,
+});
 rovoTrial.register(resolver);
 function authenticatedReviewActor(context) {
   if (typeof context?.accountId !== 'string' || !context.accountId.trim() ||

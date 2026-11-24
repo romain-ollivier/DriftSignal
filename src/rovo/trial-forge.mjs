@@ -1,6 +1,7 @@
 import { getAppContext } from '@forge/api';
 import { kvs } from '@forge/kvs';
 import { publishGlobal, signRealtimeToken } from '@forge/realtime';
+import { catalogueSnapshot } from './catalogue-proof.mjs';
 import {
   createRovoTrial, isTrialTarget, trialActor, trialConfig, TrialQuestionOnly, TrialSourceUnavailable,
 } from './trial.mjs';
@@ -52,9 +53,9 @@ async function checkModel() {
   };
 }
 
-export function createForgeRovoTrial(readSources) {
+export function createForgeRovoTrial({ readSources, readCatalogue }) {
   const trial = createRovoTrial({
-    readSources,
+    readSources, readCatalogue,
     storage,
     async signChannel(channel, claims, permission) {
       const result = await signRealtimeToken(channel, claims, [permission]);
@@ -98,13 +99,17 @@ export function createForgeRovoTrial(readSources) {
   }
 
   return {
-    flags(source) {
+    flags(source, { assisted = false, via } = {}) {
       const config = configuredTrial();
       if (!isTrialTarget(config, source)) return {};
+      const catalogue = config.cataloguePageId && assisted && via?.pageId === config.cataloguePageId
+        ? catalogueSnapshot(via) : null;
+      if (config.cataloguePageId ? !catalogue : assisted) return {};
       return {
         rovoTrial: true,
         rovoTrialModel: Boolean(process.env.DRIFTSIGNAL_TRIAL_MODEL?.trim()),
         rovoTrialVerification: config.mode === 'draft',
+        ...(catalogue ? { rovoTrialCatalogue: catalogue } : {}),
       };
     },
     register,

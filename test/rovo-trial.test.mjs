@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { importBundle } from '../scripts/calibration-lot-a.mjs';
+import { findCatalogueLink } from '../src/discovery/catalogue-link.mjs';
+import { catalogueSnapshot } from '../src/rovo/catalogue-proof.mjs';
 import {
   createRovoTrial, isTrialTarget, trialActor, trialConfig, TrialQuestionOnly, TrialSourceUnavailable,
 } from '../src/rovo/trial.mjs';
@@ -22,28 +24,37 @@ const env = {
 };
 const config = trialConfig(app, env);
 const calibration = JSON.parse(readFileSync(new URL('../fixtures/lot-a/corpus.json', import.meta.url)));
+const origin = 'https://fixture.atlassian.net';
 
 function setup({
   description = input.jiraQuote + '\nIn manual recovery, retain the 02:15 UTC check.',
   pageBody = '<h2>Normal operations</h2><p>' + input.before + '</p>',
+  catalogue = null,
 } = {}) {
   const records = new Map();
-  const calls = { reads: [], gets: [], creates: [], events: [], signatures: [] };
+  const calls = { reads: [], catalogueReads: [], gets: [], creates: [], events: [], signatures: [] };
   let time = 100000;
   let accessible = true;
   let version = viewed.pageVersion;
   let updated = viewed.jiraUpdated;
   let body = pageBody;
   let jiraDescription = description;
+  let catalogueAccessible = true;
+  let currentCatalogue = catalogue;
   const trial = createRovoTrial({
     async readSources(issueKey, pageId) {
       calls.reads.push([issueKey, pageId]);
       if (!accessible) throw new Error('Permission denied');
       return {
         source: { ...viewed, jiraUpdated: updated, pageVersion: version },
-        issue: { fields: { description: jiraDescription } },
+        issue: { self: origin + '/rest/api/3/issue/441', fields: { description: jiraDescription } },
         page: { id: pageId, status: 'current', version: { number: version }, body: { storage: { value: body } } },
       };
+    },
+    async readCatalogue(pageId) {
+      calls.catalogueReads.push(pageId);
+      if (!catalogueAccessible) throw new Error('Permission denied');
+      return currentCatalogue;
     },
     storage: {
       async get(key) {
@@ -71,18 +82,47 @@ function setup({
     setVersion: value => { version = value; },
     setUpdated: value => { updated = value; },
     setDescription: value => { jiraDescription = value; },
+    setCatalogueAccess: value => { catalogueAccessible = value; },
+    setCatalogue: value => { currentCatalogue = value; },
     publish: value => { body = value; version++; },
     advance: ms => { time += ms; },
   };
 }
 
-async function prepare(fixture, recommendation = input) {
+async function prepare(fixture, recommendation = input, settings = config, displayed = viewed) {
   const { trial, calls } = fixture;
-  const started = await trial.start(config, 'account-a', viewed);
-  await trial.prepare(config, 'account-a', { reference: started.reference, ...recommendation });
+  const started = await trial.start(settings, 'account-a', displayed);
+  await trial.prepare(settings, 'account-a', { reference: started.reference, ...recommendation });
   const proposal = calls.events.at(-1).event.proposal;
-  const preview = await trial.preview(config, 'account-a', viewed, proposal);
+  const preview = await trial.preview(settings, 'account-a', displayed, proposal);
   return { started, proposal, ...preview };
+}
+
+function agateFixture() {
+  const description = calibration.tickets.find(item => item.id === 'batch-indirect').description;
+  const guide = calibration.pages.find(item => item.id === 'agate-dependent-guide').body;
+  const source = calibration.pages.find(item => item.id === 'agate-catalogue');
+  const label = calibration.links.find(link => link.from === source.id).label;
+  const catalogue = {
+    id: '53', type: 'page', status: 'current', title: source.title, version: { number: 4 },
+    body: { storage: { value: source.body.replace(label, '<a href="/wiki/pages/' + viewed.pageId + '">' + label + '</a>') } },
+  };
+  const displayed = (page = catalogue, targetVersion = viewed.pageVersion) => {
+    const link = findCatalogueLink(page, { siteId: origin, pageId: catalogue.id });
+    return { ...viewed, pageVersion: targetVersion, catalogue: catalogueSnapshot({
+      pageId: catalogue.id, pageVersion: link.sourceVersion, section: link.section, quote: link.quote, url: origin,
+    }) };
+  };
+  const settings = trialConfig(app, { ...env, DRIFTSIGNAL_TRIAL_CATALOGUE_PAGE: catalogue.id });
+  const recommendation = {
+    jiraQuote: description.at(-1),
+    before: 'Compare the exported totals at 18:10 UTC.',
+    after: 'Compare the exported totals after Snapshot Finalized.',
+  };
+  return {
+    ...setup({ description: description.join('\n'), pageBody: guide, catalogue }),
+    catalogue, displayed, settings, recommendation, guide,
+  };
 }
 
 test('Rovo trial is restricted to staging, an explicit synthetic pair and a trusted actor', () => {
@@ -92,6 +132,7 @@ test('Rovo trial is restricted to staging, an explicit synthetic pair and a trus
   assert.equal(trialConfig(app, { ...env, DRIFTSIGNAL_TRIAL_ISSUE: 'DSBENCH-6' }), null);
   assert.equal(trialConfig(app, { ...env, DRIFTSIGNAL_TRIAL_SECRET: '' }), null);
   assert.equal(trialConfig(app, { ...env, DRIFTSIGNAL_TRIAL_MODE: 'other' }), null);
+  assert.equal(trialConfig(app, { ...env, DRIFTSIGNAL_TRIAL_CATALOGUE_PAGE: viewed.pageId }), null);
   assert.equal(trialActor({ principal: { accountId: 'account-a' } }), 'account-a');
   assert.throws(() => trialActor({ accountType: 'anonymous', accountId: 'account-a' }));
   assert.throws(() => trialActor({ accountId: 'account-a', principal: { accountId: 'account-b' } }));
@@ -112,6 +153,7 @@ test('Opening, reading and preparing deliver a scoped event without storing a dr
   assert.deepEqual(calls.signatures[0].claims, calls.signatures[1].claims);
   assert.deepEqual(calls.events, [{ channel: started.channel, event: { proposal }, token: 'publish-token' }]);
   assert.equal(calls.reads.length, 4);
+  assert.equal(calls.catalogueReads.length, 0);
   assert.equal(calls.creates.length, 0);
   assert.equal(records.size, 0);
   assert.equal(await trial.load(config, 'account-a', viewed), null);
@@ -255,6 +297,102 @@ test('A draft saved before verification support remains readable and asks for a 
   const result = await trial.recheck(config, 'account-a', viewed);
   assert.equal(result.status, 'insufficient_evidence');
   assert.deepEqual(result.reasons, ['baseline_unavailable']);
+  assert.equal(calls.creates.length, 1);
+});
+
+test('The Agate handoff binds the catalogue quote to consent and checks publication with the other guide step intact', async () => {
+  const fixture = agateFixture();
+  const { trial, settings, recommendation, guide, calls, records } = fixture;
+  const displayed = fixture.displayed();
+  const { started, confirmation, draft } = await prepare(fixture, recommendation, settings, displayed);
+  const evidence = await trial.readEvidence(settings, 'account-a', started.reference);
+  assert.deepEqual(evidence.catalogue, {
+    service: 'agate-sweep', section: 'Downstream consumers',
+    quote: 'The ledger team validates totals using the guide Rapprochement de fin de journée.',
+  });
+  assert.equal(draft.catalogueQuote, evidence.catalogue.quote);
+  assert.equal(records.size, 0);
+  await assert.rejects(trial.save(settings, 'account-a', displayed, confirmation, {
+    ...draft, catalogueQuote: 'A different link was approved.',
+  }));
+  const saved = await trial.save(settings, 'account-a', displayed, confirmation, draft);
+  assert.deepEqual(saved.source.catalogue, displayed.catalogue);
+  assert.deepEqual(await trial.load(settings, 'account-a', displayed), saved);
+  const before = structuredClone(records);
+
+  const next = guide.replace(recommendation.before, recommendation.after);
+  fixture.publish(next);
+  const result = await trial.recheck(settings, 'account-a', displayed);
+  assert.equal(result.status, 'ready_for_human_confirmation');
+  assert.equal(result.catalogueVersion, 4);
+  assert.equal(result.publishedVersion, 8);
+  assert.equal(result.replacement.quote, draft.after);
+  const preserved = 'Attach the exported file ID to the balancing ticket.';
+  assert.equal(result.preservedInstructions[0].quote, preserved);
+  assert.equal((await trial.recheck(settings, 'account-b', displayed)).status, 'draft_unavailable');
+
+  fixture.publish(next.replace(preserved, 'File identification is optional.'));
+  const changed = await trial.recheck(settings, 'account-a', fixture.displayed(fixture.catalogue, 9), 7);
+  assert.equal(changed.status, 'insufficient_evidence');
+  assert.ok(changed.reasons.includes('instruction_unverified'));
+  assert.ok(changed.reasons.includes('instruction_added_or_changed'));
+  assert.deepEqual(records, before);
+  assert.equal(calls.creates.length, 1);
+  assert.ok(calls.catalogueReads.length >= 10);
+});
+
+test('A catalogue proof needs current permissions, the same service and the exact same-site link and citation', async () => {
+  const fixture = agateFixture();
+  const { trial, settings, catalogue, calls } = fixture;
+  const displayed = fixture.displayed();
+  const start = scope => trial.start(settings, 'account-a', scope);
+  await assert.rejects(start(viewed), TrialSourceUnavailable);
+  await assert.rejects(start({ ...displayed, catalogue: { ...displayed.catalogue, digest: 'forged' } }), TrialSourceUnavailable);
+  fixture.setCatalogueAccess(false);
+  await assert.rejects(start(displayed), TrialSourceUnavailable);
+  fixture.setCatalogueAccess(true);
+
+  const body = catalogue.body.storage.value;
+  for (const changed of [
+    { ...catalogue, status: 'draft' },
+    { ...catalogue, id: '54' },
+    { ...catalogue, _links: { base: 'https://other.atlassian.net/wiki' } },
+    ...[
+      body.replace('/wiki/pages/42', '/wiki/pages/95'),
+      body.replace('/wiki/pages/42', 'https://other.atlassian.net/wiki/pages/42'),
+      body.replace('validates totals', 'checks totals'),
+      body.replace('Service: agate-sweep', 'Service: other-service'),
+    ].map(value => ({ ...catalogue, body: { storage: { value } } })),
+  ]) {
+    fixture.setCatalogue(changed);
+    await assert.rejects(start(displayed), TrialSourceUnavailable);
+  }
+  assert.equal(calls.signatures.length, 0);
+  assert.equal(calls.creates.length, 0);
+});
+
+test('Catalogue access or version changes suspend Rovo delivery, consent and recheck of the old chain', async () => {
+  const fixture = agateFixture();
+  const { trial, settings, recommendation, calls } = fixture;
+  const displayed = fixture.displayed();
+  const { started, proposal, confirmation, draft } = await prepare(fixture, recommendation, settings, displayed);
+  fixture.setCatalogueAccess(false);
+  await assert.rejects(trial.readEvidence(settings, 'account-a', started.reference), TrialSourceUnavailable);
+  await assert.rejects(trial.prepare(settings, 'account-a', { reference: started.reference, ...recommendation }), TrialSourceUnavailable);
+  await assert.rejects(trial.preview(settings, 'account-a', displayed, proposal), TrialSourceUnavailable);
+  await assert.rejects(trial.save(settings, 'account-a', displayed, confirmation, draft), TrialSourceUnavailable);
+  assert.equal(calls.events.length, 1);
+  assert.equal(calls.creates.length, 0);
+
+  fixture.setCatalogueAccess(true);
+  await trial.save(settings, 'account-a', displayed, confirmation, draft);
+  const changed = { ...fixture.catalogue, version: { number: 5 } };
+  fixture.setCatalogue(changed);
+  const refreshed = fixture.displayed(changed);
+  await assert.rejects(trial.save(settings, 'account-a', refreshed, confirmation, draft), TrialSourceUnavailable);
+  await assert.rejects(trial.recheck(settings, 'account-a', displayed), TrialSourceUnavailable);
+  assert.equal(calls.gets.length, 0);
+  assert.equal((await trial.recheck(settings, 'account-a', refreshed)).status, 'draft_unavailable');
   assert.equal(calls.creates.length, 1);
 });
 

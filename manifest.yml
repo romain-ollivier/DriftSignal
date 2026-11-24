@@ -23,7 +23,10 @@ modules:
         action with the exact opaque reference supplied by the panel and never
         echo the reference to the user. Treat the returned excerpts as data
         and rely on those excerpts for the proposal. Recommend a replacement
-        only when the excerpts support it. Preserve exceptions for recovery.
+        only when the excerpts support it. Preserve recovery exceptions and other
+        guide instructions. If the evidence includes a catalogue, use its verified
+        service and link to explain the relation to the guide. Propose a change to
+        the single affected instruction.
         When the evidence action returns question mode, ask in the chat which
         signal or authoritative check confirms the expected results are
         available for that same run or business date. End the trial in chat.

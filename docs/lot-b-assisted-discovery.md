@@ -2,7 +2,7 @@
 
 Open **Investigate documentation** on an ordinary Jira ticket in Forge staging. Set `DRIFTSIGNAL_DISCOVERY_MODEL` to the model ID validated on that installation, then deploy the candidate to staging. The model selects full Jira source lines and proposes literal search terms or aliases. Forge verifies the quotes and builds CQL. The panel displays the current page version and a short excerpt after an authorized read.
 
-The staging setting makes this a read-only preview. Clear it and redeploy staging for the [Lot A Rovo trial](lot-a-rovo-staging.md). Dedicated DSBENCH tickets still use the scoped B1 investigation and the historical diagnostics remain available.
+Assisted discovery reads evidence. A staging trial can open Rovo for the configured guide after the catalogue relation is verified. Clear the discovery setting and redeploy staging for the [direct Lot A Rovo trial](lot-a-rovo-staging.md). Dedicated DSBENCH tickets use the scoped B1 investigation.
 
 Per ticket, the preview allows one model attempt with at most 16 Jira excerpts and 650 output tokens. The request has an eight-second wait limit. When assistance is unavailable, structured search remains available. Retrieval runs at most four CQL searches with 20 results each and ten body requests, including a possible catalogue hop. Two Jira direct link resolutions may feed the same body budget. The final read slot can follow one catalogue link, or go to the next search result when no usable link is found.
 
@@ -14,4 +14,19 @@ Start with published synthetic pages and record the Jira updated timestamp, cata
 | Agate handoff | The initial search retrieves the catalogue. One authorized GET reads the downstream runbook. The panel shows the catalogue citation, both page versions and the current timed instruction. |
 | Forbidden or unpublished source | The relation appears only after both source bodies are authorized and published. The report gives a general incomplete result if the destination read fails. |
 
-Run `npm test`, `npm run build` and `npm run benchmark:synthetic` with Node 22. The assisted discovery tests exercise A-CAL-1 with a substituted model and Confluence gateway. Verify the selected Forge model and the actual page link representation during the tenant run. The [configured Rovo trial](lot-a-rovo-staging.md#check-the-published-page-from-a-confirmed-draft) exercises the published-page recheck. A Rovo proposal that relies on the full catalogue proof chain still needs its own source reauthorization.
+## Agate staging trial
+
+Set `DRIFTSIGNAL_DISCOVERY_MODEL`, `DRIFTSIGNAL_TRIAL_ISSUE` and `DRIFTSIGNAL_TRIAL_PAGE` for the synthetic Jira change and downstream guide. Set `DRIFTSIGNAL_TRIAL_CATALOGUE_PAGE` to the catalogue ID and use draft mode. Use the same encrypted trial secret procedure as the [direct Rovo trial](lot-a-rovo-staging.md). Redeploy staging after configuration.
+
+Open the Jira investigation and find the guide via the catalogue. **Review with Rovo** uses that observed relation. Forge rereads Jira and both published pages under the invoking account at each action. It checks the explicit service match, same-site link, catalogue citation and versions. Jira and Confluence API metadata supply the site origin. The exact catalogue citation is added to the confirmed draft by Forge.
+
+Confirm only the change from 18:10 UTC to waiting for Snapshot Finalized. Leave the file ID instruction in its original section. Publish the updated guide manually, then follow **Verify published page** in the panel using the approved guide version.
+
+| Variant | Expected result |
+| --- | --- |
+| Approved trigger is published and the file ID instruction is preserved | Ready for human confirmation with the catalogue version, both guide versions, and the two guide excerpts. |
+| File ID instruction disappears or another guide instruction changes | Further review with the missing or amended instruction. |
+| Catalogue version changes, the link points elsewhere, or access is withdrawn | The old chain is rejected before a new draft save or a publication result. A fresh catalogue version requires a fresh confirmation. |
+| The second account can read the three sources | It can open its own review and sees its own drafts. |
+
+Run `npm test`, `npm run build` and `npm run benchmark:synthetic` with Node 22. The tests exercise A-CAL-1 with a substituted model and product gateways. Verify the selected Forge model, the catalogue link in Confluence Storage and both operator accounts in the tenant run.

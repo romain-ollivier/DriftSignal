@@ -57,7 +57,7 @@ function hasOld(text, change) {
 }
 
 /** Capture the scope of a confirmed replacement while the old page is still current. */
-export function createPublicationBaseline(storage, draft, jiraDescription) {
+export function createPublicationBaseline(storage, draft, jiraDescription, { preserveRemainingInstructions = false } = {}) {
   const change = proposedChange(draft);
   if (!change || typeof jiraDescription !== 'string') return null;
   const jiraValues = values(jiraDescription, change.kind)
@@ -77,13 +77,17 @@ export function createPublicationBaseline(storage, draft, jiraDescription) {
     exceptionRole(line) === blockRole(block) && KEEP.test(line) && hasOld(line, change)))) return null;
   const otherValues = blocks.filter(block =>
     values(block.text, change.kind).some(item => item.value !== change.old));
-  if (protectedBlocks.length + otherValues.length > MAX_BASELINE_SIGNATURES) return null;
+  const remaining = preserveRemainingInstructions
+    ? blocks.filter(block => block.kind !== 'heading' && block !== matches[0]).map(signature)
+    : [];
+  if (protectedBlocks.length + otherValues.length + remaining.length > MAX_BASELINE_SIGNATURES) return null;
 
   return {
     schemaVersion: 1,
     sectionDigest: digest(matches[0].section),
     exceptions: [...new Set(protectedBlocks.map(signature))],
     otherValues: [...new Set(otherValues.map(signature))],
+    ...(preserveRemainingInstructions ? { remainingInstructions: remaining } : {}),
   };
 }
 
@@ -108,6 +112,11 @@ export function reviewPublishedReplacement(storage, draft, baseline) {
   const allowedOtherValues = new Set(baseline.otherValues);
   const findings = [];
   const preserved = new Map();
+  const remaining = Array.isArray(baseline.remainingInstructions) ? new Map() : null;
+  if (remaining) {
+    for (const id of baseline.remainingInstructions) remaining.set(id, (remaining.get(id) ?? 0) + 1);
+  }
+  const preservedInstructions = [];
   let replacement = null;
   let active = 0;
   const reasons = new Set(gaps);
@@ -117,7 +126,18 @@ export function reviewPublishedReplacement(storage, draft, baseline) {
     signatures.add(id);
     const exactReplacement = block.kind !== 'heading' && block.text === change.after &&
       digest(block.section) === baseline.sectionDigest;
-    if (exactReplacement && !replacement) replacement = finding(block);
+    const reviewedReplacement = exactReplacement && !replacement;
+    if (reviewedReplacement) replacement = finding(block);
+    if (remaining && block.kind !== 'heading' && !reviewedReplacement) {
+      const count = remaining.get(id) ?? 0;
+      if (count > 0) {
+        remaining.set(id, count - 1);
+        if (preservedInstructions.length < 8) preservedInstructions.push(finding(block));
+      } else {
+        reasons.add('instruction_added_or_changed');
+        findings.push({ ...finding(block), reason: 'unreviewed_instruction' });
+      }
+    }
     const tokens = values(block.text, change.kind);
     const old = tokens.find(item => item.value === change.old);
     if (old && allowedExceptions.has(id)) preserved.set(id, finding(block, old.offset));
@@ -136,6 +156,8 @@ export function reviewPublishedReplacement(storage, draft, baseline) {
   }
   const missingExceptions = [...allowedExceptions].filter(id => !signatures.has(id)).length;
   if (missingExceptions) reasons.add('exception_unverified');
+  const missingInstructions = remaining ? [...remaining.values()].reduce((sum, count) => sum + count, 0) : 0;
+  if (missingInstructions) reasons.add('instruction_unverified');
   if (!replacement) reasons.add('replacement_unverified');
 
   const status = active ? 'still_active'
@@ -144,6 +166,7 @@ export function reviewPublishedReplacement(storage, draft, baseline) {
     status, reasons: [...reasons], reviewedBlocks: blocks.length,
     activeInstructions: active, missingExceptions, replacement,
     preservedExceptions: [...preserved.values()].slice(0, 8),
+    ...(remaining ? { missingInstructions, preservedInstructions } : {}),
     findings: findings.sort((a, b) => Number(b.reason === 'legacy_instruction') -
       Number(a.reason === 'legacy_instruction')).slice(0, 8),
   };
