@@ -22,6 +22,8 @@ Open the Jira investigation and find the guide via the catalogue. **Review with 
 
 Confirm only the change from 18:10 UTC to waiting for Snapshot Finalized. Leave the file ID instruction in its original section. Publish the updated guide manually, then follow **Verify published page** in the panel using the approved guide version.
 
+When the publication report is ready, use **Confirm verified correction** to record the decision for the same Jira, catalogue and guide versions. Check the conditions in the [verification receipt](lot-a-rovo-staging.md#confirm-a-verified-correction).
+
 | Variant | Expected result |
 | --- | --- |
 | Approved trigger is published and the file ID instruction is preserved | Ready for human confirmation with the catalogue version, both guide versions, and the two guide excerpts. |

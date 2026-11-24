@@ -7,6 +7,8 @@ const publicationStatus = {
   still_active: 'An instruction with the old value still appears active.',
   insufficient_evidence: 'The publication needs further review.',
   ready_for_human_confirmation: 'The published correction is ready for human confirmation.',
+  resolved_verified: 'Your account confirmed the published correction.',
+  confirmation_stale: 'The publication changed after confirmation. Start a new review.',
 };
 const publicationReasons = {
   baseline_unavailable: 'A supported verification baseline is unavailable for this draft.',
@@ -231,6 +233,8 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
         <p role="status">{publicationStatus[publication.status]}</p>
         <p className="note">Reviewed v{publication.reviewedVersion} · Published v{publication.publishedVersion}
           {Number.isInteger(publication.catalogueVersion) ? ' · Catalogue v' + publication.catalogueVersion : ''}</p>
+        {Number.isSafeInteger(publication.confirmedAt) &&
+          <p className="note">Confirmed {new Date(publication.confirmedAt).toLocaleString()}</p>}
         {Number.isInteger(publication.reviewedBlocks) &&
           <p className="note">{publication.reviewedBlocks} text blocks checked.</p>}
         {Boolean(publication.reasons?.length) && <ul className="note">
@@ -243,6 +247,12 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
           <PublicationExcerpt key={index} evidence={evidence} label="Preserved guide instruction" />)}
         {publication.findings?.map((finding, index) =>
           <PublicationExcerpt key={index} evidence={finding} label={findingLabels[finding.reason]} />)}
+        {publication.status === 'ready_for_human_confirmation' && publication.verificationToken &&
+          <button type="button" className="secondary" disabled={locked}
+            onClick={() => run('confirmRovoTrialPublication', { verificationToken: publication.verificationToken }, result =>
+              setPublication({ ...publication, ...result, verificationToken: null }))}>
+            Confirm verified correction
+          </button>}
       </div>}
     </div>}
     {status && <p className="note" role="status">{status}</p>}

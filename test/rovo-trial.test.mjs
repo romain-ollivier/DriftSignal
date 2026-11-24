@@ -30,9 +30,10 @@ function setup({
   description = input.jiraQuote + '\nIn manual recovery, retain the 02:15 UTC check.',
   pageBody = '<h2>Normal operations</h2><p>' + input.before + '</p>',
   catalogue = null,
+  loseResolutionResponse = false,
 } = {}) {
   const records = new Map();
-  const calls = { reads: [], catalogueReads: [], gets: [], creates: [], events: [], signatures: [] };
+  const calls = { reads: [], catalogueReads: [], gets: [], creates: [], resolutions: [], events: [], signatures: [] };
   let time = 100000;
   let accessible = true;
   let version = viewed.pageVersion;
@@ -66,6 +67,12 @@ function setup({
         if (records.has(key)) throw new Error('The draft already exists.');
         records.set(key, record);
       },
+      async putNewResolution(key, record) {
+        calls.resolutions.push(key);
+        if (records.has(key)) throw new Error('The correction was already confirmed.');
+        records.set(key, record);
+        if (loseResolutionResponse) throw new Error('The write response was lost.');
+      },
     },
     async signChannel(channel, claims, permission) {
       calls.signatures.push({ channel, claims, permission });
@@ -82,6 +89,7 @@ function setup({
     setVersion: value => { version = value; },
     setUpdated: value => { updated = value; },
     setDescription: value => { jiraDescription = value; },
+    setPageBody: value => { body = value; },
     setCatalogueAccess: value => { catalogueAccessible = value; },
     setCatalogue: value => { currentCatalogue = value; },
     publish: value => { body = value; version++; },
@@ -178,6 +186,7 @@ test('The staged batch-start fixture returns evidence for a chat question withou
   await assert.rejects(trial.prepare(questionConfig, 'account-a', unsupported), TrialQuestionOnly);
   await assert.rejects(trial.prepare(config, 'account-a', unsupported), /reference expired or unavailable/);
   await assert.rejects(trial.recheck(questionConfig, 'account-a', viewed), TrialQuestionOnly);
+  await assert.rejects(trial.confirmPublication(questionConfig, 'account-a', viewed), TrialQuestionOnly);
   assert.equal(await trial.load(questionConfig, 'account-a', viewed), null);
   assert.deepEqual([calls.signatures, calls.events, calls.creates, calls.gets], [[], [], [], []]);
   assert.equal(records.size, 0);
@@ -394,6 +403,110 @@ test('Catalogue access or version changes suspend Rovo delivery, consent and rec
   assert.equal(calls.gets.length, 0);
   assert.equal((await trial.recheck(settings, 'account-a', refreshed)).status, 'draft_unavailable');
   assert.equal(calls.creates.length, 1);
+});
+
+test('A separate Agate confirmation persists once and is readable after the private draft expires', async () => {
+  const fixture = agateFixture();
+  const { trial, settings, recommendation, guide, catalogue, calls, records } = fixture;
+  const displayed = fixture.displayed();
+  const { confirmation, draft } = await prepare(fixture, recommendation, settings, displayed);
+  const saved = await trial.save(settings, 'account-a', displayed, confirmation, draft);
+  const next = guide.replace(recommendation.before, recommendation.after);
+  fixture.publish(next);
+  const report = await trial.recheck(settings, 'account-a', displayed);
+  assert.equal(report.status, 'ready_for_human_confirmation');
+  assert.equal(typeof report.verificationToken, 'string');
+  assert.equal(records.size, 1);
+  assert.equal(calls.resolutions.length, 0);
+  await assert.rejects(trial.confirmPublication(settings, 'account-a', displayed, confirmation));
+  await assert.rejects(trial.confirmPublication(settings, 'account-b', displayed, report.verificationToken));
+  assert.equal(calls.resolutions.length, 0);
+
+  const confirm = () => trial.confirmPublication(settings, 'account-a', displayed, report.verificationToken);
+  const [first, second] = await Promise.all([confirm(), confirm()]);
+  assert.deepEqual(first, second);
+  assert.equal(first.status, 'resolved_verified');
+  assert.equal(first.reviewedVersion, 7);
+  assert.equal(first.publishedVersion, 8);
+  assert.equal(first.catalogueVersion, 4);
+  assert.equal(records.size, 2);
+  const record = records.get(calls.resolutions[0]);
+  assert.equal(record.actor, 'account-a');
+  assert.deepEqual(record.proof.reviewed, saved.source);
+  assert.equal(record.proof.published.pageVersion, 8);
+  assert.doesNotMatch(JSON.stringify(record), /Snapshot Finalized|exported totals/);
+
+  fixture.advance(24 * 60 * 60 * 1000);
+  const reopened = fixture.displayed(catalogue, 8);
+  assert.deepEqual(await trial.recheck(settings, 'account-a', reopened, 7), first);
+  assert.equal((await trial.recheck(settings, 'account-b', reopened, 7)).status, 'draft_unavailable');
+  fixture.setCatalogueAccess(false);
+  await assert.rejects(trial.recheck(settings, 'account-a', reopened, 7), TrialSourceUnavailable);
+  assert.equal(records.size, 2);
+});
+
+test('A newer publication invalidates the attestation from the earlier version', async () => {
+  const fixture = setup();
+  const { trial, records, calls } = fixture;
+  const { confirmation, draft } = await prepare(fixture);
+  await trial.save(config, 'account-a', viewed, confirmation, draft);
+  const next = '<h2>Normal operations</h2><p>' + draft.after + '</p>';
+  fixture.publish(next);
+  const report = await trial.recheck(config, 'account-a', viewed);
+  const recorded = await trial.confirmPublication(config, 'account-a', viewed, report.verificationToken);
+  assert.equal(recorded.status, 'resolved_verified');
+  fixture.publish(next);
+  assert.deepEqual(await trial.recheck(config, 'account-a', viewed), {
+    reviewedVersion: 7, publishedVersion: 9, status: 'confirmation_stale',
+  });
+  await assert.rejects(trial.confirmPublication(config, 'account-a', viewed, report.verificationToken), TrialSourceUnavailable);
+  assert.equal(calls.resolutions.length, 1);
+  assert.equal(records.size, 2);
+});
+
+test('A changed source, expired verification or incomplete publication cannot create an attestation', async () => {
+  const changes = [
+    fixture => fixture.publish('<p>Another publication</p>'),
+    fixture => fixture.setPageBody('<p>Content with the same version label</p>'),
+    fixture => fixture.setUpdated('2026-11-23T00:10:00Z'),
+    fixture => fixture.setCatalogue({ ...fixture.catalogue, version: { number: 5 } }),
+    fixture => fixture.setCatalogueAccess(false),
+    fixture => fixture.setAccess(false),
+    fixture => fixture.advance(10 * 60 * 1000 + 1),
+  ];
+  for (const change of changes) {
+    const fixture = agateFixture();
+    const { trial, settings, recommendation, guide, calls, records } = fixture;
+    const displayed = fixture.displayed();
+    const { confirmation, draft } = await prepare(fixture, recommendation, settings, displayed);
+    await trial.save(settings, 'account-a', displayed, confirmation, draft);
+    fixture.publish(guide);
+    const incomplete = await trial.recheck(settings, 'account-a', displayed);
+    assert.equal(incomplete.status, 'still_active');
+    assert.equal(incomplete.verificationToken, undefined);
+    fixture.publish(guide.replace(draft.before, draft.after));
+    const ready = await trial.recheck(settings, 'account-a', displayed);
+    assert.equal(ready.status, 'ready_for_human_confirmation');
+    change(fixture);
+    await assert.rejects(trial.confirmPublication(settings, 'account-a', displayed, ready.verificationToken));
+    assert.equal(calls.resolutions.length, 0);
+    assert.equal(records.size, 1);
+  }
+});
+
+test('An uncertain storage response recovers the same saved verification', async () => {
+  const fixture = setup({ loseResolutionResponse: true });
+  const { trial, calls, records } = fixture;
+  const { confirmation, draft } = await prepare(fixture);
+  await trial.save(config, 'account-a', viewed, confirmation, draft);
+  fixture.publish('<h2>Normal operations</h2><p>' + draft.after + '</p>');
+  const check = await trial.recheck(config, 'account-a', viewed);
+  const first = await trial.confirmPublication(config, 'account-a', viewed, check.verificationToken);
+  fixture.advance(10);
+  assert.deepEqual(await trial.confirmPublication(config, 'account-a', viewed, check.verificationToken), first);
+  assert.deepEqual(await trial.recheck(config, 'account-a', viewed), first);
+  assert.equal(calls.resolutions.length, 1);
+  assert.equal(records.size, 2);
 });
 
 test('Unverified quotes and inaccessible or stale evidence prevent delivery and storage', async () => {

@@ -20,6 +20,7 @@ const storage = {
     keyPolicy: 'FAIL_IF_EXISTS',
     ttl: { unit: 'DAYS', value: 1 },
   }),
+  putNewResolution: (key, record) => kvs.set(key, record, { keyPolicy: 'FAIL_IF_EXISTS' }),
 };
 
 function failure(error) {
@@ -88,6 +89,8 @@ export function createForgeRovoTrial({ readSources, readCatalogue }) {
     define('loadRovoTrialDraft', (config, actor, { viewed }) => trial.load(config, actor, viewed));
     define('recheckRovoTrialPublication', (config, actor, { viewed, reviewedVersion }) =>
       trial.recheck(config, actor, viewed, reviewedVersion));
+    define('confirmRovoTrialPublication', (config, actor, { viewed, verificationToken }) =>
+      trial.confirmPublication(config, actor, viewed, verificationToken));
     define('checkRovoTrialModel', async (config, _actor, { viewed }) => {
       await trial.currentEvidence(config, viewed);
       try {

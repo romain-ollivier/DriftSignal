@@ -115,11 +115,28 @@ function draftFrom(input, evidence) {
   return { jiraQuote, before, after, ...(evidence.catalogue ? { catalogueQuote: evidence.catalogue.quote } : {}) };
 }
 
-function draftKey(config, actor, source) {
+function digest(value) {
+  return createHash('sha256').update(JSON.stringify(value)).digest('hex');
+}
+
+function sourceDigest(config, actor, source) {
   const identity = [config.installation, actor, source.issueKey, source.pageId,
     source.jiraUpdated, source.pageVersion];
   if (source.catalogue) identity.push(source.catalogue.pageId, source.catalogue.pageVersion, source.catalogue.digest);
-  return 'rovo-trial:v1:' + createHash('sha256').update(JSON.stringify(identity)).digest('hex');
+  return digest(identity);
+}
+
+function draftKey(config, actor, source) {
+  return 'rovo-trial:v1:' + sourceDigest(config, actor, source);
+}
+
+function matchesResolution(record, actor, proof) {
+  return record?.schemaVersion === 1 && record.status === 'resolved_verified' && record.actor === actor
+    && Number.isSafeInteger(record.confirmedAt) && isDeepStrictEqual(record.proof, proof);
+}
+
+function displayResolution(record, versions) {
+  return { ...versions, status: 'resolved_verified', confirmedAt: record.confirmedAt };
 }
 
 function displayDraft({ source, draft, expiresAt }) {
@@ -162,6 +179,42 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
 
   function claims(session) {
     return { session: session.id, installation: session.installation, actor: session.actor };
+  }
+
+  async function publicationSources(config, actor, viewed, reviewedVersion) {
+    if (config?.mode === 'question') throw new TrialQuestionOnly();
+    const current = await currentSources(config, viewed, true);
+    const { source } = current;
+    if (!Number.isSafeInteger(reviewedVersion) || reviewedVersion < 1 || reviewedVersion > source.pageVersion) {
+      throw new Error('Choose a valid reviewed page version.');
+    }
+    const jira = jiraDescriptionForEvidence(current.issue);
+    const body = current.page.body.storage.value;
+    const reviewed = { ...source, pageVersion: reviewedVersion };
+    const versions = {
+      reviewedVersion, publishedVersion: source.pageVersion,
+      ...(source.catalogue ? { catalogueVersion: source.catalogue.pageVersion } : {}),
+    };
+    return {
+      versions, jira, body, catalogueQuote: current.catalogueProof?.quote,
+      proof: { reviewed, published: source, contentDigest: digest([jira, body]) },
+      resolutionKey: 'rovo-trial:resolution:v1:' + sourceDigest(config, actor, reviewed),
+    };
+  }
+
+  async function reviewPublication(config, actor, publication) {
+    const { reviewed, published } = publication.proof;
+    const saved = await storage.get(draftKey(config, actor, reviewed));
+    if (!(saved?.expiresAt > now()) || !isDeepStrictEqual(saved.source, reviewed)) {
+      return { status: 'draft_unavailable' };
+    }
+    if (typeof saved.draft?.jiraQuote !== 'string' ||
+        !boundedEvidence(publication.jira).includes(saved.draft.jiraQuote) ||
+        saved.draft.catalogueQuote !== publication.catalogueQuote) {
+      throw new TrialSourceUnavailable();
+    }
+    if (published.pageVersion === reviewed.pageVersion) return { status: 'awaiting_publication' };
+    return reviewPublishedReplacement(publication.body, saved.draft, saved.verification);
   }
 
   return {
@@ -234,33 +287,50 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       return displayDraft({ ...saved, draft: draftFrom(saved.draft, current) });
     },
     async recheck(config, actor, viewed, reviewedVersion = viewed?.pageVersion) {
+      const publication = await publicationSources(config, actor, viewed, reviewedVersion);
+      const { versions, proof, resolutionKey } = publication;
+      if (versions.publishedVersion > reviewedVersion) {
+        const confirmed = await storage.get(resolutionKey);
+        if (confirmed) return matchesResolution(confirmed, actor, proof)
+          ? displayResolution(confirmed, versions) : { ...versions, status: 'confirmation_stale' };
+      }
+      const review = await reviewPublication(config, actor, publication);
+      if (review.status !== 'ready_for_human_confirmation') return { ...versions, ...review };
+      const verificationToken = seal(config.key, 'publication', {
+        installation: config.installation, mode: config.mode, actor, proof,
+        reviewDigest: digest(review), expiresAt: now() + SESSION_MS,
+      });
+      return { ...versions, ...review, verificationToken };
+    },
+    async confirmPublication(config, actor, viewed, verificationToken) {
       if (config?.mode === 'question') throw new TrialQuestionOnly();
-      const current = await currentSources(config, viewed, true);
-      const { source } = current;
-      const versions = {
-        reviewedVersion, publishedVersion: source.pageVersion,
-        ...(source.catalogue ? { catalogueVersion: source.catalogue.pageVersion } : {}),
-      };
-      if (!Number.isSafeInteger(reviewedVersion) || reviewedVersion < 1 || reviewedVersion > source.pageVersion) {
-        throw new Error('Choose a valid reviewed page version.');
+      const incoming = unseal(config, actor, 'publication', verificationToken, now());
+      const publication = await publicationSources(config, actor, viewed, incoming.proof.reviewed.pageVersion);
+      const { proof, versions, resolutionKey } = publication;
+      if (!isDeepStrictEqual(proof, incoming.proof)) throw new TrialSourceUnavailable();
+
+      const matches = record => matchesResolution(record, actor, proof) && record.reviewDigest === incoming.reviewDigest;
+      const existing = await storage.get(resolutionKey);
+      if (existing) {
+        if (!matches(existing)) throw new TrialSourceUnavailable();
+        return displayResolution(existing, versions);
       }
-      const baselineSource = { ...source, pageVersion: reviewedVersion };
-      const saved = await storage.get(draftKey(config, actor, baselineSource));
-      if (!(saved?.expiresAt > now()) || !isDeepStrictEqual(saved.source, baselineSource)) {
-        return { ...versions, status: 'draft_unavailable' };
-      }
-      if (typeof saved.draft?.jiraQuote !== 'string' ||
-          !boundedEvidence(jiraDescriptionForEvidence(current.issue)).includes(saved.draft.jiraQuote) ||
-          (current.catalogueProof && saved.draft.catalogueQuote !== current.catalogueProof.quote)) {
+      const review = await reviewPublication(config, actor, publication);
+      if (review.status !== 'ready_for_human_confirmation' || digest(review) !== incoming.reviewDigest) {
         throw new TrialSourceUnavailable();
       }
-      if (source.pageVersion === reviewedVersion) {
-        return { ...versions, status: 'awaiting_publication' };
-      }
-      return {
-        ...versions,
-        ...reviewPublishedReplacement(current.page.body.storage.value, saved.draft, saved.verification),
+      const record = {
+        schemaVersion: 1, status: 'resolved_verified', actor, proof,
+        reviewDigest: incoming.reviewDigest, confirmedAt: now(),
       };
+      try {
+        await storage.putNewResolution(resolutionKey, record);
+        return displayResolution(record, versions);
+      } catch (error) {
+        const winner = await storage.get(resolutionKey);
+        if (matches(winner)) return displayResolution(winner, versions);
+        throw error;
+      }
     },
   };
 }

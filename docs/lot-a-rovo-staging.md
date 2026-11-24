@@ -80,3 +80,17 @@ Publish the edited page in Confluence, then use **Verify published page** in the
 | Second account without its own approved draft for the old version | Draft unavailable. |
 
 The verifier covers single UTC times and route replacements. It checks the exact approved wording in the original section and the protected recovery or rollback wording. Links and embedded content that cannot be evaluated keep the result pending. An earlier draft saved without the verification baseline remains readable and needs a newly reviewed baseline on a fresh copy for this test. The publication check reads the draft and source pages without creating another KVS record.
+
+## Confirm a verified correction
+
+Once the current publication is ready, review the reported excerpts and versions. Select **Confirm verified correction** to record your decision in the panel. Forge rereads the three sources for an indirect guide and the two sources for a direct pair. It compares their versions and the evaluated evidence with the report shown for confirmation. The confirmation reference expires after ten minutes.
+
+| Observation | Expected result |
+| --- | --- |
+| Run verification or leave the panel at the ready report | The result remains ready for confirmation and storage shows only the approved draft. |
+| Confirm the ready report twice, including from two A tabs | One verification record exists for the reviewed draft. Both successful responses report the same decision and timestamp. |
+| Withdraw access or publish a different version before confirming | The old report is refused and the panel clears the unverified sources. |
+| Reopen the panel with the same sources and enter the reviewed version | The panel finds the recorded confirmation for that account. |
+| Publish again after confirming and recheck using the original reviewed version | The earlier confirmation is stale. Start a review of the new publication. |
+
+The verification record stores the actor, timestamp, source tuples and digests and remains available after the one-day draft lifetime. It uses the `rovo-trial:resolution:v1:` prefix with the same suffix as the approved draft. Check storage before and after the confirmation with the designated observer. The decision concerns the displayed guide publication and stays within the staging trial.
