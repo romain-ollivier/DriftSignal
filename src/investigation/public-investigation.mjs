@@ -18,17 +18,12 @@ function excerptAround(line, needle) {
   return line.slice(start, start + MAX_EXCERPT);
 }
 
-export function evidenceFromReadablePage(page, profile, narrative = null) {
+export function evidenceFromReadablePage(page, profile) {
   const body = page?.body?.storage?.value;
   if (typeof body !== 'string' || !body.trim()) return null;
-  const excerpts = narrative
-    ? [...body.slice(0, 64000).matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
-      .map(match => match[1])
-      .filter(value => !/<a\b|<ac:link\b|<ri:page\b/i.test(value))
-    : [body];
-  const lines = excerpts.flatMap(excerpt => htmlToPlainText(excerpt).split('\n'))
+  const lines = htmlToPlainText(body).split('\n')
     .map(value => value.trim())
-    .filter(value => value && (!narrative || !containsUnverifiedPageReference(value)))
+    .filter(Boolean)
     .slice(0, 250);
   const anchors = (profile?.signals ?? [])
     .filter(signal => signal.family === 'endpoint' && signal.generic !== true)
@@ -36,16 +31,13 @@ export function evidenceFromReadablePage(page, profile, narrative = null) {
     .filter(value => value.length >= 4 && value.length <= 128);
   let line = null;
   let match = null;
-  const proposalTerms = narrative?.terms.filter(term => term.kind === 'literal').map(term => term.text) ?? [];
-  for (const anchor of [...anchors, ...proposalTerms]) {
+  for (const anchor of anchors) {
     line = lines.find(candidate => candidate.toLowerCase().includes(anchor.toLowerCase()));
     if (line) { match = anchor; break; }
   }
   if (!line) line = lines[0] ?? null;
   const n = page?.version?.number;
-  const quoteType = match
-    ? anchors.includes(match) ? 'literal_endpoint_mention' : 'literal_search_mention'
-    : line ? 'page_preview_only' : 'none';
+  const quoteType = match ? 'literal_endpoint_mention' : line ? 'page_preview_only' : 'none';
   return {
     pageVersion: Number.isSafeInteger(n) && n > 0 ? n : null,
     quote: excerptAround(line, match),
@@ -161,6 +153,10 @@ export function toPublicInvestigation({ profile, issue, plan, retrieval, authori
           pageVersion: verified.pageVersion ?? null,
           quote: verified.quote ?? null,
           quoteType: verified.quoteType ?? 'none',
+          ...(narrative && !scoped && verified.passages ? {
+            passages: verified.passages,
+            passageCoverage: verified.passageCoverage,
+          } : {}),
         },
         reviewStatus: 'NOT_ASSESSED',
       };

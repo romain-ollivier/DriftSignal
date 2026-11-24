@@ -12,12 +12,47 @@ const excerptTypes = {
   literal_endpoint_mention: 'Literal endpoint mention',
   literal_search_mention: 'Literal search term in page',
 };
+const passageRoles = {
+  nominal: 'Operating instruction',
+  control: 'Control step',
+  recovery: 'Recovery',
+  rollback: 'Rollback',
+  historical: 'Historical context',
+  unknown: 'Role unclear',
+};
+const passageMatches = {
+  endpoint: 'Jira route',
+  jira_wording: 'Jira wording',
+  utc_time: 'Shared UTC time',
+  batch_check: 'Timed batch check',
+  shared_words: 'Shared terms',
+  page_context: 'Page context',
+};
+const passageKinds = { code: 'Command', note: 'Note', list_item: 'List item' };
 const sourceFailure = 'Source access or version could not be verified. Run investigation again.';
 
-/**
- * MVP 1: read-only investigation; does not save decisions, classify drift,
- * or change Confluence. All returned documents were fetched as the user.
- */
+function SourcePassages({ evidence }) {
+  const { passages, passageCoverage } = evidence;
+  const gaps = passageCoverage?.gaps ?? [];
+  return <>
+    {passages.map(passage => <div className="evidencePassage" key={passage.position}>
+      <p className="note">{[passageRoles[passage.role], passageMatches[passage.matchedBy],
+        passageKinds[passage.kind]].filter(Boolean).join(' · ')}</p>
+      {passage.section.length > 0 && <p className="note">{passage.section.join(' › ')}</p>}
+      {passage.table && <p className="note">{[
+        'Row ' + passage.table.row + ', column ' + passage.table.column,
+        passage.table.columnHeader, passage.table.rowLabel,
+      ].filter(Boolean).join(' · ')}</p>}
+      <blockquote className="investigationQuote">{passage.quote}</blockquote>
+      {passage.truncated && <p className="note">Excerpt shortened. Open the page to read the full passage.</p>}
+    </div>)}
+    {passages.length === 0 && <p className="note">No readable source excerpt available. Open the page to verify its instructions.</p>}
+    {passageCoverage?.limited && <p className="note">More matching passages exist on this page.</p>}
+    {gaps.length > 0 && <p className="note">Page coverage is partial. Review the full page in Confluence.</p>}
+  </>;
+}
+
+/** Versioned investigation evidence and review actions for the invoking user. */
 export default function InvestigationPanel({ issueKey, sourceUnverified, onInvestigationStart, onAccessUnverified }) {
   const [report, setReport] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -125,17 +160,20 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
             <p className="note">Discovery routes: {doc.sourceFamilies?.map(route => discoveryRoutes[route] ?? route).join(', ') || 'unspecified'}</p>
             <div className="investigationActions">
               <button type="button" className="secondary"
+                aria-expanded={focusedPage === doc.pageId}
                 onClick={() => setFocusedPage(id => id === doc.pageId ? null : doc.pageId)}>
-                {focusedPage === doc.pageId ? 'Hide source excerpt' : 'Inspect source excerpt'}
+                {focusedPage === doc.pageId ? 'Hide ' : 'Inspect '}
+                {doc.contentEvidence?.passages ? 'passages' : 'source excerpt'}
               </button>
               {doc.url && <button type="button" className="secondary"
                 onClick={() => router.open(doc.url)}>Open in Confluence ↗</button>}
             </div>
             {focusedPage === doc.pageId && <div className="investigationDetail">
-              <p className="note">Page version: {doc.contentEvidence?.pageVersion ?? 'not supplied'} · {excerptTypes[doc.contentEvidence?.quoteType] ?? 'Page preview only'}</p>
-              {doc.contentEvidence?.quote
-                ? <blockquote className="investigationQuote">{doc.contentEvidence.quote}</blockquote>
-                : <p className="note">No readable source excerpt available. Open the page to verify its instructions.</p>}
+              <p className="note">Page version {doc.contentEvidence?.pageVersion ?? 'not supplied'}
+                {!doc.contentEvidence?.passages && ' · ' + (excerptTypes[doc.contentEvidence?.quoteType] ?? 'Page preview only')}</p>
+              {doc.contentEvidence?.passages ? <SourcePassages evidence={doc.contentEvidence} />
+                : doc.contentEvidence?.quote ? <blockquote className="investigationQuote">{doc.contentEvidence.quote}</blockquote>
+                  : <p className="note">No readable source excerpt available. Open the page to verify its instructions.</p>}
               {doc.via && <>
                 <p className="note">Catalogue {doc.via.title} · v{doc.via.pageVersion}{doc.via.section ? ' · ' + doc.via.section : ''}</p>
                 <blockquote className="investigationQuote">{doc.via.quote}</blockquote>

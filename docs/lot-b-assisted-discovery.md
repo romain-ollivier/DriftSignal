@@ -1,18 +1,33 @@
 # Lot B assisted discovery preview
 
-Open **Investigate documentation** on an ordinary Jira ticket in Forge staging. Set `DRIFTSIGNAL_DISCOVERY_MODEL` to the model ID validated on that installation, then deploy the candidate to staging. The model selects full Jira source lines and proposes literal search terms or aliases. Forge verifies the quotes and builds CQL. The panel displays the current page version and a short excerpt after an authorized read.
+Open **Investigate documentation** on an ordinary Jira ticket in Forge staging. Set `DRIFTSIGNAL_DISCOVERY_MODEL` to the model ID validated on that installation, then deploy the candidate to staging. The model selects full Jira source lines and proposes literal search terms or aliases. Forge verifies the quotes and builds CQL. After an authorized read, the panel displays the current page version and up to four candidate passages.
 
 Assisted discovery reads evidence. A staging trial can open Rovo for a direct search result matching the configured pair. A result found through a catalogue requires that configured catalogue and its verified relation. Clear the discovery setting and redeploy staging to exercise the historical discovery path in the [Lot A Rovo trial](lot-a-rovo-staging.md). Dedicated DSBENCH tickets use the scoped B1 investigation.
 
 Per ticket, the preview allows one model attempt with at most 16 Jira excerpts and 650 output tokens. The request has an eight-second wait limit. When assistance is unavailable, structured search remains available. Retrieval runs at most four CQL searches with 20 results each and ten body requests, including a possible catalogue hop. Two Jira direct link resolutions may feed the same body budget. The final read slot can follow one catalogue link, or go to the next search result when no usable link is found.
 
-Start with published synthetic pages and record the Jira updated timestamp, catalogue version and guide version when running on the tenant. For Agate, add a numeric, same-site page link inside the catalogue paragraph in the A-CAL-1 source bundle. This preview reads catalogue links in paragraphs with explicit page URLs. Title-only Confluence links, dynamic inclusions and complete passage classification require further work.
+Start with published synthetic pages and record the Jira updated timestamp, catalogue version and guide version when running on the tenant. For Agate, add a numeric, same-site page link inside the catalogue paragraph in the A-CAL-1 source bundle. This preview reads catalogue links in paragraphs with explicit page URLs. Title-only Confluence links and dynamic inclusions require further work.
 
 | Case | Evidence to observe |
 | --- | --- |
 | Narrative archive endpoint | The model selects the Jira line about the overlap, and a grounded term retrieves the published guide. The excerpt still shows the uncertainty about when the old route will be disabled. |
 | Agate handoff | The initial search retrieves the catalogue. One authorized GET reads the downstream runbook. The panel shows the catalogue citation, both page versions and the current timed instruction. |
 | Forbidden or unpublished source | The relation appears only after both source bodies are authorized and published. The report gives a general incomplete result if the destination read fails. |
+
+## Inspect candidate passages
+
+Select **Inspect passages** to see ranked excerpts with their section and apparent role. Each result shows what made it a candidate, such as a Jira route, a timed batch check or shared wording. The ranking can surface a related recovery or rollback passage beside the main instruction. Simple tables show the column heading and the row's scope when readable. Commands preserve their visible whitespace. The report carries the block order and path for each excerpt.
+
+| Guide | Passage check |
+| --- | --- |
+| `settlement-eu-guide` | Both the nominal reconciliation control and the manual recovery rule appear, even though they share the same time. |
+| `billing-clock-guide` | The Paris check appears with its column heading and production row label. |
+| `order-restart-guide` | The worker restart appears as an item in the recovery procedure. |
+| `dispatch-runbook` | The active route and the reversal drill appear with different roles. |
+
+These are reading aids for a human review. Check the full page when an excerpt is shortened, structure is ambiguous or page coverage is partial. Links and dynamic inclusions remain outside the excerpt. Merged tables can provide readable text with their table context marked partial. Extraction uses the pages already read within the investigation budget.
+
+On the A-CAL-1 calibration, feed each reader the annotated target page only when the profile can read it. Compare the first displayed quote with the annotated quote and check its section in the structured result. With no model-suggested terms, the structured result ranks the target first for 12 of 12 readable cases for A and 11 of 11 for B. The single-excerpt reader displays the target in 3 of 12 cases for A and 2 of 11 for B. This comparison measures passage selection given the page. The reserved B cases measure discovery and passage selection together.
 
 ## Dispatch endpoint staging trial
 

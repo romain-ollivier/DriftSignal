@@ -9,6 +9,7 @@ import { runB1Retrieval } from '../src/discovery/retrieval-b1.mjs';
 import { addNarrativeQueries, profileNarrative } from '../src/discovery/narrative-profile.mjs';
 import { createNarrativeProposer } from '../src/discovery/narrative-forge.mjs';
 import { findCatalogueLink } from '../src/discovery/catalogue-link.mjs';
+import { createPassageReader } from '../src/evidence/investigation-passages.mjs';
 import { authorizeInvestigationPage } from '../src/investigation/authorize-investigation-page.mjs';
 import { evidenceFromReadablePage, toPublicInvestigation } from '../src/investigation/public-investigation.mjs';
 
@@ -62,11 +63,13 @@ async function investigate(issue, gateway, propose, budget = {}) {
   const base = planDiscoveryQueries(profile, { maxCqlQueries: 4, maxDirectLinks: 2 });
   const narrative = propose ? await profileNarrative(issue, propose) : null;
   const plan = narrative ? addNarrativeQueries(base, narrative) : base;
+  const readEvidence = narrative ? createPassageReader(issue, profile, narrative)
+    : page => evidenceFromReadablePage(page, profile);
   const evidence = new Map();
   const retrieval = await runB1Retrieval(plan, { ...gateway, async readPage(pageId, origin) {
     const page = await gateway.readPage(pageId, origin);
     const verified = await authorizeInvestigationPage({ page, pageId, siteId: origin, scoped: false });
-    evidence.set(pageId, { ...verified, ...evidenceFromReadablePage(page, profile, narrative) });
+    evidence.set(pageId, { ...verified, ...readEvidence(page) });
     return page;
   } }, { now: () => 0, ...budget, ...(narrative ? { findRelatedPage: findCatalogueLink } : {}) });
   return toPublicInvestigation({ profile, issue, plan, retrieval, authorizedPageEvidence: evidence, narrative });
@@ -127,6 +130,104 @@ test('A single authorised catalogue hop reaches Agate and shows both published v
   });
   assert.equal(found.contentEvidence.pageVersion, target.version.number);
   assert.equal(found.contentEvidence.quote, 'Compare the exported totals at 18:10 UTC.');
+  assert.equal(found.contentEvidence.passages[0].role, 'control');
+  assert.deepEqual(found.contentEvidence.passages[0].section, ['Ledger operator checks']);
+});
+
+test('Batch discovery keeps the control and its separate recovery instruction under the published version', async () => {
+  const issue = fixtureIssue('batch-eu');
+  const tenant = stagingFixtures();
+  const guide = tenant.pages.get('settlement-eu-guide');
+  guide.body.storage.value = '<h2>Historical notes</h2><p>Previously, reconcile at 02:15 UTC.</p>' +
+    guide.body.storage.value;
+  const ordinary = await investigate(issue, tenant);
+  assert.equal(ordinary.documents.find(doc => doc.pageId === guide.id).contentEvidence.passages, undefined);
+  const report = await investigate(issue, tenant, emptyProposal);
+  const evidence = report.documents.find(doc => doc.pageId === guide.id).contentEvidence;
+  assert.equal(evidence.pageVersion, guide.version.number);
+  assert.deepEqual(evidence.passages.map(({ role, section, quote }) => [role, section[0], quote]), [
+    ['control', 'Normal operations', 'Reconcile at 02:15 UTC.'],
+    ['recovery', 'Manual recovery', 'Retain the 02:15 UTC check.'],
+    ['historical', 'Historical notes', 'Previously, reconcile at 02:15 UTC.'],
+  ]);
+  assert.ok(evidence.passages[2].position < evidence.passages[0].position);
+  assert.deepEqual(evidence.passageCoverage, { gaps: [], limited: false });
+
+  const start = await investigate(fixtureIssue('batch-start'), tenant, emptyProposal);
+  const archive = tenant.pages.get('settlement-archive-guide');
+  const startPassages = start.documents.find(doc => doc.pageId === archive.id).contentEvidence.passages;
+  assert.deepEqual(startPassages.map(({ matchedBy, quote }) => [matchedBy, quote]), [
+    ['batch_check', 'Verify the export files at 02:45 UTC.'],
+    ['shared_words', 'Check the exporter status and record the last completed batch ID.'],
+  ]);
+});
+
+test('Assisted discovery locates a batch check in its table and a restart instruction in its ordered list', async () => {
+  const tenant = stagingFixtures();
+  const billing = await investigate(fixtureIssue('batch-local-clock'), tenant, emptyProposal);
+  const guide = tenant.pages.get('billing-clock-guide');
+  const check = billing.documents.find(doc => doc.pageId === guide.id).contentEvidence.passages[0];
+  assert.equal(check.quote, 'Check the export at 06:15 UTC every day.');
+  assert.equal(check.role, 'control');
+  assert.equal(check.kind, 'table_cell');
+  assert.deepEqual(check.section, ['Paris']);
+  assert.deepEqual(check.table, { row: 2, column: 2, columnHeader: 'Check', rowLabel: 'Paris production' });
+  assert.match(check.path, /\/tr\[\d+\]\/td\[\d+\]\/$/);
+
+  const restart = await investigate(fixtureIssue('recovery-drain'), tenant, emptyProposal);
+  const procedure = tenant.pages.get('order-restart-guide');
+  const step = restart.documents.find(doc => doc.pageId === procedure.id).contentEvidence.passages[0];
+  assert.equal(step.quote, 'Restart the worker immediately.');
+  assert.equal(step.role, 'recovery');
+  assert.equal(step.kind, 'list_item');
+  assert.match(step.path, /\/ol\[\d+\]\/li\[\d+\]\/$/);
+});
+
+test('An old route in active instructions and rollback outranks history, with bounded command and note evidence', async () => {
+  const tenant = stagingFixtures();
+  const guide = tenant.pages.get('dispatch-runbook');
+  const route = '/dispatch/v1/labels';
+  const command = 'send-label   --route ' + route + '\n  --method POST';
+  guide.body.storage.value =
+    '<h2>Historical notes</h2><p>Previously, use ' + route + '.</p>' +
+    '<h2>Normal operations</h2><pre>' + command + '</pre><aside><p>Check label requests to ' + route + '.</p></aside>' +
+    '<p>Send labels to ' + route + '.</p><p>Update the ' + route + ' descriptor.</p>' +
+    '<p>Send the new test to ' + route + '-next.</p>' +
+    '<h2>Reversal drill</h2><p>Use ' + route + ' only in the isolated reversal drill.</p>';
+  const report = await investigate(fixtureIssue('endpoint-retired'), tenant, emptyProposal);
+  const { passages, passageCoverage } = report.documents.find(doc => doc.pageId === guide.id).contentEvidence;
+  assert.equal(passages.length, 4);
+  assert.equal(passageCoverage.limited, true);
+  assert.equal(passages[0].role === 'nominal' || passages[0].role === 'control', true);
+  assert.equal(passages[1].role, 'rollback');
+  assert.equal(passages.find(item => item.kind === 'code')?.quote, command);
+  assert.ok(passages.some(item => item.kind === 'note'));
+  assert.ok(passages.every(item => item.matchedBy === 'endpoint'));
+  assert.ok(passages.every(item => item.quote.length <= 260 && !item.quote.includes('-next')));
+});
+
+test('Structure reports partial coverage without repeating hidden, linked or embedded labels', async () => {
+  const tenant = stagingFixtures();
+  const guide = tenant.pages.get('billing-clock-guide');
+  const instruction = 'Check the export at 06:15 UTC every day.';
+  guide.body.storage.value = '<p>Service: carrier-billing</p><h2>Paris</h2>' +
+    '<p>Check the export using a private runbook. <a href="/wiki/pages/999383">Open</a> Private link context.</p>' +
+    '<table><tr><th>Scope</th><th><a href="/wiki/pages/999381">Private column name</a></th></tr>' +
+    '<tr><td><a href="/wiki/pages/999382">Private row name</a></td><td>' + instruction + '</td></tr></table>' +
+    '<h2 hidden>Private heading</h2><p hidden>Private hidden control.</p>' +
+    '<ac:structured-macro ac:name="include"><ri:page ri:content-title="Private included guide"></ri:page></ac:structured-macro>';
+  const first = await investigate(fixtureIssue('batch-local-clock'), tenant, emptyProposal);
+  const evidence = first.documents.find(doc => doc.pageId === guide.id).contentEvidence;
+  assert.deepEqual(evidence.passages[0].table, { row: 2, column: 2 });
+  assert.deepEqual(evidence.passageCoverage.gaps.sort(), ['embedded_content', 'hidden_content', 'linked_content']);
+  assert.doesNotMatch(JSON.stringify(first), /private (?:column|row|heading|hidden|included|runbook|link context)|99938[123]/i);
+  guide.body.storage.value = guide.body.storage.value
+    .replace('<th>Scope</th>', '<th colspan="2">Scope</th>');
+  const merged = await investigate(fixtureIssue('batch-local-clock'), tenant, emptyProposal);
+  const mergedEvidence = merged.documents.find(doc => doc.pageId === guide.id).contentEvidence;
+  assert.equal(mergedEvidence.passages[0].quote, instruction);
+  assert.equal(mergedEvidence.passages[0].table, undefined);
+  assert.ok(mergedEvidence.passageCoverage.gaps.includes('table_context'));
 });
 
 test('Assisted discovery hides an unreadable destination and declines foreign or unpublished sources', async () => {

@@ -14,6 +14,9 @@ const CONTAINERS = new Set([
   'ac:layout', 'ac:layout-section', 'ac:layout-cell',
 ]);
 const STATIC_CONFLUENCE_CONTAINERS = new Set(['ac:layout', 'ac:layout-section', 'ac:layout-cell']);
+const TABLE_GROUPS = new Set(['thead', 'tbody', 'tfoot']);
+const NOTE_CONTAINERS = new Set(['aside', 'blockquote']);
+const SCOPE_HEADER = /^(?:scope|environment|region|portée|périmètre|environnement|région)$/iu;
 
 export function normalizeEvidenceText(value) {
   return value.normalize('NFC').replace(/\s+/gu, ' ').trim();
@@ -35,7 +38,35 @@ function unsupportedContent(node) {
   return null;
 }
 
-export function readPublishedBlocks(storage) {
+function tablePositions(table, cellText) {
+  const rows = (table.childNodes ?? []).flatMap(node => TABLE_GROUPS.has(node.tagName)
+    ? node.childNodes.filter(child => child.tagName === 'tr')
+    : node.tagName === 'tr' ? [node] : []);
+  const tableRows = rows.map(row => row.childNodes.filter(cell => ['th', 'td'].includes(cell.tagName)));
+  if (tableRows.some(cells => cells.some(cell => cell.attrs.some(attr =>
+    ['rowspan', 'colspan'].includes(attr.name) && attr.value !== '1')))) return null;
+  const positions = new Map();
+  let headers = [];
+  for (const [row, cells] of tableRows.entries()) {
+    if (cells.length === 0) continue;
+    const isHeader = cells.every(cell => cell.tagName === 'th' &&
+      !cell.attrs.some(attr => attr.name === 'scope' && attr.value !== 'col'));
+    if (isHeader) headers = cells.map(cellText);
+    const rowLabelIndex = cells.findIndex((cell, column) =>
+      cell.attrs.some(attr => attr.name === 'scope' && attr.value === 'row') ||
+      (headers.length === cells.length && SCOPE_HEADER.test(headers[column] ?? '')));
+    const rowLabel = rowLabelIndex < 0 ? '' : cellText(cells[rowLabelIndex]);
+    cells.forEach((cell, column) => positions.set(cell, {
+      row: row + 1, column: column + 1,
+      isHeader: isHeader || cell.tagName === 'th' || column === rowLabelIndex,
+      ...(headers.length === cells.length && headers[column] ? { columnHeader: headers[column] } : {}),
+      ...(rowLabel && rowLabelIndex !== column ? { rowLabel } : {}),
+    }));
+  }
+  return positions;
+}
+
+export function readPublishedBlocks(storage, { includeContext = false } = {}) {
   if (typeof storage !== 'string' || !storage.trim()) return { blocks: [], gaps: ['empty_body'] };
   if (Buffer.byteLength(storage) > MAX_BODY_BYTES) return { blocks: [], gaps: ['body_too_large'] };
   const gaps = new Set();
@@ -44,6 +75,10 @@ export function readPublishedBlocks(storage) {
   });
   const blocks = [];
   const headings = [];
+  const blockOwners = new Map();
+  const incompleteOwners = new Set();
+  const cellParts = new Map();
+  const incompleteCells = new Set();
   let pending = null;
 
   function visibleText(value) {
@@ -53,29 +88,48 @@ export function readPublishedBlocks(storage) {
     return '';
   }
 
-  function record(kind, text, path) {
+  function markIncomplete(owner) {
+    if (!includeContext) return;
+    incompleteOwners.add(owner);
+    if (owner.cell) incompleteCells.add(owner.cell);
+  }
+
+  function record(owner, text) {
+    const { kind, path, cell, note } = owner;
     const quote = visibleText(text);
-    if (quote) blocks.push({ kind, text: quote, path, section: headings.map(item => item.text) });
+    if (!quote) {
+      if (text.trim()) markIncomplete(owner);
+      return;
+    }
+    const block = { kind, text: quote, path, section: headings.map(item => item.text) };
+    if (includeContext) blockOwners.set(block, owner);
+    if (includeContext && kind === 'code') block.literalText = text;
+    if (includeContext && note && (kind === 'text' || kind === 'paragraph')) block.kind = 'note';
+    if (cell) {
+      if (!cellParts.has(cell)) cellParts.set(cell, []);
+      cellParts.get(cell).push(quote);
+    }
+    blocks.push(block);
   }
 
   function flush() {
-    if (pending) record(pending.owner.kind, pending.parts.join(''), pending.owner.path);
+    if (pending) record(pending.owner, pending.parts.join(''));
     pending = null;
   }
 
-  function inlineText(node, depth) {
+  function inlineText(node, depth, reportGap) {
     if (depth > MAX_DEPTH) {
-      gaps.add('nesting_limit');
+      reportGap('nesting_limit');
       return '';
     }
     const gap = unsupportedContent(node);
     if (gap) {
-      gaps.add(gap);
+      reportGap(gap);
       return '';
     }
     if (node.nodeName === '#text') return node.value;
     if (node.tagName === 'br') return ' ';
-    return (node.childNodes ?? []).map(child => inlineText(child, depth + 1)).join('');
+    return (node.childNodes ?? []).map(child => inlineText(child, depth + 1, reportGap)).join('');
   }
 
   function visit(node, path, owner, depth) {
@@ -87,6 +141,11 @@ export function readPublishedBlocks(storage) {
     if (gap) {
       flush();
       gaps.add(gap);
+      markIncomplete(owner);
+      const heading = includeContext && node.tagName?.match(/^h([1-6])$/);
+      if (heading) {
+        while (headings.at(-1)?.level >= Number(heading[1])) headings.pop();
+      }
       return;
     }
     if (node.nodeName === '#text' || node.tagName === 'br') {
@@ -98,7 +157,12 @@ export function readPublishedBlocks(storage) {
     const heading = node.tagName?.match(/^h([1-6])$/);
     if (heading) {
       flush();
-      const text = visibleText(inlineText(node, depth));
+      let incomplete = false;
+      const visible = inlineText(node, depth, reason => {
+        gaps.add(reason);
+        incomplete = true;
+      });
+      const text = includeContext && incomplete ? '' : visibleText(visible);
       if (owner.kind === 'table_cell' || owner.kind === 'list_item') {
         gaps.add('nested_heading');
       } else {
@@ -106,7 +170,7 @@ export function readPublishedBlocks(storage) {
         while (headings.at(-1)?.level >= level) headings.pop();
         if (text) headings.push({ level, text });
       }
-      record('heading', text, path);
+      record({ kind: 'heading', path }, text);
       return;
     }
     const blockKind = BLOCK_KINDS.get(node.tagName);
@@ -114,7 +178,10 @@ export function readPublishedBlocks(storage) {
     if (boundary) flush();
     const kind = blockKind === 'paragraph' && ['table_cell', 'list_item'].includes(owner.kind)
       ? owner.kind : blockKind;
-    const nextOwner = kind ? { kind, path } : owner;
+    const note = includeContext && (owner.note || NOTE_CONTAINERS.has(node.tagName));
+    const cell = includeContext ? (blockKind === 'table_cell' ? node : owner.cell) : undefined;
+    const nextOwner = kind ? { kind, path, cell, note }
+      : note && !owner.note ? { ...owner, path, note } : owner;
     for (const [index, child] of (node.childNodes ?? []).entries()) {
       const nextPath = child.tagName ? path + child.tagName + '[' + (index + 1) + ']/' : path;
       visit(child, nextPath, nextOwner, depth + 1);
@@ -124,6 +191,24 @@ export function readPublishedBlocks(storage) {
 
   visit(root, '/', { kind: 'text', path: '/' }, 0);
   flush();
-  if (!blocks.length) gaps.add('empty_body');
-  return { blocks, gaps: [...gaps] };
+  const readable = includeContext ? blocks.filter(block => !incompleteOwners.has(blockOwners.get(block))) : blocks;
+  if (includeContext) {
+    const tables = new Map();
+    const cellText = cell => incompleteCells.has(cell) ? '' : (cellParts.get(cell) ?? []).join(' ').slice(0, 100);
+    for (const block of readable) {
+      const { cell } = blockOwners.get(block);
+      if (!cell) continue;
+      const group = cell.parentNode.parentNode;
+      const table = TABLE_GROUPS.has(group.tagName) ? group.parentNode : group;
+      if (!tables.has(table)) tables.set(table, tablePositions(table, cellText));
+      const position = tables.get(table)?.get(cell);
+      if (position) block.table = position;
+      else {
+        gaps.add('table_context');
+        if (cell.tagName === 'th') block.table = { isHeader: true };
+      }
+    }
+  }
+  if (!readable.length) gaps.add('empty_body');
+  return { blocks: readable, gaps: [...gaps] };
 }

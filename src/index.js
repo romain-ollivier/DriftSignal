@@ -17,6 +17,7 @@ import { cqlFromIntent, normalizeCqlResponse, resolveDirectPage } from './discov
 import { LIVE_BENCHMARK, isBenchmarkIssueKey, scopedBenchmarkCql } from './benchmark/live-scope.mjs';
 import { toPublicLiveBenchmark } from './benchmark/public-live-report.mjs';
 import { evidenceFromReadablePage, toPublicInvestigation } from './investigation/public-investigation.mjs';
+import { createPassageReader } from './evidence/investigation-passages.mjs';
 import { investigationScope } from './investigation/scope.mjs';
 import { authorizeInvestigationPage } from './investigation/authorize-investigation-page.mjs';
 import { authorizeReviewSource, readAuthorizedReviewSources } from './investigation/authorize-review-source.mjs';
@@ -167,6 +168,8 @@ resolver.define('startInvestigation', async ({ payload }) => {
       },
     })) : null;
     const plan = narrative ? addNarrativeQueries(basePlan, narrative) : basePlan;
+    const readEvidence = narrative ? createPassageReader(issue, profile, narrative)
+      : page => evidenceFromReadablePage(page, profile);
     const authorizedPageEvidence = new Map();
     const readGateway = createB1Gateway({ scoped });
     const retrieval = await runB1Retrieval(plan, {
@@ -185,7 +188,7 @@ resolver.define('startInvestigation', async ({ payload }) => {
             return { results: data.results, next: data?._links?.next || data?.next || null };
           },
         });
-        const excerpt = evidenceFromReadablePage(page, profile, narrative);
+        const excerpt = readEvidence(page);
         authorizedPageEvidence.set(String(pageId), {
           ...(excerpt ?? {}),
           pageTitle: verified.pageTitle,

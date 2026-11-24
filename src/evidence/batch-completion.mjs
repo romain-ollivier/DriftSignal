@@ -21,6 +21,18 @@ function startsAtClock(text) {
   return clockValues(text).some(clock => BATCH_START.test(text.slice(0, clock.offset)));
 }
 
+function statementsByLine(jira) {
+  return jira.split(/\r?\n/u).map(line => line.split(/(?<=[.!?])\s+/u).map(text => text.trim()));
+}
+
+function declaresStart(text) {
+  return !UNCERTAIN_BATCH.test(text) && !CONTEXTUAL.test(text) && startsAtClock(text);
+}
+
+export function hasDeclaredBatchStart(jira) {
+  return statementsByLine(jira).some(line => line.some(declaresStart));
+}
+
 function resultTask(text) {
   const match = text.match(RESULT_CHECK);
   if (!match) return null;
@@ -32,7 +44,7 @@ function resultTask(text) {
   return { action, target: normalizeEvidenceText(target).toLowerCase().replace(/^is$/u, '') };
 }
 
-function timedResultCheck(text) {
+export function timedResultCheck(text) {
   if (typeof text !== 'string' || startsAtClock(text)) return null;
   const [clock] = clockValues(text);
   const check = text.match(RESULT_CHECK);
@@ -56,9 +68,9 @@ function completionCondition(text) {
 }
 
 function batchCompletionProofs(jira) {
-  const paragraphs = jira.split(/\r?\n/u).map(line => line.split(/(?<=[.!?])\s+/u).map(text => text.trim()));
+  const paragraphs = statementsByLine(jira);
   const statements = paragraphs.flat();
-  const starts = new Set(statements.filter(text => !UNCERTAIN_BATCH.test(text) && !CONTEXTUAL.test(text) && startsAtClock(text)));
+  const starts = new Set(statements.filter(declaresStart));
   if (!starts.size) return null;
   const uncertain = statements.filter(text => !NON_NOMINAL_BATCH.test(text) &&
     (UNCERTAIN_BATCH.test(text) || CONTEXTUAL.test(text)));
