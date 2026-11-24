@@ -23,6 +23,12 @@ export class TrialQuestionOnly extends Error {
   }
 }
 
+export class TrialDecisionConflict extends Error {
+  constructor() {
+    super('A decision already exists for this proposal or these source versions. Reopen the trial or load the saved draft.');
+  }
+}
+
 export function trialConfig(appContext, env) {
   const issueKey = env.DRIFTSIGNAL_TRIAL_ISSUE;
   const pageId = env.DRIFTSIGNAL_TRIAL_PAGE;
@@ -139,8 +145,8 @@ function displayResolution(record, versions) {
   return { ...versions, status: 'resolved_verified', confirmedAt: record.confirmedAt };
 }
 
-function displayDraft({ source, draft, expiresAt }) {
-  return { source, draft, expiresAt };
+function displayDraft({ source, draft, expiresAt, amended }) {
+  return { source, draft, expiresAt, ...(amended ? { amended } : {}) };
 }
 
 function assertTrialSource(current, expected) {
@@ -171,6 +177,51 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
 
   async function currentEvidence(config, viewed) {
     return evidence(await currentSources(config, viewed), config.mode);
+  }
+
+  async function authorizedProposal(config, actor, viewed, confirmation) {
+    const incoming = unseal(config, actor, 'confirmation', confirmation, now());
+    const sources = await currentSources(config, viewed);
+    const current = evidence(sources, config.mode);
+    assertTrialSource(current.source, incoming.source);
+    return { incoming, sources, current };
+  }
+
+  function draftPreview(config, incoming, draft) {
+    const originalAfterDigest = incoming.originalAfterDigest ?? digest(incoming.draft.after);
+    return {
+      source: incoming.source,
+      draft,
+      ...(originalAfterDigest !== digest(draft.after) ? { amended: true } : {}),
+      confirmation: seal(config.key, 'confirmation', { ...incoming, originalAfterDigest, draft }),
+    };
+  }
+
+  async function currentDecision(config, actor, source, proposalId) {
+    const prefix = draftKey(config, actor, source);
+    // Each rejection opens a new slot for a different session. Approval and
+    // rejection of the same session compete on one create-only key.
+    for (let revision = 0; ; revision++) {
+      const key = revision === 0 ? prefix : prefix + ':' + revision;
+      const record = await storage.get(key);
+      if (record?.status !== 'proposal_rejected' || record.proposalId === proposalId) return { key, record };
+    }
+  }
+
+  async function recordDecision(config, actor, source, candidate, matches) {
+    const { key, record } = await currentDecision(config, actor, source, candidate.proposalId);
+    if (matches(record)) return record;
+    if (record) throw new TrialDecisionConflict();
+    try {
+      await storage.putNew(key, candidate);
+      return candidate;
+    } catch (error) {
+      // Read back a concurrent decision or a write with a lost response.
+      const winner = await storage.get(key);
+      if (matches(winner)) return winner;
+      if (winner) throw new TrialDecisionConflict();
+      throw error;
+    }
   }
 
   function channel(session) {
@@ -204,7 +255,7 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
 
   async function reviewPublication(config, actor, publication) {
     const { reviewed, published } = publication.proof;
-    const saved = await storage.get(draftKey(config, actor, reviewed));
+    const { record: saved } = await currentDecision(config, actor, reviewed);
     if (!(saved?.expiresAt > now()) || !isDeepStrictEqual(saved.source, reviewed)) {
       return { status: 'draft_unavailable' };
     }
@@ -249,40 +300,39 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       const incoming = unseal(config, actor, 'proposal', proposal, now());
       const current = await currentEvidence(config, viewed);
       assertTrialSource(current.source, incoming.source);
-      return {
-        source: current.source,
-        draft: draftFrom(incoming.draft, current),
-        confirmation: seal(config.key, 'confirmation', incoming),
-      };
+      return draftPreview(config, incoming, draftFrom(incoming.draft, current));
+    },
+    async amend(config, actor, viewed, confirmation, after) {
+      const { incoming, current } = await authorizedProposal(config, actor, viewed, confirmation);
+      return draftPreview(config, incoming, draftFrom({ ...incoming.draft, after }, current));
     },
     async save(config, actor, viewed, confirmation, displayedDraft) {
-      const incoming = unseal(config, actor, 'confirmation', confirmation, now());
-      const sources = await currentSources(config, viewed);
-      const current = evidence(sources, config.mode);
-      assertTrialSource(current.source, incoming.source);
+      const { incoming, sources, current } = await authorizedProposal(config, actor, viewed, confirmation);
       const draft = draftFrom(incoming.draft, current);
       if (!isDeepStrictEqual(displayedDraft, draft)) throw new Error('Review the exact proposed text first.');
 
-      const key = draftKey(config, actor, current.source);
       const verification = createPublicationBaseline(sources.page.body.storage.value, draft,
         jiraDescriptionForEvidence(sources.issue), { preserveRemainingInstructions: Boolean(sources.catalogueProof) });
-      const record = { source: current.source, draft, verification, expiresAt: now() + DRAFT_MS };
-      try {
-        await storage.putNew(key, record);
-        return displayDraft(record);
-      } catch (error) {
-        // Resolve a duplicate submit or an uncertain write without overwriting the winner.
-        const saved = await storage.get(key);
-        if (saved?.expiresAt > now() && isDeepStrictEqual(saved.source, current.source)
-            && isDeepStrictEqual(saved.draft, draft)) return displayDraft(saved);
-        throw error;
-      }
+      const amended = Boolean(incoming.originalAfterDigest && incoming.originalAfterDigest !== digest(draft.after));
+      const record = { source: current.source, proposalId: incoming.id, draft, amended, verification, expiresAt: now() + DRAFT_MS };
+      const saved = await recordDecision(config, actor, current.source, record, existing =>
+        existing?.expiresAt > now() && isDeepStrictEqual(existing.source, current.source)
+        && isDeepStrictEqual(existing.draft, draft) && Boolean(existing.amended) === amended);
+      return displayDraft(saved);
+    },
+    async reject(config, actor, viewed, confirmation) {
+      const { incoming, current } = await authorizedProposal(config, actor, viewed, confirmation);
+      draftFrom(incoming.draft, current);
+      const record = { status: 'proposal_rejected', proposalId: incoming.id, rejectedAt: now() };
+      const decision = await recordDecision(config, actor, current.source, record, existing =>
+        existing?.status === record.status && existing.proposalId === record.proposalId);
+      return { status: decision.status, rejectedAt: decision.rejectedAt };
     },
     async load(config, actor, viewed) {
       const current = await currentEvidence(config, viewed);
       const { source } = current;
       if (current.mode === 'question') return null;
-      const saved = await storage.get(draftKey(config, actor, source));
+      const { record: saved } = await currentDecision(config, actor, source);
       if (!(saved?.expiresAt > now()) || !isDeepStrictEqual(saved.source, source)) return null;
       return displayDraft({ ...saved, draft: draftFrom(saved.draft, current) });
     },

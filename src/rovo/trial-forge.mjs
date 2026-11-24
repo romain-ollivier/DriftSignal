@@ -3,7 +3,8 @@ import { kvs } from '@forge/kvs';
 import { publishGlobal, signRealtimeToken } from '@forge/realtime';
 import { catalogueSnapshot } from './catalogue-proof.mjs';
 import {
-  createRovoTrial, isTrialTarget, trialActor, trialConfig, TrialQuestionOnly, TrialSourceUnavailable,
+  createRovoTrial, isTrialTarget, trialActor, trialConfig,
+  TrialDecisionConflict, TrialQuestionOnly, TrialSourceUnavailable,
 } from './trial.mjs';
 
 function configuredTrial() {
@@ -18,7 +19,7 @@ const storage = {
   get: key => kvs.get(key),
   putNew: (key, record) => kvs.set(key, record, {
     keyPolicy: 'FAIL_IF_EXISTS',
-    ttl: { unit: 'DAYS', value: 1 },
+    ...(record.expiresAt ? { ttl: { unit: 'DAYS', value: 1 } } : {}),
   }),
   putNewResolution: (key, record) => kvs.set(key, record, { keyPolicy: 'FAIL_IF_EXISTS' }),
 };
@@ -27,7 +28,9 @@ function failure(error) {
   if (error instanceof TrialSourceUnavailable) {
     return { ok: false, sourceUnavailable: true, message: 'Jira or Confluence sources changed or are unavailable. Run a new investigation.' };
   }
-  if (error instanceof TrialQuestionOnly) return { ok: false, message: error.message };
+  if (error instanceof TrialQuestionOnly || error instanceof TrialDecisionConflict) {
+    return { ok: false, message: error.message };
+  }
   return { ok: false, message: 'Rovo trial incomplete. Check the current trial and try again.' };
 }
 
@@ -84,8 +87,12 @@ export function createForgeRovoTrial({ readSources, readCatalogue }) {
 
     define('startRovoTrial', (config, actor, { viewed }) => trial.start(config, actor, viewed));
     define('previewRovoTrialDraft', (config, actor, { viewed, proposal }) => trial.preview(config, actor, viewed, proposal));
+    define('amendRovoTrialDraft', (config, actor, { viewed, confirmation, after }) =>
+      trial.amend(config, actor, viewed, confirmation, after));
     define('saveRovoTrialDraft', (config, actor, { viewed, confirmation, draft }) =>
       trial.save(config, actor, viewed, confirmation, draft));
+    define('rejectRovoTrialDraft', (config, actor, { viewed, confirmation }) =>
+      trial.reject(config, actor, viewed, confirmation));
     define('loadRovoTrialDraft', (config, actor, { viewed }) => trial.load(config, actor, viewed));
     define('recheckRovoTrialPublication', (config, actor, { viewed, reviewedVersion }) =>
       trial.recheck(config, actor, viewed, reviewedVersion));

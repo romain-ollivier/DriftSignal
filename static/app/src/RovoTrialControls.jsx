@@ -48,6 +48,7 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [preview, setPreview] = useState(null);
+  const [editedAfter, setEditedAfter] = useState(null);
   const [saved, setSaved] = useState(null);
   const [reviewedVersion, setReviewedVersion] = useState(String(viewed.pageVersion ?? ''));
   const [publication, setPublication] = useState(null);
@@ -149,6 +150,7 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
     stopSession();
     setWaiting(false);
     setPreview(null);
+    setEditedAfter(null);
     setStatus('');
     setError('');
   }
@@ -170,6 +172,8 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
 
   const activeDraft = preview ?? saved;
   const draft = activeDraft?.draft;
+  const editing = editedAfter !== null;
+  const editTooLong = editing && new TextEncoder().encode(editedAfter).length > 700;
   const version = Number(reviewedVersion);
   const locked = busy || waiting || Boolean(preview);
   return <div className="privateReview">
@@ -203,18 +207,42 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
       </>}
       <p className="note">Instruction in the reviewed version</p>
       <blockquote className="investigationQuote">{draft.before}</blockquote>
-      <p className="note">Proposed instruction</p>
+      <p className="note">{activeDraft.amended ? 'Amended instruction' : 'Proposed instruction'}</p>
       <blockquote className="investigationQuote" style={{ whiteSpace: 'pre-wrap' }}>{draft.after}</blockquote>
     </>}
-    {preview && <button type="button" className="secondary" disabled={busy}
-      onClick={() => run('saveRovoTrialDraft', { confirmation: preview.confirmation, draft: preview.draft }, result => {
-        setSaved(result);
-        setReviewedVersion(String(result.source.pageVersion));
-        setPreview(null);
-        setStatus('Private draft saved.');
-      })}>Confirm and save this draft</button>}
-    {(waiting || preview) && <button type="button" className="secondary" disabled={busy}
-      onClick={discardDraft}>Cancel Rovo trial</button>}
+    {editing && <label className="note">Edit the proposed instruction
+      <textarea value={editedAfter} disabled={busy} onChange={event => setEditedAfter(event.target.value)} />
+      {editTooLong && <span role="status">Use up to 700 bytes of text.</span>}
+    </label>}
+    {(waiting || preview) && <div className="investigationActions">
+      {preview && (editing ? <>
+        <button type="button" className="secondary"
+          disabled={busy || !editedAfter.trim() || editTooLong || editedAfter === draft.after || editedAfter.trim() === draft.before.trim()}
+          onClick={() => run('amendRovoTrialDraft', { confirmation: preview.confirmation, after: editedAfter }, result => {
+            setPreview(result);
+            setEditedAfter(null);
+            setStatus('Review this draft before saving.');
+          })}>Review amended draft</button>
+        <button type="button" className="secondary" disabled={busy}
+          onClick={() => setEditedAfter(null)}>Back to draft</button>
+      </> : <>
+        <button type="button" className="secondary" disabled={busy}
+          onClick={() => run('saveRovoTrialDraft', { confirmation: preview.confirmation, draft: preview.draft }, result => {
+            setSaved(result);
+            setReviewedVersion(String(result.source.pageVersion));
+            setPreview(null);
+            setStatus('Private draft saved.');
+          })}>Confirm and save this draft</button>
+        <button type="button" className="secondary" disabled={busy}
+          onClick={() => setEditedAfter(draft.after)}>Edit proposal</button>
+        <button type="button" className="secondary" disabled={busy}
+          onClick={() => run('rejectRovoTrialDraft', { confirmation: preview.confirmation }, () => {
+            setPreview(null);
+            setStatus('Proposal rejected. The documentation gap remains open.');
+          })}>Reject proposal</button>
+      </>)}
+      <button type="button" className="secondary" disabled={busy} onClick={discardDraft}>Cancel Rovo trial</button>
+    </div>}
     {showVerification && <div className="investigationDetail">
       <label className="note">Page version of your confirmed draft{' '}
         <input type="number" min="1" step="1" value={reviewedVersion} disabled={locked}

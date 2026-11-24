@@ -5,7 +5,8 @@ import { importBundle } from '../scripts/calibration-lot-a.mjs';
 import { findCatalogueLink } from '../src/discovery/catalogue-link.mjs';
 import { catalogueSnapshot } from '../src/rovo/catalogue-proof.mjs';
 import {
-  createRovoTrial, isTrialTarget, trialActor, trialConfig, TrialQuestionOnly, TrialSourceUnavailable,
+  createRovoTrial, isTrialTarget, trialActor, trialConfig,
+  TrialDecisionConflict, TrialQuestionOnly, TrialSourceUnavailable,
 } from '../src/rovo/trial.mjs';
 
 const viewed = {
@@ -30,6 +31,7 @@ function setup({
   description = input.jiraQuote + '\nIn manual recovery, retain the 02:15 UTC check.',
   pageBody = '<h2>Normal operations</h2><p>' + input.before + '</p>',
   catalogue = null,
+  loseDecisionResponse = false,
   loseResolutionResponse = false,
 } = {}) {
   const records = new Map();
@@ -64,8 +66,9 @@ function setup({
       },
       async putNew(key, record) {
         calls.creates.push(key);
-        if (records.has(key)) throw new Error('The draft already exists.');
+        if (records.has(key)) throw new Error('The decision already exists.');
         records.set(key, record);
+        if (loseDecisionResponse) throw new Error('The write response was lost.');
       },
       async putNewResolution(key, record) {
         calls.resolutions.push(key);
@@ -244,6 +247,93 @@ test('Only the exact reviewed proposal can be saved and replay returns the same 
   assert.equal(await trial.load(config, 'account-a', viewed), null);
 });
 
+test('An amended Agate draft binds the original citations and verifies the exact approved replacement', async () => {
+  const fixture = agateFixture();
+  const { trial, settings, recommendation, guide, records } = fixture;
+  const displayed = fixture.displayed();
+  const initial = await prepare(fixture, recommendation, settings, displayed);
+  const after = 'After Snapshot Finalized, compare the exported totals.';
+  const amend = text => trial.amend(settings, 'account-a', displayed, initial.confirmation, text);
+  for (const invalid of [initial.draft.before, '   ', 'é'.repeat(351)]) {
+    await assert.rejects(amend(invalid), /replacement and literal source quotes/);
+  }
+  await assert.rejects(trial.amend(settings, 'account-b', displayed, initial.confirmation, after));
+  const amended = await amend(after);
+  assert.deepEqual(amended.draft, { ...initial.draft, after });
+  assert.deepEqual(amended.source, initial.source);
+  assert.equal(amended.amended, true);
+  await assert.rejects(trial.save(settings, 'account-a', displayed, initial.confirmation, amended.draft));
+  await assert.rejects(trial.save(settings, 'account-a', displayed, amended.confirmation, initial.draft));
+  assert.equal(records.size, 0);
+
+  const approved = await trial.save(settings, 'account-a', displayed, amended.confirmation, amended.draft);
+  assert.equal(approved.amended, true);
+  assert.deepEqual(await trial.load(settings, 'account-a', displayed), approved);
+  fixture.publish(guide.replace(recommendation.before, recommendation.after));
+  const originalWording = await trial.recheck(settings, 'account-a', displayed);
+  assert.equal(originalWording.status, 'insufficient_evidence');
+  assert.ok(originalWording.reasons.includes('replacement_unverified'));
+  assert.equal(originalWording.verificationToken, undefined);
+  fixture.publish(guide.replace(recommendation.before, after));
+  const approvedWording = await trial.recheck(settings, 'account-a', displayed);
+  assert.equal(approvedWording.status, 'ready_for_human_confirmation');
+  assert.equal(approvedWording.replacement.quote, after);
+  assert.ok(approvedWording.preservedInstructions.some(instruction => /file id/i.test(instruction.quote)));
+});
+
+test('A rejection is private, survives a lost response and allows a different proposal on the same sources', async () => {
+  const fixture = setup({ loseDecisionResponse: true });
+  const { trial, calls, records } = fixture;
+  const initial = await prepare(fixture);
+  const amended = await trial.amend(config, 'account-a', viewed, initial.confirmation, 'Wait for Settlement Closed.');
+  await assert.rejects(trial.reject(config, 'account-b', viewed, initial.confirmation));
+  const rejected = await trial.reject(config, 'account-a', viewed, amended.confirmation);
+  const [onlyKey] = calls.creates;
+  const rejectionRecord = records.get(onlyKey);
+  assert.deepEqual(rejected, { status: 'proposal_rejected', rejectedAt: 100000 });
+  assert.deepEqual(rejectionRecord, { ...rejected, proposalId: calls.signatures[0].claims.session });
+  assert.equal(await trial.load(config, 'account-a', viewed), null);
+  assert.equal((await trial.recheck(config, 'account-a', viewed)).status, 'draft_unavailable');
+  await assert.rejects(trial.save(config, 'account-a', viewed, initial.confirmation, initial.draft), TrialDecisionConflict);
+  await assert.rejects(trial.save(config, 'account-a', viewed, amended.confirmation, amended.draft), TrialDecisionConflict);
+  assert.equal(records.size, 1);
+  assert.equal(calls.resolutions.length, 0);
+
+  const next = await prepare(fixture);
+  const saved = await trial.save(config, 'account-a', viewed, next.confirmation, next.draft);
+  assert.deepEqual(await trial.load(config, 'account-a', viewed), saved);
+  assert.equal(await trial.load(config, 'account-b', viewed), null);
+  assert.deepEqual(await trial.reject(config, 'account-a', viewed, initial.confirmation), rejected);
+  assert.deepEqual(calls.creates, [onlyKey, onlyKey + ':1']);
+  fixture.publish('<h2>Normal operations</h2><p>' + saved.draft.after + '</p>');
+  assert.equal((await trial.recheck(config, 'account-a', viewed)).status, 'ready_for_human_confirmation');
+  fixture.advance(86400000);
+  assert.equal((await trial.recheck(config, 'account-a', viewed)).status, 'draft_unavailable');
+});
+
+test('Approval and rejection of the same proposal compete for one decision in either order', async () => {
+  for (const rejectFirst of [false, true]) {
+    const fixture = setup();
+    const { trial, records } = fixture;
+    const { confirmation, draft } = await prepare(fixture);
+    const approve = () => trial.save(config, 'account-a', viewed, confirmation, draft);
+    const reject = () => trial.reject(config, 'account-a', viewed, confirmation);
+    const actions = rejectFirst ? [reject, approve] : [approve, reject];
+    const [winner, loser] = await Promise.allSettled(actions.map(action => action()));
+    assert.equal(winner.status, 'fulfilled');
+    assert.equal(loser.status, 'rejected');
+    assert.ok(loser.reason instanceof TrialDecisionConflict);
+    assert.equal(records.size, 1);
+    assert.deepEqual(await trial.load(config, 'account-a', viewed), rejectFirst ? null : winner.value);
+    if (rejectFirst) {
+      fixture.publish('<h2>Normal operations</h2><p>' + draft.after + '</p>');
+      const report = await trial.recheck(config, 'account-a', viewed);
+      assert.equal(report.status, 'draft_unavailable');
+      assert.equal(report.verificationToken, undefined);
+    }
+  }
+});
+
 test('Rechecking a published batch uses the signed-off draft for the old version, with no new writes', async () => {
   const body = calibration.pages.find(item => item.id === 'settlement-eu-guide').body;
   const ticket = calibration.tickets.find(item => item.id === 'batch-eu').description.join('\n');
@@ -282,13 +372,14 @@ test('Recheck reauthorizes sources before looking up a draft and fails when Jira
   const { trial, calls } = fixture;
   const { confirmation, draft } = await prepare(fixture);
   await trial.save(config, 'account-a', viewed, confirmation, draft);
+  const storedReads = calls.gets.length;
   fixture.publish('<h2>Normal operations</h2><p>' + draft.after + '</p>');
   fixture.setAccess(false);
   await assert.rejects(trial.recheck(config, 'account-a', viewed), TrialSourceUnavailable);
   fixture.setAccess(true);
   fixture.setUpdated('2026-11-23T00:10:00Z');
   await assert.rejects(trial.recheck(config, 'account-a', viewed), TrialSourceUnavailable);
-  assert.equal(calls.gets.length, 0);
+  assert.equal(calls.gets.length, storedReads);
   fixture.setUpdated(viewed.jiraUpdated);
   fixture.setDescription('A separate reconciliation task is under review.');
   await assert.rejects(trial.recheck(config, 'account-a', viewed), TrialSourceUnavailable);
@@ -389,18 +480,22 @@ test('Catalogue access or version changes suspend Rovo delivery, consent and rec
   await assert.rejects(trial.readEvidence(settings, 'account-a', started.reference), TrialSourceUnavailable);
   await assert.rejects(trial.prepare(settings, 'account-a', { reference: started.reference, ...recommendation }), TrialSourceUnavailable);
   await assert.rejects(trial.preview(settings, 'account-a', displayed, proposal), TrialSourceUnavailable);
+  await assert.rejects(trial.amend(settings, 'account-a', displayed, confirmation, 'Wait for Snapshot Finalized.'), TrialSourceUnavailable);
+  await assert.rejects(trial.reject(settings, 'account-a', displayed, confirmation), TrialSourceUnavailable);
   await assert.rejects(trial.save(settings, 'account-a', displayed, confirmation, draft), TrialSourceUnavailable);
   assert.equal(calls.events.length, 1);
   assert.equal(calls.creates.length, 0);
+  assert.equal(calls.gets.length, 0);
 
   fixture.setCatalogueAccess(true);
   await trial.save(settings, 'account-a', displayed, confirmation, draft);
+  const storedReads = calls.gets.length;
   const changed = { ...fixture.catalogue, version: { number: 5 } };
   fixture.setCatalogue(changed);
   const refreshed = fixture.displayed(changed);
   await assert.rejects(trial.save(settings, 'account-a', refreshed, confirmation, draft), TrialSourceUnavailable);
   await assert.rejects(trial.recheck(settings, 'account-a', displayed), TrialSourceUnavailable);
-  assert.equal(calls.gets.length, 0);
+  assert.equal(calls.gets.length, storedReads);
   assert.equal((await trial.recheck(settings, 'account-a', refreshed)).status, 'draft_unavailable');
   assert.equal(calls.creates.length, 1);
 });
@@ -554,6 +649,8 @@ test('Version and access refusals preserve the original KVS record and leave any
       fixture.setAccess(false);
     }
     await assert.rejects(trial.save(config, 'account-a', viewed, alternate.confirmation, alternate.draft), TrialSourceUnavailable);
+    await assert.rejects(trial.amend(config, 'account-a', viewed, alternate.confirmation, 'Wait for Settlement Closed.'), TrialSourceUnavailable);
+    await assert.rejects(trial.reject(config, 'account-a', viewed, alternate.confirmation), TrialSourceUnavailable);
     if (change === 'access') {
       await assert.rejects(trial.load(config, 'account-a', viewed), TrialSourceUnavailable);
     } else {
@@ -594,5 +691,7 @@ test('Reference and draft expire and remain bound to the actor and installation'
   fixture.advance(600000);
   await assert.rejects(trial.readEvidence(config, 'account-a', started.reference));
   await assert.rejects(trial.save(config, 'account-a', viewed, confirmation, draft));
+  await assert.rejects(trial.amend(config, 'account-a', viewed, confirmation, 'Wait for Settlement Closed.'));
+  await assert.rejects(trial.reject(config, 'account-a', viewed, confirmation));
   assert.equal(calls.creates.length, 0);
 });

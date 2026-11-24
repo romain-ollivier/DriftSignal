@@ -32,3 +32,17 @@ When the publication report is ready, use **Confirm verified correction** to rec
 | The second account can read the three sources | It can open its own review and sees its own drafts. |
 
 Run `npm test`, `npm run build` and `npm run benchmark:synthetic` with Node 22. The tests exercise A-CAL-1 with a substituted model and product gateways. Verify the selected Forge model, the catalogue link in Confluence Storage and both operator accounts in the tenant run.
+
+## Review an amended or rejected proposal
+
+Use distinct synthetic source versions for the amendment, rejection and concurrent decision checks. In Agate, keep the approved replacement tied to Snapshot Finalized and preserve the file ID instruction. The panel rereads Jira, the catalogue and the guide when you review an amendment or record a decision.
+
+| Check | Expected result |
+| --- | --- |
+| Select **Edit proposal**, enter new wording and choose **Review amended draft** | The original citations and versions accompany the amended wording. No draft is stored at this step. |
+| Confirm the amendment, reload the draft and verify a newer guide | The saved wording matches the text confirmed in Jira. Publishing only the initial Rovo wording leaves verification pending. The approved wording and preserved file ID instruction appear in the ready report. |
+| Select **Reject proposal**, then start another Rovo review on the same versions | The panel says the gap remains open. Rejection creates one private receipt and leaves no approved draft. A new Rovo session can propose a replacement for the same sources. |
+| Race approval and rejection of the same proposal using the same authenticated confirmation in two requests | One decision is stored. Retrying it returns the same outcome. The competing request receives a conflict. |
+| Withdraw access or change a source before reviewing an edit or recording a rejection | The panel clears evidence from the invalidated investigation. The operation creates no record. |
+
+Inventory the base `rovo-trial:v1:` key and any numbered suffixes for the source digest. A rejection stores only the session ID, decision and timestamp. These receipts remain available for the staging review. Forge keeps the approved draft in the first available slot for one day. **Cancel Rovo trial** dismisses the preview without a write.
