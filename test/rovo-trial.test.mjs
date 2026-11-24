@@ -24,6 +24,7 @@ const env = {
   DRIFTSIGNAL_TRIAL_SECRET: Buffer.alloc(32, 23).toString('base64url'),
 };
 const config = trialConfig(app, env);
+const project = trialConfig(app, { ...env, DRIFTSIGNAL_TRIAL_PROJECT: 'STAGING' });
 const calibration = JSON.parse(readFileSync(new URL('../fixtures/lot-a/corpus.json', import.meta.url)));
 const origin = 'https://fixture.atlassian.net';
 
@@ -31,6 +32,7 @@ function setup({
   description = input.jiraQuote + '\nIn manual recovery, retain the 02:15 UTC check.',
   pageBody = '<h2>Normal operations</h2><p>' + input.before + '</p>',
   catalogue = null,
+  additionalSource = null,
   loseDecisionResponse = false,
   loseResolutionResponse = false,
 } = {}) {
@@ -48,6 +50,7 @@ function setup({
     async readSources(issueKey, pageId) {
       calls.reads.push([issueKey, pageId]);
       if (!accessible) throw new Error('Permission denied');
+      if (additionalSource?.source.issueKey === issueKey && additionalSource.source.pageId === pageId) return additionalSource;
       return {
         source: { ...viewed, jiraUpdated: updated, pageVersion: version },
         issue: { self: origin + '/rest/api/3/issue/441', fields: { description: jiraDescription } },
@@ -159,6 +162,129 @@ test('Rovo trial is restricted to staging, an explicit synthetic pair and a trus
   assert.equal(trialActor({ principal: { accountId: 'account-a' } }), 'account-a');
   assert.throws(() => trialActor({ accountType: 'anonymous', accountId: 'account-a' }));
   assert.throws(() => trialActor({ accountId: 'account-a', principal: { accountId: 'account-b' } }));
+});
+
+test('A project review requires the exact unexpired selection issued for the current actor and installation', async () => {
+  const { trial, calls } = setup();
+  const actor = 'account-a';
+  assert.equal(project.projectKey, 'STAGING');
+  assert.equal(project.issueKey, undefined);
+  const projectEnv = { ...env, DRIFTSIGNAL_TRIAL_PROJECT: 'STAGING' };
+  assert.equal(trialConfig({ ...app, environmentType: 'DEVELOPMENT' }, projectEnv), null);
+  for (const key of ['DSBENCH', 'staging', 'STAGING-1', '']) {
+    assert.equal(trialConfig(app, { ...projectEnv, DRIFTSIGNAL_TRIAL_PROJECT: key }), null);
+  }
+  for (const outside of ['OTHER-1', 'STAGINGEXTRA-1', 'DSBENCH-6']) {
+    assert.throws(() => trial.issueSelection(project, actor, { ...viewed, issueKey: outside }), TrialSourceUnavailable);
+  }
+  assert.throws(() => trial.issueSelection(project, actor, { ...viewed, pageVersion: null }), TrialSourceUnavailable);
+  const trialSelection = trial.issueSelection(project, actor, viewed);
+  const selected = { ...viewed, trialSelection };
+  assert.equal(trial.configForPanel(project, actor, selected).issueKey, viewed.issueKey);
+  assert.throws(() => trial.configForPanel(project, 'account-b', selected), TrialSourceUnavailable);
+  assert.throws(() => trial.configForPanel({ ...project, installation: 'other-site' }, actor, selected), TrialSourceUnavailable);
+  for (const changed of [
+    { ...selected, issueKey: 'STAGING-2' }, { ...selected, pageId: '43' },
+    { ...selected, pageVersion: 8 }, { ...selected, jiraUpdated: '2026-11-24T00:00:00Z' },
+    { ...selected, catalogue: { pageId: '53', pageVersion: 4, digest: 'different' } },
+    { ...selected, trialSelection: (trialSelection[0] === 'A' ? 'B' : 'A') + trialSelection.slice(1) },
+    viewed,
+  ]) {
+    assert.throws(() => trial.configForPanel(project, actor, changed), TrialSourceUnavailable);
+  }
+  await assert.rejects(trial.start(project, actor, selected), TrialSourceUnavailable);
+  assert.deepEqual(calls.reads, []);
+});
+
+test('One project can approve and reload two isolated drafts and verify a later publication', async () => {
+  const actor = 'account-a';
+  const other = { ...viewed, issueKey: 'STAGING-2', pageId: '43' };
+  const recommendation = {
+    before: 'Verify the export totals at 05:45 UTC.',
+    after: 'Verify the export totals after Ledger Closure.',
+    jiraQuote: 'After Ledger Closure, verify the export totals.',
+  };
+  const body = '<h2>Normal operations</h2><p>' + input.before + '</p>';
+  const fixture = setup({
+    pageBody: body,
+    additionalSource: {
+      source: other,
+      issue: { fields: { description: recommendation.jiraQuote } },
+      page: { id: other.pageId, status: 'current', version: { number: other.pageVersion }, body: { storage: {
+        value: '<h2>Normal operations</h2><p>' + recommendation.before + '</p>',
+      } } },
+    },
+  });
+  const { trial, calls, records } = fixture;
+  const select = source => ({ ...source, trialSelection: trial.issueSelection(project, actor, source) });
+  const first = select(viewed);
+  const second = select(other);
+  const open = async (selection, draft) => {
+    const settings = trial.configForPanel(project, actor, selection);
+    const { reference } = await trial.start(settings, actor, selection);
+    const sources = await trial.readEvidence(project, actor, reference);
+    assert.equal(sources.source.pageId, selection.pageId);
+    await assert.rejects(trial.readEvidence(config, actor, reference));
+    await trial.prepare(project, actor, { reference, ...draft });
+    const proposal = calls.events.at(-1).event.proposal;
+    return { settings, proposal, ...await trial.preview(settings, actor, selection, proposal) };
+  };
+  const draftA = await open(first, input);
+  const draftB = await open(second, recommendation);
+  await assert.rejects(trial.preview(draftB.settings, actor, second, draftA.proposal));
+  await assert.rejects(trial.save(draftA.settings, actor, first, draftB.confirmation, draftB.draft));
+  assert.equal(records.size, 0);
+  await trial.save(draftA.settings, actor, first, draftA.confirmation, draftA.draft);
+  await trial.save(draftB.settings, actor, second, draftB.confirmation, draftB.draft);
+  assert.equal(records.size, 2);
+  assert.deepEqual((await trial.load(draftA.settings, actor, first)).draft, input);
+  assert.deepEqual((await trial.load(draftB.settings, actor, second)).draft, recommendation);
+
+  // The source versions authorize the exact approved wording, even after reopening the panel on the new page.
+  fixture.publish(body.replace(input.before, input.after));
+  const published = select({ ...viewed, pageVersion: viewed.pageVersion + 1 });
+  const settings = trial.configForPanel(project, actor, published);
+  const result = await trial.recheck(settings, actor, published, viewed.pageVersion);
+  assert.equal(result.status, 'ready_for_human_confirmation');
+  assert.equal((await trial.confirmPublication(settings, actor, published, result.verificationToken)).status, 'resolved_verified');
+
+  fixture.advance(600000);
+  assert.throws(() => trial.configForPanel(project, actor, first), TrialSourceUnavailable);
+});
+
+test('Project review evidence omits mixed passages with an unverified Confluence link', async () => {
+  const { trial, records } = setup({ pageBody: '<p>' + input.before + '</p>' +
+    '<p>Other review: <a href="/wiki/pages/999">Private linked page</a> Private link context.</p>' });
+  const actor = 'account-a';
+  const selection = { ...viewed, trialSelection: trial.issueSelection(project, actor, viewed) };
+  const settings = trial.configForPanel(project, actor, selection);
+  const { reference } = await trial.start(settings, actor, selection);
+  const sources = await trial.readEvidence(project, actor, reference);
+  assert.equal(sources.confluence, input.before);
+  await assert.rejects(trial.prepare(project, actor, { ...input, reference, before: 'Private link context.' }));
+  assert.equal(records.size, 0);
+});
+
+test('A project review keeps the discovered catalogue in the selection and rereads it under current rights', async () => {
+  const fixture = agateFixture();
+  const { trial, recommendation, calls, records } = fixture;
+  const actor = 'account-a';
+  const displayed = fixture.displayed();
+  const selection = { ...displayed, trialSelection: trial.issueSelection(project, actor, displayed) };
+  const { catalogue, ...missingCatalogue } = selection;
+  assert.throws(() => trial.configForPanel(project, actor, missingCatalogue), TrialSourceUnavailable);
+  const settings = trial.configForPanel(project, actor, selection);
+  const { reference } = await trial.start(settings, actor, selection);
+  assert.equal((await trial.readEvidence(project, actor, reference)).catalogue.service, 'agate-sweep');
+  await trial.prepare(project, actor, { reference, ...recommendation });
+  const proposal = calls.events.at(-1).event.proposal;
+  const preview = await trial.preview(settings, actor, selection, proposal);
+  assert.match(preview.draft.catalogueQuote, /Rapprochement de fin de journée/);
+  fixture.setCatalogueAccess(false);
+  await assert.rejects(trial.readEvidence(project, actor, reference), TrialSourceUnavailable);
+  await assert.rejects(trial.save(settings, actor, selection, preview.confirmation, preview.draft), TrialSourceUnavailable);
+  assert.equal(records.size, 0);
+  assert.ok(calls.catalogueReads.every(id => id === catalogue.pageId));
 });
 
 test('Opening, reading and preparing deliver a scoped event without storing a draft', async () => {

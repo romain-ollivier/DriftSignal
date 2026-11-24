@@ -78,7 +78,9 @@ export function createForgeRovoTrial({ readSources, readCatalogue }) {
         try {
           const config = configuredTrial();
           if (!config) throw new Error('Rovo staging trial disabled.');
-          return { ok: true, data: await run(config, trialActor(context), payload) };
+          const actor = trialActor(context);
+          const selected = trial.configForPanel(config, actor, payload?.viewed);
+          return { ok: true, data: await run(selected, actor, payload) };
         } catch (error) {
           return failure(error);
         }
@@ -109,17 +111,26 @@ export function createForgeRovoTrial({ readSources, readCatalogue }) {
   }
 
   return {
-    flags(source, { via } = {}) {
+    flags(source, { via, context } = {}) {
       const config = configuredTrial();
-      if (!isTrialTarget(config, source)) return {};
-      const catalogue = config.cataloguePageId && via?.pageId === config.cataloguePageId
+      if (!config || (!config.projectKey && !isTrialTarget(config, source))) return {};
+      const catalogue = via && (config.projectKey || via.pageId === config.cataloguePageId)
         ? catalogueSnapshot(via) : null;
-      if (config.cataloguePageId ? !catalogue : via) return {};
+      if ((via || config.cataloguePageId) && !catalogue) return {};
+      let selection;
+      if (config.projectKey) {
+        try {
+          selection = trial.issueSelection(config, trialActor(context), { ...source, ...(catalogue ? { catalogue } : {}) });
+        } catch {
+          return {};
+        }
+      }
       return {
         rovoTrial: true,
         rovoTrialModel: Boolean(process.env.DRIFTSIGNAL_TRIAL_MODEL?.trim()),
         rovoTrialVerification: config.mode === 'draft',
         ...(catalogue ? { rovoTrialCatalogue: catalogue } : {}),
+        ...(selection ? { rovoTrialSelection: selection } : {}),
       };
     },
     register,

@@ -39,6 +39,7 @@ export class TrialDecisionConflict extends Error {
 }
 
 export function trialConfig(appContext, env) {
+  const projectKey = env.DRIFTSIGNAL_TRIAL_PROJECT;
   const issueKey = env.DRIFTSIGNAL_TRIAL_ISSUE;
   const pageId = env.DRIFTSIGNAL_TRIAL_PAGE;
   const cataloguePageId = env.DRIFTSIGNAL_TRIAL_CATALOGUE_PAGE || null;
@@ -46,17 +47,33 @@ export function trialConfig(appContext, env) {
   const mode = env.DRIFTSIGNAL_TRIAL_MODE ?? 'draft';
   const installation = appContext?.installationAri?.installationId;
   if (appContext?.environmentType !== 'STAGING' || !installation
-      || !validIssueKey(issueKey) || issueKey.startsWith('DSBENCH-') || !validPageId(pageId)
-      || (cataloguePageId !== null && (!validPageId(cataloguePageId) || cataloguePageId === pageId))
       || typeof secret !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(secret)
       || (mode !== 'draft' && mode !== 'question')) return null;
   const key = Buffer.from(secret, 'base64url');
   if (key.length !== 32 || key.toString('base64url') !== secret) return null;
+  if (projectKey !== undefined) {
+    if (typeof projectKey !== 'string' || !validIssueKey(projectKey + '-1') || projectKey === 'DSBENCH') return null;
+    return { projectKey, key, installation, mode };
+  }
+  if (!validIssueKey(issueKey) || issueKey.startsWith('DSBENCH-') || !validPageId(pageId) ||
+      (cataloguePageId !== null && (!validPageId(cataloguePageId) || cataloguePageId === pageId))) return null;
   return { issueKey, pageId, cataloguePageId, key, installation, mode };
 }
 
 export function isTrialTarget(config, { issueKey, pageId } = {}) {
-  return Boolean(config && issueKey === config.issueKey && pageId === config.pageId);
+  return Boolean(config?.issueKey && issueKey === config.issueKey && pageId === config.pageId);
+}
+
+function configForCase(config, { issueKey, pageId, catalogue } = {}) {
+  if (!config?.projectKey) return config;
+  const cataloguePageId = catalogue?.pageId ?? null;
+  if (!validIssueKey(issueKey) || !issueKey.startsWith(config.projectKey + '-') ||
+      typeof pageId !== 'string' || !validPageId(pageId) ||
+      (cataloguePageId !== null &&
+        (typeof cataloguePageId !== 'string' || !validPageId(cataloguePageId) || cataloguePageId === pageId))) {
+    throw new TrialSourceUnavailable();
+  }
+  return { ...config, issueKey, pageId, cataloguePageId };
 }
 
 export function trialActor(context) {
@@ -71,6 +88,10 @@ export function trialActor(context) {
 }
 
 const purpose = type => Buffer.from('driftsignal:rovo-trial:v1:' + type);
+
+function tokenIdentity(config, actor) {
+  return { installation: config.installation, actor, mode: config.mode, projectKey: config.projectKey };
+}
 
 function seal(key, type, data) {
   const iv = randomBytes(12);
@@ -90,6 +111,7 @@ function unseal(config, actor, type, token, now) {
     .setAAD(purpose(type)).setAuthTag(encoded.subarray(12, 28));
   const value = JSON.parse(Buffer.concat([decipher.update(encoded.subarray(28)), decipher.final()]));
   if (value.actor !== actor || value.installation !== config.installation || value.mode !== config.mode
+      || value.projectKey !== config.projectKey
       || value.expiresAt <= now) {
     throw new Error('Trial reference expired or unavailable.');
   }
@@ -102,12 +124,13 @@ function boundedEvidence(text) {
     .filter(Boolean).slice(0, 12).join('\n').slice(0, 1400);
 }
 
-function evidence({ issue, page, source, catalogueProof }, mode) {
+function evidence(config, { issue, page, source, catalogueProof }) {
+  const { mode } = config;
   const body = page.body.storage.value;
   const jira = jiraDescriptionForEvidence(issue);
   const needsCompletion = mode === 'draft' && needsBatchCompletion(jira, body);
-  const text = catalogueProof
-    ? readPublishedBlocks(body).blocks.map(block => block.text).join('\n')
+  const text = catalogueProof || config.projectKey
+    ? readPublishedBlocks(body, { includeContext: Boolean(config.projectKey) }).blocks.map(block => block.text).join('\n')
     : htmlToPlainText(body);
   return {
     mode: needsCompletion ? 'question' : mode,
@@ -206,13 +229,13 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
   }
 
   async function currentEvidence(config, viewed) {
-    return evidence(await currentSources(config, viewed), config.mode);
+    return evidence(config, await currentSources(config, viewed));
   }
 
   async function authorizedProposal(config, actor, viewed, confirmation) {
     const incoming = unseal(config, actor, 'confirmation', confirmation, now());
     const sources = await currentSources(config, viewed);
-    const current = evidence(sources, config.mode);
+    const current = evidence(config, sources);
     assertTrialSource(current.source, incoming.source);
     return { incoming, sources, current };
   }
@@ -313,10 +336,29 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
 
   return {
     currentEvidence,
+    issueSelection(config, actor, source) {
+      if (!config?.projectKey) throw new TrialSourceUnavailable();
+      configForCase(config, source);
+      if (typeof source.jiraUpdated !== 'string' || !source.jiraUpdated.trim() ||
+          !Number.isSafeInteger(source.pageVersion) || source.pageVersion < 1) throw new TrialSourceUnavailable();
+      return seal(config.key, 'selection', {
+        ...tokenIdentity(config, actor), source, expiresAt: now() + SESSION_MS,
+      });
+    },
+    configForPanel(config, actor, viewed) {
+      if (!config?.projectKey) return config;
+      try {
+        const { source } = unseal(config, actor, 'selection', viewed?.trialSelection, now());
+        assertTrialSource(source, viewed);
+        return configForCase(config, source);
+      } catch {
+        throw new TrialSourceUnavailable();
+      }
+    },
     async start(config, actor, viewed) {
       const { source, mode, question } = await currentEvidence(config, viewed);
       const session = {
-        id: randomUUID(), installation: config.installation, actor, source, mode: config.mode, expiresAt: now() + SESSION_MS,
+        ...tokenIdentity(config, actor), id: randomUUID(), source, expiresAt: now() + SESSION_MS,
         ...(question ? { question } : {}),
       };
       const reference = seal(config.key, 'case', session);
@@ -330,14 +372,15 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
     },
     async readEvidence(config, actor, reference) {
       const session = unseal(config, actor, 'case', reference, now());
-      const current = await currentEvidence(config, session.source);
+      const current = await currentEvidence(configForCase(config, session.source), session.source);
       return session.question ? { ...current, mode: 'question', question: session.question } : current;
     },
     async prepare(config, actor, input) {
       const session = unseal(config, actor, 'case', input?.reference, now());
-      const sources = await currentSources(config, session.source);
+      const selected = configForCase(config, session.source);
+      const sources = await currentSources(selected, session.source);
       if (session.question) throw new TrialQuestionOnly(session.question);
-      const draft = draftFrom(input, evidence(sources, config.mode));
+      const draft = draftFrom(input, evidence(selected, sources));
       const { question } = evaluateDraft(draft, sources);
       const proposal = seal(config.key, 'proposal', { ...session, ...(question ? { question } : { draft }) });
       const token = await signChannel(channel(session), claims(session), 'publish');
@@ -347,7 +390,7 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
     async preview(config, actor, viewed, proposal) {
       const incoming = unseal(config, actor, 'proposal', proposal, now());
       const sources = await currentSources(config, viewed);
-      const current = evidence(sources, config.mode);
+      const current = evidence(config, sources);
       assertTrialSource(current.source, incoming.source);
       if (current.question || incoming.question) return { question: current.question ?? incoming.question };
       const draft = draftFrom(incoming.draft, current);
@@ -402,7 +445,7 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       const review = await reviewPublication(config, actor, publication);
       if (review.status !== 'ready_for_human_confirmation') return { ...versions, ...review };
       const verificationToken = seal(config.key, 'publication', {
-        installation: config.installation, mode: config.mode, actor, proof,
+        ...tokenIdentity(config, actor), proof,
         reviewDigest: digest(review), expiresAt: now() + SESSION_MS,
       });
       return { ...versions, ...review, verificationToken };

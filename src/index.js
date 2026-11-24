@@ -146,7 +146,7 @@ resolver.define('scanB1', async ({ payload }) => {
 });
 
 // DSBENCH stays on the historical, scoped investigation path.
-resolver.define('startInvestigation', async ({ payload }) => {
+resolver.define('startInvestigation', async ({ payload, context }) => {
   try {
     if (!validIssueKey(payload?.issueKey)) throw new Error('Invalid issue key.');
     const issue = await gateway.readIssue(payload.issueKey);
@@ -183,7 +183,10 @@ resolver.define('startInvestigation', async ({ payload }) => {
         ...report,
         documents: report.documents.map(document => ({
           ...document,
-          ...rovoTrial.flags({ issueKey: report.issueKey, pageId: document.pageId }, { via: document.via }),
+          ...rovoTrial.flags({
+            issueKey: report.issueKey, pageId: document.pageId,
+            jiraUpdated: report.jiraUpdated, pageVersion: document.contentEvidence?.pageVersion,
+          }, { via: document.via, context }),
         })),
       },
     };

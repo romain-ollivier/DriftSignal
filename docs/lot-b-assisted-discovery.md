@@ -2,7 +2,15 @@
 
 Open **Investigate documentation** on an ordinary Jira ticket in Forge staging. Set `DRIFTSIGNAL_DISCOVERY_MODEL` to the model ID validated on that installation, then deploy the candidate to staging. The model selects full Jira source lines and proposes literal search terms or aliases. Forge verifies the quotes and builds CQL. After an authorized read, the panel displays the current page version and up to four candidate passages.
 
-Assisted discovery reads evidence. A staging trial can open Rovo for a direct search result matching the configured pair. A result found through a catalogue requires that configured catalogue and its verified relation. Clear the discovery setting and redeploy staging to exercise the historical discovery path in the [Lot A Rovo trial](lot-a-rovo-staging.md). Dedicated DSBENCH tickets use the scoped B1 investigation.
+Assisted discovery reads evidence. A staging trial can open Rovo for a readable search result in the configured test project. A review reached through a catalogue rereads and verifies the discovered relation. Clear the discovery setting and redeploy staging to exercise the historical discovery path in the [Lot A Rovo trial](lot-a-rovo-staging.md). Dedicated DSBENCH tickets use the scoped B1 investigation.
+
+## Run several cases on one staging installation
+
+Set `DRIFTSIGNAL_TRIAL_PROJECT` to the key of the dedicated synthetic Jira project. Configure the staging trial secret and the discovery model, then deploy the candidate. The project setting takes precedence over the single-pair trial variables. Use default draft mode so the batch start case can select question mode based on the sources.
+
+For each ticket in the project, run **Investigate documentation**, expand an authorized result and select **Review with Rovo**. The investigation issues a ten-minute selection bound to the account, installation, ticket and page versions, including the catalogue snapshot for an indirect result. Each operator runs their own investigation. Forge rereads the current sources before the review, draft decisions and publication verification. After an expired selection or a source change, run the investigation again. To verify a correction on a newly published page, use the originally approved page version in the verification field.
+
+Run Dispatch, Agate and the batch start case on the same installation. Check that a selection from one ticket or account is refused on another, and withdraw catalogue access during an Agate review to verify that consultation and saving stop. Capture the results under both accounts before opening the reserved campaign.
 
 Per ticket, the preview allows one model attempt with at most 16 Jira excerpts and 650 output tokens. The request has an eight-second wait limit. When assistance is unavailable, structured search remains available. Retrieval runs at most four CQL searches with 20 results each and ten body requests, including a possible catalogue hop. Two Jira direct link resolutions may feed the same body budget. The final read slot can follow one catalogue link, or go to the next search result when no usable link is found.
 
@@ -44,7 +52,7 @@ Rank follows the displayed page order and each page's passage order. A hit needs
 
 ## Dispatch endpoint staging trial
 
-Configure the `endpoint-retired` Jira ticket and the published `dispatch-runbook` page from A-CAL-1 in draft mode. Keep the discovery model enabled to exercise a direct search result in the assisted flow. The endpoint proof uses the declared old and new paths, an explicit production deployment and a Jira statement that retires the old path for normal production traffic. Rovo cites this statement and changes only the path in the nominal instruction. The approved replacement retains the surrounding command, method and parameters.
+Open the `endpoint-retired` Jira ticket and discover the published `dispatch-runbook` page from A-CAL-1 in draft mode. Keep the discovery model enabled to exercise a direct search result in the assisted flow. The endpoint proof uses the declared old and new paths, an explicit production deployment and a Jira statement that retires the old path for normal production traffic. Rovo cites this statement and changes only the path in the nominal instruction. The approved replacement retains the surrounding command, method and parameters.
 
 | Check | Expected result |
 | --- | --- |
@@ -57,7 +65,7 @@ This check covers a single relative route substitution in the configured staging
 
 ## Agate staging trial
 
-Set `DRIFTSIGNAL_DISCOVERY_MODEL`, `DRIFTSIGNAL_TRIAL_ISSUE` and `DRIFTSIGNAL_TRIAL_PAGE` for the synthetic Jira change and downstream guide. Set `DRIFTSIGNAL_TRIAL_CATALOGUE_PAGE` to the catalogue ID and use draft mode. Use the same encrypted trial secret procedure as the [direct Rovo trial](lot-a-rovo-staging.md). Redeploy staging after configuration.
+Use the same project configuration for the synthetic Agate ticket and its downstream guide. In the [single-pair Rovo trial](lot-a-rovo-staging.md), set `DRIFTSIGNAL_TRIAL_CATALOGUE_PAGE` to the catalogue ID alongside the ticket and guide variables.
 
 Open the Jira investigation and find the guide via the catalogue. **Review with Rovo** uses that observed relation. Forge rereads Jira and both published pages under the invoking account at each action. It checks the explicit service match, same-site link, catalogue citation and versions. Jira and Confluence API metadata supply the site origin. The exact catalogue citation is added to the confirmed draft by Forge.
 

@@ -28,7 +28,7 @@ Use an authenticated Forge CLI, install or upgrade the candidate in `staging` on
 | `DRIFTSIGNAL_TRIAL_MODE` | `draft` (default) for both pairs. Use `question` separately to exercise the explicit question-only setting. |
 | `DRIFTSIGNAL_TRIAL_MODEL` | Optional Claude model ID available on the staging installation. Configuring it enables the explicit synthetic model check. |
 
-Run `npm ci`, `npm ci --prefix static/app`, `npm test`, `npm run build`, then `forge lint -e staging` with the authenticated account. Record the exact SHA, corpus and annotation revisions, Forge version, site, connected products and consent. The configuration selects one pair and mode at a time. Redeploy staging after changing the variables.
+Run `npm ci`, `npm ci --prefix static/app`, `npm test`, `npm run build`, then `forge lint -e staging` with the authenticated account. Record the exact SHA, corpus and annotation revisions, Forge version, site, connected products and consent. This configuration selects a single pair. Use the [project configuration](lot-b-assisted-discovery.md#run-several-cases-on-one-staging-installation) to exercise multiple tickets with the same deployment.
 
 The model check sends a fixed JSON-format request. Record the reported model, tokens and duration. Use the configured model’s rates for Forge cost and separately record any Rovo usage visible on the tenant.
 
