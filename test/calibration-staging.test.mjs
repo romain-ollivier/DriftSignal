@@ -126,6 +126,20 @@ test('Preflight stops on incomplete mapping or two credentials identifying the s
     /must be distinct/);
 });
 
+test('Confluence table and list wrappers preserve the receipt but changing an operational cell does not', async () => {
+  const { mapping, get, pages } = fixture();
+  const table = pages.get(mapping.pages['billing-clock-guide']).body.storage;
+  const list = pages.get(mapping.pages['order-restart-guide']).body.storage;
+  const before = await verifyStagingCorpus(corpus, mapping, get);
+  table.value = table.value.replace('<tbody><tr>', '<thead><tr data-local-id="row-id">')
+    .replace('</tr><tr>', '</tr></thead><tbody><tr>')
+    .replace(/<(td|th)>([^<]+)<\/\1>/g, '<$1><p data-local-id="cell-id">$2</p></$1>');
+  list.value = list.value.replace(/<li>([^<]+)<\/li>/g, '<li><p>$1</p></li>');
+  assert.equal((await verifyStagingCorpus(corpus, mapping, get)).snapshotSha256, before.snapshotSha256);
+  table.value = table.value.replace('Paris production', 'Singapore production');
+  await assert.rejects(verifyStagingCorpus(corpus, mapping, get), /Confluence content differs for billing-clock-guide/);
+});
+
 test('Preflight refuses readable restricted pages, uncertain access failures and missing CQL witnesses', async () => {
   const { mapping, get, pages } = fixture();
   const privateId = mapping.pages[restricted];

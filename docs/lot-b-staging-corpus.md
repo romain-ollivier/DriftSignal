@@ -36,4 +36,6 @@ The preflight uses GET requests. It checks distinct Jira identities, both operat
 
 A successful receipt contains the source and snapshot SHA-256 hashes, pseudonymous account identifiers, available locale and time zone, and each profile's readable sources and versions. Check the exit status before using the receipt. Repeat the preflight before another variant and compare `snapshotSha256` to confirm that the observed inputs match. A failing preflight reports the check to resolve. Repeat after indexing or permissions settle.
 
+The content comparison tolerates Confluence's generated IDs, table row wrappers and single paragraph wrappers inside list items or cells. It still checks row order, header cells, additional paragraphs and the scope and text of each instruction.
+
 Record the deployed Forge candidate separately. Use the [Rovo staging trial](lot-a-rovo-staging.md) to capture consent, identity, Realtime and storage observations. Use [assisted discovery](lot-b-assisted-discovery.md) to record how the passages actually rank in Jira.

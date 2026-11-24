@@ -92,7 +92,7 @@ export function planStagingImport(corpus, input) {
 }
 
 function storageSignature(body, site) {
-  function nodes(children, verbatim) {
+  function nodes(children, verbatim, parent) {
     return children.flatMap(node => {
       if (node.nodeName === '#comment') return [];
       if (node.nodeName === '#text') {
@@ -104,7 +104,22 @@ function storageSignature(body, site) {
         const target = resolveDirectPage(new URL(value, site).href, site);
         return [name, target ? 'page:' + target.pageId : value];
       }).sort(([left], [right]) => left < right ? -1 : Number(left > right));
-      return [[node.nodeName, attrs, nodes(node.childNodes ?? [], verbatim || ['pre', 'code'].includes(node.nodeName))]];
+      let content = node.childNodes ?? [];
+      // Confluence can group rows and wrap single cell or list-item text in a paragraph.
+      // Retain row order, header cells, attributes and separate paragraphs.
+      if (parent === 'table' && ['thead', 'tbody'].includes(node.nodeName) && !attrs.length) {
+        return nodes(content, verbatim, node.nodeName);
+      }
+      if (['li', 'td', 'th'].includes(node.nodeName)) {
+        const blocks = content.filter(child =>
+          child.nodeName !== '#comment' && (child.nodeName !== '#text' || child.value.trim()));
+        const [paragraph] = blocks;
+        if (blocks.length === 1 && paragraph.nodeName === 'p' &&
+            (paragraph.attrs ?? []).every(attr => editorIds.has(attr.name))) {
+          content = paragraph.childNodes;
+        }
+      }
+      return [[node.nodeName, attrs, nodes(content, verbatim || ['pre', 'code'].includes(node.nodeName), node.nodeName)]];
     });
   }
   return digest(nodes(parseFragment(body).childNodes, false));
