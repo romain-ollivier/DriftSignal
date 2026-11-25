@@ -11,6 +11,7 @@ const SERVICE_RE = /^service(?:\s+(?:id|name))?\s*:\s*([a-z0-9][a-z0-9._:-]{2,63
 const ENV_RE = /^(?:environment|env)\s*:\s*(production|prod|staging|stage|development|dev|test|qa)\s*$/i;
 const URL_RE = /https?:\/\/[^\s<>"']+/gi;
 const BLOCK_TYPES = new Set(['paragraph', 'heading', 'codeBlock']);
+const CARD_TYPES = new Set(['inlineCard', 'blockCard', 'embedCard']);
 const GENERIC_PATHS = new Set(['/', '/health', '/healthz', '/status', '/ping', '/ready', '/readiness', '/metrics']);
 
 function cleanValue(text) {
@@ -82,12 +83,11 @@ function inlineText(node) {
 }
 
 /**
- * Preserve the ADF block location while collecting text and link mark URLs.
- * The link mark path points to the actual text node, not a guessed line.
+ * Preserve the ADF block location for text and the exact node path for links.
  */
 function adfRecords(adf) {
   const lines = [];
-  const linkMarks = [];
+  const links = [];
   function walk(node, path) {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) {
@@ -97,13 +97,15 @@ function adfRecords(adf) {
     if (node.type === 'text') {
       for (const mark of node.marks ?? []) {
         if (mark?.type === 'link' && typeof mark.attrs?.href === 'string') {
-          linkMarks.push({
+          links.push({
             url: mark.attrs.href,
             path,
             quote: String(node.text ?? '').slice(0, 180),
           });
         }
       }
+    } else if (CARD_TYPES.has(node.type) && typeof node.attrs?.url === 'string') {
+      links.push({ url: node.attrs.url, path });
     }
     if (BLOCK_TYPES.has(node.type)) {
       const block = inlineText(node);
@@ -114,7 +116,7 @@ function adfRecords(adf) {
     walk(node.content ?? [], path + '.content');
   }
   walk(adf, 'description');
-  return { lines, linkMarks };
+  return { lines, links };
 }
 
 export function profileJiraChange(issue) {
@@ -162,7 +164,7 @@ export function profileJiraChange(issue) {
   } else if (description && typeof description === 'object') {
     const extracted = adfRecords(description);
     records.push(...extracted.lines.map((entry) => ({ ...entry, field: 'description' })));
-    links = extracted.linkMarks;
+    links = extracted.links;
   }
 
   for (const [index, component] of (Array.isArray(fields.components) ? fields.components : []).entries()) {
@@ -235,10 +237,10 @@ export function profileJiraChange(issue) {
     }
   }
 
-  for (const mark of links) {
-    const url = cleanValue(mark.url);
+  for (const link of links) {
+    const url = cleanValue(link.url);
     if (isConfluenceLink(url)) {
-      add('explicit_link', 'unknown', url, url, 'description', mark.path, mark.quote || url);
+      add('explicit_link', 'unknown', url, url, 'description', link.path, link.quote || url);
     }
   }
 

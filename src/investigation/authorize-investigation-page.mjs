@@ -1,22 +1,14 @@
-import { validPageId } from '../core.mjs';
 import { LIVE_BENCHMARK } from '../benchmark/live-scope.mjs';
-import { trustedConfluenceOrigin } from '../discovery/confluence-cql.mjs';
+import { requireCurrentConfluencePageOrigin } from '../discovery/confluence-gateway.mjs';
 
 /**
- * Investigation-only validation after the asUser page GET. B1's frozen
- * retrieval algorithm and historical benchmark are intentionally untouched.
- * A CQL hit was in scope at search time, but may be moved before read.
+ * Verify the current asUser page and applicable benchmark scope.
+ * A CQL hit may have moved after search time.
  */
 export async function authorizeInvestigationPage({
   page, pageId, siteId, scoped, readAncestors,
 }) {
-  const origin = trustedConfluenceOrigin(siteId);
-  if (!origin || !validPageId(pageId) ||
-      String(page?.id ?? '') !== String(pageId) ||
-      page.status !== 'current' ||
-      (page.type != null && page.type !== 'page')) {
-    throw new Error('Confluence page ID, current status or origin could not be verified.');
-  }
+  const origin = requireCurrentConfluencePageOrigin(page, pageId, siteId);
   if (scoped) {
     if (String(page.spaceId ?? '') !== LIVE_BENCHMARK.confluenceSpaceId ||
         String(pageId) === LIVE_BENCHMARK.corpusAncestorId) {

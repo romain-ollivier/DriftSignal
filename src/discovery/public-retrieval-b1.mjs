@@ -5,7 +5,7 @@
  * counts remain in the controlled benchmark report. Never send the raw
  * runB1Retrieval result to Forge Custom UI.
  */
-export function toPublicB1Retrieval(report) {
+export function toPublicB1Retrieval(report, plan) {
   const documents = (report.candidates ?? [])
     .filter((candidate) =>
       candidate.readStatus === 'fetched' &&
@@ -21,6 +21,15 @@ export function toPublicB1Retrieval(report) {
           : (path.families ?? [])))],
     }));
 
+  const searchIncomplete = [
+    report.coverage?.queriesWithMoreResults,
+    report.coverage?.queriesNotExecuted,
+    report.coverage?.directLinksNotResolved,
+    plan?.coverage?.omittedCqlQueries,
+    plan?.coverage?.omittedDirectLinks,
+    plan?.coverage?.omittedNarrativeTerms,
+  ].some(count => count > 0) || (report.requests ?? []).some(request => request.outcome === 'failed');
+
   return {
     variant: 'B1_RETRIEVAL',
     issueKey: report.issueKey,
@@ -30,9 +39,7 @@ export function toPublicB1Retrieval(report) {
     coverage: {
       usableDocuments: documents.length,
       partial: report.execution?.status !== 'COMPLETE_WITHIN_BUDGET',
-      searchIncomplete: (report.coverage?.queriesWithMoreResults ?? 0) > 0 ||
-        (report.coverage?.queriesNotExecuted ?? 0) > 0 ||
-        (report.requests ?? []).some((request) => request.outcome === 'failed'),
+      searchIncomplete,
       readBudgetTruncated: report.coverage?.readBudgetTruncated === true,
       someReadsFailed: (report.coverage?.failedReads ?? 0) > 0 ||
         (report.coverage?.unusableBodies ?? 0) > 0,

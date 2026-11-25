@@ -187,7 +187,7 @@ export default function App() {
         <p className="note">Discovered through: {doc.sourceFamilies?.join(', ') || 'Not specified'}</p>
         {doc.url && <button className="secondary" onClick={() => router.open(doc.url)}>Open source in Confluence ↗</button>}
       </div>)}
-      {b1Data.coverage.searchIncomplete && <p className="note">Search coverage is incomplete: more results, skipped queries or search failures may exist.</p>}
+      {b1Data.coverage.searchIncomplete && <p className="note">Some queries or direct links could not be checked, or more results may be available.</p>}
       {b1Data.coverage.readBudgetTruncated && <p className="note">Some discovered pages were not selected under the read budget.</p>}
       {b1Data.coverage.someReadsFailed && <p className="note">Some selected pages were inaccessible or had no usable body.</p>}
       <p className="note">{b1Data.note} This run is not yet an equal-budget B0/B1 relevance benchmark.</p>

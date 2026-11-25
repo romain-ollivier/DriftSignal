@@ -202,8 +202,8 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
   }
 
 
-  // CQL responses establish the authoritative tenant origin before links are resolved.
-  // Candidate selection still prioritizes verified direct links over search hits.
+  // CQL can establish the tenant when Jira metadata was unavailable.
+  // Candidate selection prioritizes verified direct links over search hits.
   for (const link of plan.directLinks) {
     if (typeof gateway.resolveDirectLink !== 'function') {
       report.coverage.directLinksNotResolved++;
@@ -212,7 +212,8 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
     report.coverage.directLinksAttempted++;
     try {
       const resolved = await gateway.resolveDirectLink(link.url);
-      if (resolved?.sameTenant !== true || !validPageId(resolved.pageId)) {
+      if (resolved?.sameTenant !== true || !validPageId(resolved.pageId) ||
+          typeof resolved.siteId !== 'string' || !resolved.siteId.trim()) {
         report.coverage.directLinksNotResolved++;
         continue;
       }
@@ -227,6 +228,10 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
       report.execution.status = 'PARTIAL';
       report.execution.errors.push(failure('direct_link', 'DIRECT_LINK_RESOLVE_FAILED', link.id));
     }
+  }
+  if (report.coverage.directLinksNotResolved) {
+    report.execution.status = 'PARTIAL';
+    report.coverage.limitations.push('Some planned direct links could not be verified.');
   }
 
   const all = [...candidates.values()];

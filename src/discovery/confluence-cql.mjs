@@ -62,7 +62,7 @@ export function normalizeCqlResponse(data, limit = 20) {
 
 /**
  * Strictly parse a direct Confluence page link ONLY if it belongs to the
- * origin verified by a live requestConfluence search response.
+ * origin verified from Atlassian API metadata.
  * No network access follows the user-supplied URL.
  */
 export function resolveDirectPage(url, verifiedOrigin) {

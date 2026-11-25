@@ -13,7 +13,7 @@ import { addNarrativeQueries, profileNarrative } from './discovery/narrative-pro
 import { createNarrativeProposer } from './discovery/narrative-forge.mjs';
 import { findCatalogueLink } from './discovery/catalogue-link.mjs';
 import { toPublicB1Retrieval } from './discovery/public-retrieval-b1.mjs';
-import { cqlFromIntent, normalizeCqlResponse, resolveDirectPage } from './discovery/confluence-cql.mjs';
+import { createB1Gateway } from './discovery/confluence-gateway.mjs';
 import { LIVE_BENCHMARK, isBenchmarkIssueKey, scopedBenchmarkCql } from './benchmark/live-scope.mjs';
 import { toPublicLiveBenchmark } from './benchmark/public-live-report.mjs';
 import { runInvestigation } from './investigation/run-investigation.mjs';
@@ -70,34 +70,19 @@ const gateway = {
  * Forge-only adapter: Confluence operations run as the invoking user.
  * Every resolver invocation creates its own verified-tenant scope.
  */
-function createB1Gateway({ scoped = false } = {}) {
-  let verifiedOrigin = null;
-  return {
-    async searchConfluence(intent, { limit }) {
-      const baseCql = cqlFromIntent(intent);
+function createForgeB1Gateway({ issue, scoped = false } = {}) {
+  return createB1Gateway({
+    issue: scoped ? undefined : issue,
+    async search(baseCql, { limit }) {
       const cql = scoped ? scopedBenchmarkCql(baseCql) : baseCql;
       const response = await api.asUser().requestConfluence(
         route`/wiki/rest/api/search?cql=${cql}&limit=${limit}`,
         { headers: { Accept: 'application/json' } },
       );
-      const parsed = normalizeCqlResponse(await requireOk(response, 'B1 Confluence Search'), limit);
-      if (verifiedOrigin && verifiedOrigin !== parsed.siteId) {
-        throw new Error('Confluence tenant changed during search.');
-      }
-      verifiedOrigin = parsed.siteId;
-      return parsed;
+      return requireOk(response, 'B1 Confluence Search');
     },
-    async resolveDirectLink(url) {
-      // If no CQL call established this tenant, decline the direct link.
-      return resolveDirectPage(url, verifiedOrigin);
-    },
-    async readPage(id, siteId) {
-      if (!verifiedOrigin || siteId !== verifiedOrigin || !validPageId(id)) {
-        throw new Error('Unverified page origin.');
-      }
-      return gateway.readPage(id);
-    },
-  };
+    readPage: gateway.readPage,
+  });
 }
 resolver.define('scan', async ({ payload }) => {
   try {
@@ -125,7 +110,8 @@ resolver.define('scanB1', async ({ payload }) => {
     const issue = await gateway.readIssue(payload.issueKey);
     const profile = profileJiraChange(issue);
     const plan = planDiscoveryQueries(profile, { maxCqlQueries: 4, maxDirectLinks: 5 });
-    const retrieval = await runB1Retrieval(plan, createB1Gateway(), {
+    const canonicalIssue = issue?.key === payload.issueKey ? issue : undefined;
+    const retrieval = await runB1Retrieval(plan, createForgeB1Gateway({ issue: canonicalIssue }), {
       maxCqlCalls: 4,
       readBudget: 10,
       searchLimit: 20,
@@ -133,7 +119,7 @@ resolver.define('scanB1', async ({ payload }) => {
     return {
       ok: true,
       data: {
-        ...toPublicB1Retrieval(retrieval),
+        ...toPublicB1Retrieval(retrieval, plan),
         inputQuality: profile.dataQuality.level,
         planStatus: plan.status,
         plannedSearches: plan.queries.length,
@@ -168,7 +154,7 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
     const plan = narrative ? addNarrativeQueries(basePlan, narrative) : basePlan;
     const { report } = await runInvestigation({
       issue, profile, plan, scoped, narrative,
-      gateway: createB1Gateway({ scoped }),
+      gateway: createForgeB1Gateway({ issue, scoped }),
       readAncestors: reviewSourceGateway.readAncestors,
       options: {
         maxCqlCalls: scoped ? LIVE_BENCHMARK.maxCqlCalls : 4,
@@ -310,7 +296,7 @@ resolver.define('scanBenchmarkB1', async ({ payload }) => {
       maxCqlQueries: LIVE_BENCHMARK.maxCqlCalls,
       maxDirectLinks: 0,
     });
-    const retrieval = await runB1Retrieval(plan, createB1Gateway({ scoped: true }), {
+    const retrieval = await runB1Retrieval(plan, createForgeB1Gateway({ scoped: true }), {
       maxCqlCalls: LIVE_BENCHMARK.maxCqlCalls,
       readBudget: LIVE_BENCHMARK.readBudget,
       searchLimit: LIVE_BENCHMARK.searchLimit,

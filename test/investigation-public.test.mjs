@@ -54,6 +54,15 @@ test('No evidence from missing or empty body', () => {
   assert.equal(evidenceFromReadablePage({ body: { storage: { value: '' } } }, profile), null);
 });
 
+test('The investigation reports omitted search inputs without showing private planning details', () => {
+  for (const omitted of ['omittedCqlQueries', 'omittedDirectLinks', 'omittedNarrativeTerms']) {
+    const result = toPublicInvestigation({ profile, retrieval: retrieval([]),
+      plan: { status: 'READY', coverage: { [omitted]: 1 } }, scoped: false });
+    assert.equal(result.coverage.searchIncomplete, true);
+    assert.equal(Object.hasOwn(result.coverage, omitted), false);
+  }
+});
+
 test('Never leak failed, unread or unselected candidate IDs, URLs or titles', () => {
   const raw = retrieval([
     {

@@ -171,6 +171,22 @@ test('B1 skips cross-tenant direct links and does not perform their page reads',
   assert.equal(r.coverage.directLinksNotResolved, 1);
   assert.equal(r.coverage.uniqueCandidates, 0);
   assert.equal(g.calls.read.length, 0);
+  const view = toPublicB1Retrieval(r);
+  assert.equal(view.status, 'PARTIAL');
+  assert.equal(view.coverage.searchIncomplete, true);
+  assert.deepEqual(view.documents, []);
+});
+
+test('B1 reports planner omissions even when all retained queries are executed', async () => {
+  const profile = profileJiraChange({ key: 'OPS-42', fields: {
+    description: 'Service: recovery-worker\nOld endpoint: /api/v1/orders\nNew endpoint: /api/v2/orders',
+  } });
+  const planned = planDiscoveryQueries(profile, { maxCqlQueries: 1 });
+  assert.ok(planned.coverage.omittedCqlQueries > 0);
+  const report = await runB1Retrieval(planned, gateway({}));
+  assert.equal(report.coverage.queriesNotExecuted, 0);
+  assert.equal(report.execution.status, 'COMPLETE_WITHIN_BUDGET');
+  assert.equal(toPublicB1Retrieval(report, planned).coverage.searchIncomplete, true);
 });
 
 test('B1 verified direct link is considered before CQL results, subject to as-user read', async () => {

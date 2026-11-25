@@ -24,6 +24,8 @@ Start with published synthetic pages and record the Jira updated timestamp, cata
 | Agate handoff | The initial search retrieves the catalogue. One authorized GET reads the downstream runbook. The panel shows the catalogue citation, both page versions and the current timed instruction. |
 | Forbidden or unpublished source | The relation appears only after both source bodies are authorized and published. The report gives a general incomplete result if the destination read fails. |
 
+A Jira issue containing only a direct Confluence link can resolve a numeric page on the same site using metadata from the authorized Jira response. This also covers Jira Smart Links with an explicit page URL. Unverified links, omitted search inputs and additional CQL result pages mark search coverage as incomplete. Conflicting Jira and CQL site metadata stops page reads for that investigation.
+
 ## Inspect candidate passages
 
 Select **Inspect passages** to see ranked excerpts with their section and apparent role. Each result shows what made it a candidate, such as a Jira route, a timed batch check or shared wording. The ranking can surface a related recovery or rollback passage beside the main instruction. Simple tables show the column heading and the row's scope when readable. Commands preserve their visible whitespace. The report carries the block order and path for each excerpt.

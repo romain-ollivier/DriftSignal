@@ -51,8 +51,7 @@ export function evidenceFromReadablePage(page, profile) {
 function authorizedPageUrl(origin, pageId) {
   const trusted = trustedConfluenceOrigin(origin);
   if (!trusted || !/^[0-9]{1,32}$/.test(String(pageId))) return null;
-  // The origin comes only from the successful asUser CQL gateway,
-  // never the search-hit URL or a client-supplied page link.
+  // The origin has been verified against product API metadata.
   return trusted + '/wiki/pages/viewpage.action?pageId=' + encodeURIComponent(pageId);
 }
 
@@ -94,7 +93,7 @@ function publicJiraEvidence(profile, issue) {
  * Never provide raw candidate identities or bodies in the UI.
  */
 export function toPublicInvestigation({ profile, issue, plan, retrieval, authorizedPageEvidence, scoped, narrative }) {
-  const safe = toPublicB1Retrieval(retrieval);
+  const safe = toPublicB1Retrieval(retrieval, plan);
   const evidence = authorizedPageEvidence ?? new Map();
   const readableDocs = safe.documents.filter(doc => evidence.has(doc.pageId));
   const jiraEvidence = publicJiraEvidence(profile, issue);
@@ -136,8 +135,6 @@ export function toPublicInvestigation({ profile, issue, plan, retrieval, authori
     status: safe.status,
     coverage: {
       ...safe.coverage,
-      ...(narrative && plan.coverage?.omittedNarrativeTerms
-        ? { searchIncomplete: true } : {}),
       usableDocuments: readableDocs.length,
     },
     jiraEvidence,
