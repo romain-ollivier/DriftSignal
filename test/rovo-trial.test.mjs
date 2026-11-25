@@ -17,6 +17,7 @@ const input = {
   before: 'Reconcile at 02:15 UTC.',
   after: 'For production Europe, reconcile after Settlement Closed.',
 };
+const alternateReconciliation = 'In production Europe, reconcile after Settlement Closed.';
 const app = { environmentType: 'STAGING', installationAri: { installationId: 'staging-installation' } };
 const env = {
   DRIFTSIGNAL_TRIAL_ISSUE: viewed.issueKey,
@@ -622,7 +623,7 @@ test('Only the exact reviewed proposal can be saved and replay returns the same 
   assert.equal(records.size, 1);
   assert.deepEqual(await trial.load(config, 'account-a', viewed), first);
   assert.equal(await trial.load(config, 'account-b', viewed), null);
-  const alternative = await prepare(fixture, { ...input, after: 'Wait for Settlement Closed in production Europe.' });
+  const alternative = await prepare(fixture, { ...input, after: alternateReconciliation });
   await assert.rejects(trial.save(config, 'account-a', viewed, alternative.confirmation, alternative.draft));
   assert.deepEqual((await trial.load(config, 'account-a', viewed)).draft, input);
   fixture.advance(86400000);
@@ -667,7 +668,7 @@ test('A rejection is private, survives a lost response and allows a different pr
   const fixture = setup({ loseDecisionResponse: true });
   const { trial, calls, records } = fixture;
   const initial = await prepare(fixture);
-  const amended = await trial.amend(config, 'account-a', viewed, initial.confirmation, 'Wait for Settlement Closed.');
+  const amended = await trial.amend(config, 'account-a', viewed, initial.confirmation, alternateReconciliation);
   await assert.rejects(trial.reject(config, 'account-b', viewed, initial.confirmation));
   const rejected = await trial.reject(config, 'account-a', viewed, amended.confirmation);
   const [onlyKey] = calls.creates;
@@ -821,6 +822,48 @@ test('The Agate handoff binds the catalogue quote to consent and checks publicat
   assert.deepEqual(records, before);
   assert.equal(calls.creates.length, 1);
   assert.ok(calls.catalogueReads.length >= 10);
+});
+
+test('An Agate replacement must cite and preserve the named completion condition without a batch start clock', async () => {
+  const fixture = agateFixture();
+  const { trial, settings, recommendation, calls, records } = fixture;
+  const displayed = fixture.displayed();
+  const unsupported = 'Compare the exported totals after Snapshot Archived.';
+  for (const proposal of [
+    { ...recommendation, after: unsupported },
+    { ...recommendation, after: 'Compare the exported totals after Snapshot Started.' },
+    { ...recommendation, after: 'Wait for Snapshot Finalized.' },
+    { ...recommendation, jiraQuote: 'The time-based handoff was retired.' },
+  ]) {
+    const result = await prepare(fixture, proposal, settings, displayed);
+    assert.match(result.question, /same batch run/);
+    assert.equal(result.confirmation, undefined);
+  }
+  const valid = await prepare(fixture, recommendation, settings, displayed);
+  await assert.rejects(
+    trial.amend(settings, 'account-a', displayed, valid.confirmation, unsupported),
+    TrialQuestionOnly,
+  );
+  assert.equal(calls.creates.length, 0);
+  assert.equal(records.size, 0);
+});
+
+test('An earlier Agate draft with an unsupported completion event cannot verify a publication', async () => {
+  const fixture = agateFixture();
+  const { trial, settings, recommendation, guide, calls, records } = fixture;
+  const displayed = fixture.displayed();
+  const { confirmation, draft } = await prepare(fixture, recommendation, settings, displayed);
+  await trial.save(settings, 'account-a', displayed, confirmation, draft);
+  const [key] = calls.creates;
+  const record = records.get(key);
+  const after = 'Compare the exported totals after Snapshot Archived.';
+  records.set(key, { ...record, draft: { ...record.draft, after } });
+  fixture.publish(guide.replace(recommendation.before, after));
+  const report = await trial.recheck(settings, 'account-a', displayed);
+  assert.equal(report.status, 'insufficient_evidence');
+  assert.deepEqual(report.reasons, ['batch_completion_unverified']);
+  assert.equal(report.verificationToken, undefined);
+  assert.equal(calls.resolutions.length, 0);
 });
 
 test('A catalogue proof needs current permissions, the same service and the exact same-site link and citation', async () => {
@@ -1019,7 +1062,7 @@ test('Version and access refusals preserve the original KVS record and leave any
     const [oldKey] = calls.creates;
     assert.equal(calls.gets.at(-1), oldKey);
     const before = structuredClone(records);
-    const alternate = await prepare(fixture, { ...input, after: 'Wait for Settlement Closed in production Europe.' });
+    const alternate = await prepare(fixture, { ...input, after: alternateReconciliation });
     const current = { ...viewed };
     if (change === 'Jira') {
       current.jiraUpdated = laterJira;
@@ -1051,7 +1094,7 @@ test('Concurrent confirmations of distinct proposals leave exactly the winning d
   const fixture = setup();
   const { trial, records } = fixture;
   const first = await prepare(fixture);
-  const alternate = await prepare(fixture, { ...input, after: 'Wait for Settlement Closed in production Europe.' });
+  const alternate = await prepare(fixture, { ...input, after: alternateReconciliation });
   const results = await Promise.allSettled([first, alternate].map(({ confirmation, draft }) =>
     trial.save(config, 'account-a', viewed, confirmation, draft)));
   const winner = results.findIndex(result => result.status === 'fulfilled');

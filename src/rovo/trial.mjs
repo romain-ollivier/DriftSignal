@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { htmlToPlainText, validIssueKey, validPageId } from '../core.mjs';
-import { batchReplacementStatus, needsBatchCompletion } from '../evidence/batch-completion.mjs';
+import { batchReplacementStatus, hasDeclaredBatchStart, needsBatchCompletion } from '../evidence/batch-completion.mjs';
 import { createPublicationBaseline, endpointReplacementStatus, reviewPublishedReplacement } from '../evidence/publication-review.mjs';
 import { readPublishedBlocks } from '../evidence/published-page.mjs';
 import { jiraDescriptionForEvidence } from '../investigation/adf-source-guards.mjs';
@@ -156,6 +156,11 @@ function draftFrom(input, evidence) {
   return { jiraQuote, before, after, ...(evidence.catalogue ? { catalogueQuote: evidence.catalogue.quote } : {}) };
 }
 
+function requiresFullGuideBaseline(jira, { batchStatus, endpointStatus, catalogueQuote }) {
+  return Boolean(catalogueQuote) || endpointStatus === 'qualified' ||
+    (batchStatus === 'qualified' && hasDeclaredBatchStart(jira));
+}
+
 function evaluateDraft(draft, sources, captureBaseline = false) {
   const jira = jiraDescriptionForEvidence(sources.issue);
   const body = sources.page.body.storage.value;
@@ -165,8 +170,11 @@ function evaluateDraft(draft, sources, captureBaseline = false) {
   if (endpointStatus && endpointStatus !== 'qualified') return { question: endpointQuestions[endpointStatus] };
   const requireBaseline = endpointStatus === 'qualified' || batchStatus === 'qualified';
   if (!requireBaseline && !captureBaseline) return {};
+  const preserveRemainingInstructions = requiresFullGuideBaseline(jira, {
+    batchStatus, endpointStatus, catalogueQuote: draft.catalogueQuote,
+  });
   const verification = createPublicationBaseline(body, draft, jira, {
-    preserveRemainingInstructions: requireBaseline || Boolean(sources.catalogueProof),
+    preserveRemainingInstructions,
   });
   if (requireBaseline && !verification) return {
     question: batchStatus === 'qualified' ? batchCompletionQuestion : endpointQuestions.endpoint_passage_unverified,
@@ -327,8 +335,10 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
     if (endpointStatus && endpointStatus !== 'qualified') {
       return { status: 'insufficient_evidence', reasons: [endpointStatus], findings: [] };
     }
-    if ((endpointStatus === 'qualified' || batchStatus === 'qualified') &&
-        !Array.isArray(saved.verification?.remainingInstructions)) {
+    const fullBaseline = requiresFullGuideBaseline(publication.jira, {
+      batchStatus, endpointStatus, catalogueQuote: publication.catalogueQuote,
+    });
+    if (fullBaseline && !Array.isArray(saved.verification?.remainingInstructions)) {
       return { status: 'insufficient_evidence', reasons: ['baseline_unavailable'], findings: [] };
     }
     return reviewPublishedReplacement(publication.body, saved.draft, saved.verification);

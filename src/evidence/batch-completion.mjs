@@ -39,7 +39,7 @@ function resultTask(text) {
   const action = Object.keys(match.groups).find(name => match.groups[name]);
   const target = text.slice(match.index + match[0].length).trim()
     .replace(/^(?:the|les?|la|des)\s+/iu, '')
-    .replace(/\s+(?:at|à)\s*$/iu, '')
+    .replace(/(?:^|\s)(?:at|à)\s*$/iu, '')
     .replace(/[.!]$/u, '');
   return { action, target: normalizeEvidenceText(target).toLowerCase().replace(/^is$/u, '') };
 }
@@ -71,19 +71,19 @@ function batchCompletionProofs(jira) {
   const paragraphs = statementsByLine(jira);
   const statements = paragraphs.flat();
   const starts = new Set(statements.filter(declaresStart));
-  if (!starts.size) return null;
+  const proofs = paragraphs.flatMap(paragraph => paragraph.flatMap((statement, index) => {
+    const condition = completionCondition(statement);
+    if (!condition) return [];
+    const followsStart = index > 0 && starts.has(paragraph[index - 1]);
+    return [{ ...condition, statement, followsStart }];
+  }));
+  if (!starts.size && !proofs.length) return null;
   const uncertain = statements.filter(text => !NON_NOMINAL_BATCH.test(text) &&
     (UNCERTAIN_BATCH.test(text) || CONTEXTUAL.test(text)));
   if (uncertain.some(text => UNCERTAIN_BATCH.test(text) &&
       /\b(?:completion|finish|availability|fin|disponibilit[ée])\b/iu.test(text))) return [];
   const disputedConditions = uncertain.map(text => normalizeEvidenceText(text).toLowerCase());
-  return paragraphs.flatMap(paragraph => paragraph.flatMap((statement, index) => {
-    const condition = completionCondition(statement);
-    if (!condition) return [];
-    const disputed = disputedConditions.some(text => text.includes(condition.name));
-    const followsStart = index > 0 && starts.has(paragraph[index - 1]);
-    return disputed ? [] : [{ ...condition, statement, followsStart }];
-  }));
+  return proofs.filter(proof => !disputedConditions.some(text => text.includes(proof.name)));
 }
 
 function proofsForResult(proofs, result) {

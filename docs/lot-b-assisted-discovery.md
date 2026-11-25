@@ -90,6 +90,7 @@ Use `batch-start` with `settlement-archive-guide` in default draft mode. Forge r
 | --- | --- |
 | Jira specifies a 04:00 UTC start and the guide checks the export at 02:45 UTC | The panel and Rovo show a completion question. There is no Realtime draft subscription or storage write. |
 | Add an explicit Jira statement to verify the export files after a named readiness signal, then reopen the investigation | A new review can preview a replacement that cites the statement and preserves the result check. The previous review is stale. |
+| Jira identifies Snapshot Finalized for the Agate totals check and omits the batch start time | Preview, amendment, save and publication verification require the Jira citation for Snapshot Finalized and the same totals check. |
 | Try the start clock, a calculated clock, a start signal or an event for a different result check | Forge asks for completion evidence and leaves the draft unavailable. A previous saved draft without that proof cannot certify the published correction. |
 | Switch to `batch-local-clock` and the Paris billing guide | The `Export Ready` condition can replace the Paris check. Publication verification requires the Singapore instruction to remain. |
 
