@@ -2,55 +2,48 @@
 
 **Keep operational documentation aligned with technical changes.**
 
-DriftSignal is an Atlassian Forge application that detects differences between Jira technical changes and Confluence operational runbooks.
+DriftSignal is an Atlassian Forge application that helps production engineers investigate differences between Jira technical changes and Confluence operational runbooks.
 
 ## Project status
 
-- M1: Atlassian Integration - Completed
-- Forge development deployment: v2.6.0
-- Automated tests: 20 passing
-- M2: Sources, Context & Traceability - In progress
+The working candidate includes bounded discovery, a source evidence panel, private human review and a staging Rovo flow for proposed corrections and publication checks. See [PROJECT_STATE.md](PROJECT_STATE.md) for the current reference, validated results and pending tenant checks.
+
+For local Codex, start with [AGENTS.md](AGENTS.md) and the [handoff](docs/local-codex-handoff.md).
 
 ## Architecture
 
 - Atlassian Forge with Node.js 22 runtime
 - React and Vite Custom UI in Jira
 - Forge resolver with Jira and Confluence REST APIs
-- Deterministic comparison: src/core.mjs
-- Scan orchestration: src/scan.mjs
-- HTTP handling: src/http.mjs
+- Discovery and catalogue links in `src/discovery/`
+- Evidence, private review and staging Rovo in `src/evidence/`, `src/investigation/` and `src/rovo/`
 - Automated tests: Node.js test runner
 
 ## Current capabilities
 
-1. Read a Jira issue and extract structured Service and Endpoint declarations.
-2. Search and read Confluence runbooks.
-3. Normalize ADF and Confluence Storage HTML.
-4. Compare explicit endpoint declarations and show supporting evidence.
-5. Open source documents directly from the Jira panel.
+1. Profile Jira changes and find Confluence candidates within search and read budgets.
+2. Show authorized source links, versioned excerpts and uncertainty in the Jira panel.
+3. Record a private human review.
+4. In the configured staging flow, review a Rovo proposal, save it with explicit consent and check the published correction.
 
 ## Local development
 
-Use Node.js 22 or 24 for Forge CLI compatibility.
+Use Node.js 22 for project validation, as in CI.
 
 ```powershell
-npm.cmd install
-npm.cmd --prefix static/app install
+npm.cmd ci
+npm.cmd ci --prefix static/app
 npm.cmd test
+npm.cmd run benchmark:synthetic
 npm.cmd run build
 npm.cmd run demo
 ```
 
 ## Forge deployment
 
-The existing application is already registered. Do not run forge register again.
+Use the existing Forge registration. See the [staging verification guide](docs/lot-a-rovo-staging.md) for the authorized deployment and receipt process.
 
-```powershell
-forge.cmd lint
-forge.cmd deploy -e development
-```
-
-## Verified demonstration
+## Initial M1 demonstration
 
 - Jira: CLSD-6
 - Confluence page: 4194305
@@ -62,22 +55,13 @@ forge.cmd deploy -e development
 
 ## Known limitations
 
-- Source matching currently relies on limited Confluence text search.
-- Only explicitly structured Service and Endpoint values are compared.
-- No AI qualification or persistent investigation workflow yet.
-- HTTP errors are tested with mocked responses.
-- Multi-user permissions and second-site installation remain unverified.
-- Different documented values do not prove actual production incompatibility.
-- The application is read-only.
+- Discovery operates within bounded search, read and catalogue budgets.
+- Source excerpts and differences require a separate assessment of applicability and drift.
+- The two-account Forge and Rovo staging receipt is pending.
 
 ## Roadmap
 
-- M1: Atlassian Integration - Complete
-- M2: Sources, Context & Traceability
-- M3: Evaluated AI Qualification
-- M4: Investigation & Resolution
-- M5: Change Radar & Product UX
-- M6: Stabilization & Codegeist Submission
+The [handoff](docs/local-codex-handoff.md#product-and-release-gates) tracks evaluation and release gates. The [Discovery Engine amendment](docs/discovery-engine-spec-v1.0-amendment-a01.md) describes the next ranking work.
 
 ## Safety
 
