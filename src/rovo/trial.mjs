@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID }
 import { isDeepStrictEqual } from 'node:util';
 import { htmlToPlainText, validIssueKey, validPageId } from '../core.mjs';
 import { batchReplacementStatus, hasDeclaredBatchStart, needsBatchCompletion } from '../evidence/batch-completion.mjs';
+import { procedureReplacementStatus } from '../evidence/procedure-replacement.mjs';
 import { createPublicationBaseline, endpointReplacementStatus, reviewPublishedReplacement } from '../evidence/publication-review.mjs';
 import { readPublishedBlocks } from '../evidence/published-page.mjs';
 import { jiraDescriptionForEvidence } from '../investigation/adf-source-guards.mjs';
@@ -12,12 +13,18 @@ const SESSION_MS = 10 * 60 * 1000;
 const DRAFT_MS = 24 * 60 * 60 * 1000;
 const MAX_TOKEN = 8192;
 const batchCompletionQuestion = 'Which signal or authoritative check confirms availability for this same batch run or business date, and which manual recovery instruction remains valid?';
-const endpointQuestions = {
+const replacementQuestions = {
+  batch_completion_unverified: batchCompletionQuestion,
   endpoint_replacement_unverified: 'Which exact route should replace the old path while preserving the current instruction and parameters?',
   endpoint_retirement_unverified: 'Can you confirm whether the old route is retired for normal production traffic and which rollback exception still applies?',
   endpoint_production_unverified: 'Which Jira evidence confirms that the replacement route is deployed for this production scope?',
   endpoint_citation_unverified: 'Which exact Jira statement attests to retirement of the old route for normal production traffic?',
   endpoint_passage_unverified: 'Which published nominal instruction should change, and which rollback steps must be preserved?',
+  procedure_exception_unverified: 'What evidence authorizes a change to this existing recovery exception? Keep its conditions in effect until a change is confirmed.',
+  procedure_preflight_unverified: 'Which source governs the preflight, and what evidence establishes a clean partition?',
+  procedure_snapshot_unverified: 'Which snapshot age check must precede the replay in the affected region, and what limit applies if one is needed?',
+  procedure_prerequisite_unverified: 'Which Jira instruction establishes the prerequisite for this normal restart or replay, and which existing recovery steps must stay in place?',
+  baseline_unavailable: 'Which exact published instruction should change, and what Jira evidence establishes the replacement for that scope?',
 };
 
 export class TrialSourceUnavailable extends Error {
@@ -156,30 +163,32 @@ function draftFrom(input, evidence) {
   return { jiraQuote, before, after, ...(evidence.catalogue ? { catalogueQuote: evidence.catalogue.quote } : {}) };
 }
 
-function requiresFullGuideBaseline(jira, { batchStatus, endpointStatus, catalogueQuote }) {
-  return Boolean(catalogueQuote) || endpointStatus === 'qualified' ||
-    (batchStatus === 'qualified' && hasDeclaredBatchStart(jira));
+function replacementProof(draft, jira, body) {
+  const batchStatus = batchReplacementStatus(draft, jira, body);
+  if (batchStatus && batchStatus !== 'qualified') return { reason: batchStatus };
+  const endpointStatus = endpointReplacementStatus(draft, jira);
+  if (endpointStatus && endpointStatus !== 'qualified') return { reason: endpointStatus };
+  const procedureStatus = batchStatus || endpointStatus ? null : procedureReplacementStatus(draft, jira);
+  if (procedureStatus && procedureStatus !== 'qualified') return { reason: procedureStatus };
+  const orderedInstruction = procedureStatus === 'qualified';
+  const baselineReason = batchStatus ? 'batch_completion_unverified'
+    : endpointStatus ? 'endpoint_passage_unverified'
+      : orderedInstruction ? 'procedure_prerequisite_unverified' : 'baseline_unavailable';
+  return {
+    orderedInstruction,
+    preserveRemainingInstructions: orderedInstruction || Boolean(draft.catalogueQuote) ||
+      endpointStatus === 'qualified' || (batchStatus === 'qualified' && hasDeclaredBatchStart(jira)),
+    baselineReason,
+  };
 }
 
-function evaluateDraft(draft, sources, captureBaseline = false) {
+function evaluateDraft(draft, sources) {
   const jira = jiraDescriptionForEvidence(sources.issue);
   const body = sources.page.body.storage.value;
-  const batchStatus = batchReplacementStatus(draft, jira, body);
-  if (batchStatus === 'batch_completion_unverified') return { question: batchCompletionQuestion };
-  const endpointStatus = endpointReplacementStatus(draft, jira);
-  if (endpointStatus && endpointStatus !== 'qualified') return { question: endpointQuestions[endpointStatus] };
-  const requireBaseline = endpointStatus === 'qualified' || batchStatus === 'qualified';
-  if (!requireBaseline && !captureBaseline) return {};
-  const preserveRemainingInstructions = requiresFullGuideBaseline(jira, {
-    batchStatus, endpointStatus, catalogueQuote: draft.catalogueQuote,
-  });
-  const verification = createPublicationBaseline(body, draft, jira, {
-    preserveRemainingInstructions,
-  });
-  if (requireBaseline && !verification) return {
-    question: batchStatus === 'qualified' ? batchCompletionQuestion : endpointQuestions.endpoint_passage_unverified,
-  };
-  return { verification };
+  const proof = replacementProof(draft, jira, body);
+  if (proof.reason) return { question: replacementQuestions[proof.reason] };
+  const verification = createPublicationBaseline(body, draft, jira, proof);
+  return verification ? { verification } : { question: replacementQuestions[proof.baselineReason] };
 }
 
 function digest(value) {
@@ -326,21 +335,13 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
         saved.draft.catalogueQuote !== publication.catalogueQuote) {
       throw new TrialSourceUnavailable();
     }
-    if (published.pageVersion === reviewed.pageVersion) return { status: 'awaiting_publication' };
-    const batchStatus = batchReplacementStatus(saved.draft, publication.jira);
-    if (batchStatus && batchStatus !== 'qualified') {
-      return { status: 'insufficient_evidence', reasons: [batchStatus], findings: [] };
-    }
-    const endpointStatus = endpointReplacementStatus(saved.draft, publication.jira);
-    if (endpointStatus && endpointStatus !== 'qualified') {
-      return { status: 'insufficient_evidence', reasons: [endpointStatus], findings: [] };
-    }
-    const fullBaseline = requiresFullGuideBaseline(publication.jira, {
-      batchStatus, endpointStatus, catalogueQuote: publication.catalogueQuote,
-    });
-    if (fullBaseline && !Array.isArray(saved.verification?.remainingInstructions)) {
+    const proof = replacementProof(saved.draft, publication.jira);
+    if (proof.reason) return { status: 'insufficient_evidence', reasons: [proof.reason], findings: [] };
+    if ((proof.preserveRemainingInstructions && !Array.isArray(saved.verification?.remainingInstructions)) ||
+        (proof.orderedInstruction && typeof saved.verification?.procedureSequence !== 'string')) {
       return { status: 'insufficient_evidence', reasons: ['baseline_unavailable'], findings: [] };
     }
+    if (published.pageVersion === reviewed.pageVersion) return { status: 'awaiting_publication' };
     return reviewPublishedReplacement(publication.body, saved.draft, saved.verification);
   }
 
@@ -419,7 +420,7 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       const draft = draftFrom(incoming.draft, current);
       if (!isDeepStrictEqual(displayedDraft, draft)) throw new Error('Review the exact proposed text first.');
 
-      const { verification, question } = evaluateDraft(draft, sources, true);
+      const { verification, question } = evaluateDraft(draft, sources);
       if (question) throw new TrialQuestionOnly(question);
       const amended = Boolean(incoming.originalAfterDigest && incoming.originalAfterDigest !== digest(draft.after));
       const record = { source: current.source, proposalId: incoming.id, draft, amended, verification, expiresAt: now() + DRAFT_MS };
@@ -437,12 +438,14 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       return { status: decision.status, rejectedAt: decision.rejectedAt };
     },
     async load(config, actor, viewed) {
-      const current = await currentEvidence(config, viewed);
+      const sources = await currentSources(config, viewed);
+      const current = evidence(config, sources);
       const { source } = current;
       if (current.mode === 'question') return null;
       const { record: saved } = await currentDecision(config, actor, source);
       if (!(saved?.expiresAt > now()) || !isDeepStrictEqual(saved.source, source)) return null;
-      return displayDraft({ ...saved, draft: draftFrom(saved.draft, current) });
+      const draft = draftFrom(saved.draft, current);
+      return evaluateDraft(draft, sources).question ? null : displayDraft({ ...saved, draft });
     },
     async recheck(config, actor, viewed, reviewedVersion = viewed?.pageVersion) {
       const publication = await publicationSources(config, actor, viewed, reviewedVersion);

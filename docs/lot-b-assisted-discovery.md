@@ -98,6 +98,20 @@ The staging rule recognizes explicit start statements and named completion condi
 
 Run `npm test`, `npm run build` and `npm run benchmark:synthetic` with Node 22. The tests exercise A-CAL-1 with a substituted model and product gateways. Verify the selected Forge model, the catalogue link in Confluence Storage and both operator accounts in the tenant run.
 
+## Restart prerequisites and recovery exceptions
+
+Review `recovery-drain` with `order-restart-guide`. The supported replacement requires a Jira statement about the same component in normal production. It must cite both prerequisites, stopping intake and waiting for zero queue depth, before restarting. For this fixture use “Stop intake and wait for the queue depth to reach zero before restarting the worker.” in the existing step of **Normal recovery**. After approval, publish the changed step in the same location and verify that the other steps remain in order before confirming the correction.
+
+| Check | Expected result |
+| --- | --- |
+| Change the order, omit stopping intake, change the queue threshold, or cite only that the drain must finish | The panel asks for the Jira prerequisites. No draft is available to approve. |
+| Publish the approved wording and move it to a different step | The publication needs further review. No confirmation control is available. |
+| Remove the regional condition from the emergency exception in `recovery-exception` | The panel asks what authorizes changing the existing exception. The published condition stays in effect. |
+| Attempt to skip the preflight in `recovery-conflict` | The panel asks which source governs the preflight and what proves a partition is clean. No draft is available to approve. |
+| Propose a snapshot age threshold in `recovery-consumer` | The panel asks about the check for the affected region and any applicable limit. Replay changes of this form require further review. |
+
+The staging verifier supports single-step replacements with a checkable baseline. It compares the structure and order of the published procedure after a restart replacement. When it cannot verify a replacement, it returns a question in place of an approvable draft. Release claims for these cases require a separate tenant run.
+
 ## Review an amended or rejected proposal
 
 Use distinct synthetic source versions for the amendment, rejection and concurrent decision checks. In Agate, keep the approved replacement tied to Snapshot Finalized and preserve the file ID instruction. The panel rereads Jira, the catalogue and the guide when you review an amendment or record a decision.

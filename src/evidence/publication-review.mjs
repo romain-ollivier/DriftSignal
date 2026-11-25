@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { profileJiraChange } from '../discovery/change-profiler.mjs';
 import { clockValues } from './batch-completion.mjs';
+import { isNormalProcedureBlock } from './procedure-replacement.mjs';
 import { normalizeEvidenceText, readPublishedBlocks } from './published-page.mjs';
 
 const ROUTE = /(?:\/[a-z0-9_.~%-]+){2,}/gi;
@@ -19,6 +20,7 @@ const MAX_BASELINE_SIGNATURES = 256;
 
 function values(text, kind) {
   if (kind === 'utc_clock') return clockValues(text);
+  if (kind === 'procedure') return [];
   return [...text.matchAll(ROUTE)].map(match => ({ value: match[0].replace(/\.$/, ''), offset: match.index }));
 }
 
@@ -74,10 +76,12 @@ export function endpointReplacementStatus(draft, jiraDescription) {
   return draft.jiraQuote?.includes(retirement) ? 'qualified' : 'endpoint_citation_unverified';
 }
 
-function proposedChange(draft) {
+function proposedChange(draft, orderedInstruction = false) {
   if (typeof draft?.before !== 'string' || typeof draft?.after !== 'string') return null;
   const before = normalizeEvidenceText(draft.before);
   const after = normalizeEvidenceText(draft.after);
+  if (orderedInstruction) return before && after && before !== after
+    ? { before, after, kind: 'procedure', old: before } : null;
   const clocks = values(before, 'utc_clock');
   const routes = values(before, 'endpoint');
   if (!after || clocks.length + routes.length !== 1) return null;
@@ -109,25 +113,33 @@ function signature(block) {
   return digest([block.section, block.text]);
 }
 
+function procedureSequence(blocks, reviewed, replacement) {
+  return digest(blocks.map(block => [block.kind, block.path, block.section,
+    block === reviewed ? replacement : block.text]));
+}
+
 function hasOld(text, change) {
   return values(text, change.kind).some(item => item.value === change.old);
 }
 
 /** Capture the scope of a confirmed replacement while the old page is still current. */
-export function createPublicationBaseline(storage, draft, jiraDescription, { preserveRemainingInstructions = false } = {}) {
-  const change = proposedChange(draft);
+export function createPublicationBaseline(storage, draft, jiraDescription, {
+  preserveRemainingInstructions = false, orderedInstruction = false,
+} = {}) {
+  const change = proposedChange(draft, orderedInstruction);
   if (!change || typeof jiraDescription !== 'string') return null;
   const jiraValues = values(jiraDescription, change.kind)
     .filter(item => change.kind !== 'utc_clock' || item.utc);
   if (values(change.after, change.kind).some(item =>
     (change.kind === 'utc_clock' && !item.utc) ||
     !jiraValues.some(source => source.value === item.value))) return null;
-  const { blocks, gaps } = readPublishedBlocks(storage);
+  const { blocks, gaps } = readPublishedBlocks(storage, { includeContext: orderedInstruction });
   if (gaps.length) return null;
   const matches = blocks.filter(block => block.kind !== 'heading' &&
-    !blockRole(block) && block.text === change.before);
+    (orderedInstruction || !blockRole(block)) && block.text === change.before);
   if (matches.length !== 1 || (change.kind === 'endpoint' &&
       sectionEnvironments(matches[0]).some(scope => !PRODUCTION.test(scope)))) return null;
+  if (orderedInstruction && !isNormalProcedureBlock(matches[0])) return null;
 
   const protectedBlocks = blocks.filter(block => blockRole(block) && hasOld(block.text, change));
   const jiraLines = jiraDescription.split(/\r?\n/);
@@ -135,7 +147,8 @@ export function createPublicationBaseline(storage, draft, jiraDescription, { pre
     exceptionRole(line) === blockRole(block) && KEEP.test(line) && hasOld(line, change)))) return null;
   const otherValues = blocks.filter(block =>
     values(block.text, change.kind).some(item => item.value !== change.old));
-  const remaining = preserveRemainingInstructions
+  const preserve = preserveRemainingInstructions || orderedInstruction;
+  const remaining = preserve
     ? blocks.filter(block => block.kind !== 'heading' && block !== matches[0]).map(signature)
     : [];
   if (protectedBlocks.length + otherValues.length + remaining.length > MAX_BASELINE_SIGNATURES) return null;
@@ -145,7 +158,8 @@ export function createPublicationBaseline(storage, draft, jiraDescription, { pre
     sectionDigest: digest(matches[0].section),
     exceptions: [...new Set(protectedBlocks.map(signature))],
     otherValues: [...new Set(otherValues.map(signature))],
-    ...(preserveRemainingInstructions ? { remainingInstructions: remaining } : {}),
+    ...(preserve ? { remainingInstructions: remaining } : {}),
+    ...(orderedInstruction ? { procedureSequence: procedureSequence(blocks, matches[0], change.after) } : {}),
   };
 }
 
@@ -159,12 +173,13 @@ function finding(block, offset = 0) {
 }
 
 export function reviewPublishedReplacement(storage, draft, baseline) {
-  const change = proposedChange(draft);
+  const orderedInstruction = typeof baseline?.procedureSequence === 'string';
+  const change = proposedChange(draft, orderedInstruction);
   if (baseline?.schemaVersion !== 1 || typeof baseline.sectionDigest !== 'string' ||
       !Array.isArray(baseline.exceptions) || !Array.isArray(baseline.otherValues) || !change) {
     return { status: 'insufficient_evidence', reasons: ['baseline_unavailable'], findings: [] };
   }
-  const { blocks, gaps } = readPublishedBlocks(storage);
+  const { blocks, gaps } = readPublishedBlocks(storage, { includeContext: orderedInstruction });
   const signatures = new Set();
   const allowedExceptions = new Set(baseline.exceptions);
   const allowedOtherValues = new Set(baseline.otherValues);
@@ -199,7 +214,8 @@ export function reviewPublishedReplacement(storage, draft, baseline) {
       }
     }
     const tokens = values(block.text, change.kind);
-    const old = tokens.find(item => item.value === change.old);
+    const old = orderedInstruction && block.text === change.old
+      ? { offset: 0 } : tokens.find(item => item.value === change.old);
     if (old && allowedExceptions.has(id)) preserved.set(id, finding(block, old.offset));
     const scopes = change.kind === 'endpoint' && preservedInstruction ? sectionEnvironments(block) : [];
     const preservedNonProduction = scopes.length > 0 && !scopes.some(scope => PRODUCTION.test(scope));
@@ -221,6 +237,9 @@ export function reviewPublishedReplacement(storage, draft, baseline) {
   const missingInstructions = remaining ? [...remaining.values()].reduce((sum, count) => sum + count, 0) : 0;
   if (missingInstructions) reasons.add('instruction_unverified');
   if (!replacement) reasons.add('replacement_unverified');
+  if (orderedInstruction && !reasons.size && !active && procedureSequence(blocks) !== baseline.procedureSequence) {
+    reasons.add('procedure_order_unverified');
+  }
 
   const status = active ? 'still_active'
     : reasons.size ? 'insufficient_evidence' : 'ready_for_human_confirmation';

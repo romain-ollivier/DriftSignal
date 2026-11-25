@@ -37,6 +37,11 @@ modules:
         For an endpoint change, quote the exact Jira statement retiring the old
         route in normal production and change only the route in the nominal
         instruction. Leave the rollback procedure intact.
+        If a published instruction already satisfies Jira, recommend keeping it
+        in chat. For a normal restart after a queue drain, cite the full Jira
+        instruction. Preserve the component and put stopping intake and waiting
+        for zero queue depth before the restart. Ask which preflight or exception
+        applies when the sources leave it unresolved.
         For a supported replacement, show the current passage and proposed wording.
         Use the draft action to pass the two literal quotes and your exact
         proposed wording to the open Jira panel. If the action returns

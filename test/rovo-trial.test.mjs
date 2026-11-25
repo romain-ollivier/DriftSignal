@@ -866,6 +866,112 @@ test('An earlier Agate draft with an unsupported completion event cannot verify 
   assert.equal(calls.resolutions.length, 0);
 });
 
+test('A restart draft preserves the order and scope attested by Jira through publication and confirmation', async () => {
+  const jira = calibration.tickets.find(item => item.id === 'recovery-drain').description.join('\n');
+  const guide = calibration.pages.find(item => item.id === 'order-restart-guide').body;
+  const fixture = setup({ description: jira, pageBody: guide });
+  const { trial, records, calls } = fixture;
+  const draftInput = {
+    jiraQuote: 'Before any normal worker restart, stop intake and wait for the queue depth to reach zero.',
+    before: 'Restart the worker immediately.',
+    after: 'Stop intake and wait for the queue depth to reach zero before restarting the worker.',
+  };
+  const reversed = 'Restart the worker, then stop intake and wait for the queue depth to reach zero.';
+  for (const proposal of [
+    { ...draftInput, after: reversed },
+    { ...draftInput, after: 'Wait for the queue depth to reach zero before restarting the worker.' },
+    { ...draftInput, after: draftInput.after.replace('zero', '2') },
+    { ...draftInput, before: 'Restart the worker' },
+    { ...draftInput, jiraQuote: 'Restart only after the drain is complete.' },
+  ]) {
+    const rejected = await prepare(fixture, proposal);
+    assert.match(rejected.question, /normal restart/);
+    assert.equal(rejected.confirmation, undefined);
+  }
+  fixture.setDescription(jira + '\nRestart the worker without waiting for the drain.');
+  assert.match((await prepare(fixture, draftInput)).question, /normal restart/);
+  fixture.setDescription(jira.replaceAll('production', 'staging'));
+  assert.match((await prepare(fixture, draftInput)).question, /normal restart/);
+  fixture.setDescription(jira);
+  fixture.setPageBody('<h1>Declared emergency</h1>' + guide);
+  assert.match((await prepare(fixture, draftInput)).question, /normal restart/);
+  fixture.setPageBody(guide);
+
+  const preview = await prepare(fixture, draftInput);
+  assert.deepEqual(preview.draft, draftInput);
+  await assert.rejects(trial.amend(config, 'account-a', viewed, preview.confirmation, reversed), TrialQuestionOnly);
+  assert.equal(records.size, 0);
+  const saved = await trial.save(config, 'account-a', viewed, preview.confirmation, preview.draft);
+  assert.deepEqual(await trial.load(config, 'account-a', viewed), saved);
+
+  const [key] = calls.creates;
+  const record = records.get(key);
+  records.set(key, { ...record, draft: { ...record.draft, after: reversed }, verification: null });
+  assert.equal(await trial.load(config, 'account-a', viewed), null);
+  assert.equal((await trial.recheck(config, 'account-a', viewed)).status, 'insufficient_evidence');
+  fixture.publish(guide.replace(draftInput.before, reversed));
+  const earlier = await trial.recheck(config, 'account-a', viewed);
+  assert.equal(earlier.status, 'insufficient_evidence');
+  assert.deepEqual(earlier.reasons, ['procedure_prerequisite_unverified']);
+  assert.equal(earlier.verificationToken, undefined);
+  records.set(key, record);
+
+  const rest = 'Check the queue depth.';
+  const updated = guide.replace(draftInput.before, draftInput.after);
+  const swapped = guide.replace(draftInput.before, rest).replace('<li>' + rest + '</li></ol>', '<li>' + draftInput.after + '</li></ol>');
+  const extra = '<h2>Daily procedure</h2><ol><li>' + draftInput.before + '</li></ol>';
+  for (const [body, reason] of [
+    [swapped, 'procedure_order_unverified'],
+    [updated.replace(rest, 'Check only for errors.'), 'instruction_unverified'],
+    [updated + extra, 'instruction_added_or_changed'],
+  ]) {
+    fixture.publish(body);
+    const report = await trial.recheck(config, 'account-a', viewed);
+    assert.ok(report.reasons.includes(reason), reason);
+    assert.equal(report.verificationToken, undefined);
+  }
+  fixture.publish(updated);
+  const report = await trial.recheck(config, 'account-a', viewed);
+  assert.equal(report.status, 'ready_for_human_confirmation');
+  assert.equal(report.replacement.quote, draftInput.after);
+  assert.ok(report.preservedInstructions.some(item => item.quote === rest));
+  const confirm = () => trial.confirmPublication(config, 'account-a', viewed, report.verificationToken);
+  const resolution = await confirm();
+  assert.equal(resolution.status, 'resolved_verified');
+  assert.deepEqual(await confirm(), resolution);
+  assert.equal(calls.creates.length, 1);
+  assert.equal(calls.resolutions.length, 1);
+});
+
+test('A recovery exception and an unresolved preflight cannot produce an approvable draft', async () => {
+  const cases = [
+    ['recovery-exception', 'violet-recovery-guide', {
+      jiraQuote: 'In a declared emergency, immediate restart remains authorized if the affected region reports zero queued work.',
+      before: 'Restart immediately only if the affected region reports zero queued work.',
+      after: 'In a declared emergency, restart immediately.',
+    }, /existing recovery exception/],
+    ['recovery-conflict', 'coral-restart-guide', {
+      jiraQuote: 'Release note: preflight can be skipped for verified clean partitions.',
+      before: 'Restart the consumer after checking the current offsets.',
+      after: 'On a verified clean partition, restart the consumer after checking the current offsets.',
+    }, /what evidence establishes a clean partition/],
+    ['recovery-consumer', 'refund-operator-guide', {
+      jiraQuote: 'After promoting the replacement ledger, refund settlement must verify the account snapshot age before submitting any replay.',
+      before: 'Submit a replay immediately after ledger promotion.',
+      after: 'After ledger promotion, submit a replay if the snapshot is less than 24 hours old in all regions.',
+    }, /snapshot age/],
+  ];
+  for (const [ticketId, pageId, proposal, question] of cases) {
+    const description = calibration.tickets.find(item => item.id === ticketId).description.join('\n');
+    const pageBody = calibration.pages.find(item => item.id === pageId).body;
+    const fixture = setup({ description, pageBody });
+    const result = await prepare(fixture, proposal);
+    assert.match(result.question, question);
+    assert.equal(result.confirmation, undefined);
+    assert.equal(fixture.records.size, 0);
+  }
+});
+
 test('A catalogue proof needs current permissions, the same service and the exact same-site link and citation', async () => {
   const fixture = agateFixture();
   const { trial, settings, catalogue, calls } = fixture;
