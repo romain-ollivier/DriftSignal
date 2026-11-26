@@ -8,6 +8,7 @@ import { jiraDescriptionForEvidence } from '../src/investigation/adf-source-guar
 import {
   citedCheckStatement, nominalCheckScope, passiveCheckMatches, passiveCheckTask, preliminaryCheckCondition,
 } from './a01-batch-control.mjs';
+import { publishedExceptionScope, scopedExceptionRole } from './a01-exceptions.mjs';
 
 const HISTORICAL = /\b(?:archive of old|past operations windows|before the cutover|(?:evidence|recorded|quoted)\b[^.!?]{0,140}\b(?:19|20)\d{2}\s+(?:incident|outage)|(?:preuve|citation)\b[^.!?]{0,140}\bincident de (?:19|20)\d{2})\b/iu;
 const ROUTE_ACTION = /^(?:(?:for|in|pour|en)\b[^,.]{1,100},\s*)?(?:send|post|call|use|route|forward|submit|open|envoyer|utiliser|appeler|acheminer|ouvrir)\b/iu;
@@ -78,8 +79,10 @@ function readBlocks(document) {
     .filter(block => block.kind === 'paragraph' || block.kind === 'text').map(block => block.text).join('\n') } });
   const services = declarations(metadata, 'service_identity');
   const pageEnvironments = declarations(metadata, 'environment');
+  const exceptionScopes = new Map();
   return {
     services,
+    exceptionScopes,
     passages: blocks.flatMap((block, index) => {
       if (block.kind === 'heading' || block.table?.isHeader ||
           block.text.length > 260 || /^(?:service(?: id)?|env(?:ironment)?)\s*:/iu.test(block.text)) return [];
@@ -88,8 +91,14 @@ function readBlocks(document) {
       const contextQuote = historicalPrelude(block, previous);
       const scope = [quote, ...section, table?.columnHeader, table?.rowLabel].filter(Boolean).join(' ');
       const scopedEnvironments = [...scope.matchAll(ENVIRONMENT)].map(match => environmentOf(match[0]));
-      return [{ quote, section, table, path, role: roleFor(block, contextQuote), ...(contextQuote ? { contextQuote } : {}),
-        environments: [...new Set([...pageEnvironments, ...scopedEnvironments])] }];
+      const role = roleFor(block, contextQuote);
+      const passage = { quote, section, table, path, role, ...(contextQuote ? { contextQuote } : {}),
+        environments: [...new Set([...pageEnvironments, ...scopedEnvironments])] };
+      if (role !== 'historical' && !NOT_ACTIVE.test(quote)) {
+        const exceptionScope = publishedExceptionScope(block, operationalScope(block));
+        if (exceptionScope) exceptionScopes.set(passage, exceptionScope);
+      }
+      return [passage];
     }),
   };
 }
@@ -155,17 +164,30 @@ function compatibleEnvironment({ environments }, environment) {
 }
 
 function evaluateDocument(document, source, request) {
-  const { pageId, page, lead, via, services, passages } = document;
+  const { pageId, page, lead, via, services, passages, exceptionScopes } = document;
   const sameService = sameServiceAs(document, source.service);
+  const scopedExceptions = new Map();
+  if (sameService) {
+    for (const [item, scope] of exceptionScopes) {
+      const role = scopedExceptionRole(scope, item, source, request.kind);
+      if (role && (scope !== 'paper_fallback' || compatibleEnvironment(item, source.environment))) {
+        scopedExceptions.set(item, { ...item, role });
+      }
+    }
+  }
   const candidates = passages.flatMap(passage => {
+    if (scopedExceptions.has(passage)) return [];
     const match = applicable(passage, services, sameService, source, request);
     return match?.jiraQuote ? [{ passage, match }] : [];
   }).sort((a, b) => b.match.priority - a.match.priority);
   const selected = candidates[0];
-  const fallback = passages.find(passage => passage.path === lead?.path) ?? passages[0] ?? null;
+  const fallback = passages.find(passage => passage.path === lead?.path && !scopedExceptions.has(passage)) ??
+    passages.find(passage => !scopedExceptions.has(passage)) ?? null;
   const passage = selected?.passage ?? fallback;
   const batch = request.kind.startsWith('batch_');
   const exceptions = passages.flatMap(item => {
+    const scoped = scopedExceptions.get(item);
+    if (scoped) return [scoped];
     const compatible = sameService && compatibleEnvironment(item, source.environment);
     if (batch && item.role === 'recovery' && rediffusionScope(item)) return compatible ? [item] : [];
     if (compatible && request.kind === 'recovery' && item.role === 'unknown' &&
@@ -182,7 +204,7 @@ function evaluateDocument(document, source, request) {
     condition: selected ? { role: passage.role, service: source.service,
       environment: selected.match.environment ?? (request.kind === 'history' ? null : source.environment) } : null,
     exceptions,
-    ...(via && selected ? { via } : {}),
+    ...(via && (selected || exceptions.length) ? { via } : {}),
     candidates,
   };
 }

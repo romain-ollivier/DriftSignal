@@ -410,6 +410,102 @@ test('A01 keeps a rediffusion exception literal and scoped when the nominal prio
   }
 });
 
+test('A01 preserves the paper fallback on the authorized downstream guide at either nominal priority', async () => {
+  const title = 'Cypress receipt binder';
+  const source = { id: 'cypress-reference', title: 'Cypress deposit procedures', version: 3, body:
+    `<p>Service: cypress-receipts</p><p>Consult ${title} to verify the deposit receipts.</p>` };
+  const nominal = 'The deposit receipts are verified for each transfer.';
+  const fallback = 'When the terminal is unavailable, record the handwritten sign-off on paper before releasing the deposit.';
+  const guide = { id: 'cypress-binder', title, version: 12, readProfiles: ['A'],
+    body: `<h2>Deposit verification</h2><p>${nominal}</p>` };
+  const additions = `<h3>Paper procedure</h3><p>${fallback}</p>
+    <h3>Staging paper procedure</h3><p>${fallback.replace('terminal', 'staging terminal')}</p>
+    <h3>Training on paper</h3><p>${fallback}</p>`;
+  const links = [{ from: source.id, to: guide.id, label: title }];
+  const requests = [{ kind: 'batch_check', text: 'Verify the deposit receipts.' }];
+  for (const active of [true, false]) {
+    const ticket = { id: 'cypress-change', summary: 'Deposit receipt policy', description: [
+      'Service: cypress-receipts', 'Environment: production',
+      active ? 'The team verifies the deposit receipts.' : 'The release schedule is under review.',
+      'The paper procedure keeps the handwritten sign-off during a terminal outage.',
+    ] };
+    const before = await compare({ ticket, pages: [source, guide], target: guide.id, requests, links });
+    const after = await compare({ ticket, pages: [source, { ...guide, body: guide.body + additions }],
+      target: guide.id, requests, links });
+    for (const [i, row] of after.entries()) {
+      const [view] = row.applicability;
+      assert.equal(row.readsAttempted, 2);
+      if (row.profile === 'B') {
+        assert.deepEqual(view, before[i].applicability[0]);
+        assert.doesNotMatch(JSON.stringify(row), /Cypress receipt binder|handwritten sign-off|cypress-binder|61002/);
+        continue;
+      }
+      const document = view.documents.find(doc => doc.page === guide.id);
+      const original = before[i].applicability[0].documents.find(doc => doc.page === guide.id);
+      assert.equal(document.pageVersion, 12);
+      assert.equal(document.priority, active ? 1 : 0);
+      assert.equal(document.passage.quote, nominal);
+      assert.deepEqual(document.passage, original.passage);
+      assert.deepEqual(document.condition, original.condition);
+      assert.deepEqual(document.jiraQuotes, original.jiraQuotes);
+      assert.equal(view.targetRank, before[i].applicability[0].targetRank);
+      assert.equal(document.via.pageVersion, 3);
+      assert.deepEqual(document.exceptions.map(({ quote, section, role, environments }) => ({ quote, section, role, environments })),
+        [{ quote: fallback, section: ['Deposit verification', 'Paper procedure'], role: 'recovery', environments: [] }]);
+    }
+  }
+});
+
+test('A01 projects three production exceptions with their own scope and leaves the nominal instruction and rank intact', async () => {
+  const route = '/shipping/v4/labels';
+  const retained = 'At Northport, the first shipment retains the packing receipt on ' + route + '.';
+  const rehearsal = 'Use ' + route + ' in the isolated rehearsal sandbox for dummy cartons.';
+  const tabletop = 'Dans le bac d’intégration Indigo, la répétition utilise encore ' + route + ' pour les cartons factices.';
+  const demo = 'Sample cartons stay on the demo lane without a manifest.';
+  const nominal = 'Send sealed cartons to ' + route + '.';
+  const table = `<table><tr><th>Portée</th><th>Consigne locale</th></tr>
+    <tr><th scope="row">Quai séparé</th><td>${retained}</td></tr></table>`;
+  const additions = `<h2>Consignes par quai</h2>${table}
+    <h2>Répétition locale</h2><p>${rehearsal}</p>
+    <h2>Essai sur table</h2><p>${tabletop}</p>
+    <h2>Colis témoins</h2><p>${demo}</p>
+    <h2>Historique</h2><p>${demo}</p>
+    <h2>Exemple de formation</h2><p>${rehearsal}</p>
+    <h2>Colis interdits</h2><p>Sample cartons do not stay on the demo lane without a manifest.</p>`;
+  const ticket = { id: 'juniper-cartons', summary: 'Juniper carton handoff', description: [
+    'Service: juniper-cartons', 'Environment: production', `New endpoint: ${route}`, nominal,
+  ] };
+  const requests = [{ kind: 'production' }];
+  for (const active of [true, false]) {
+    const primary = active ? nominal : 'The delivery team tracks the carton totals.';
+    const page = { id: 'juniper-guide', title: 'Carton handoff', version: 14,
+      body: `<p>Service: juniper-cartons</p><h2>Production</h2><p>${primary}</p>` };
+    const before = await compare({ ticket, pages: [page], target: page.id, requests });
+    const after = await compare({ ticket, pages: [{ ...page, body: page.body + additions }], target: page.id, requests });
+    for (const [i, row] of after.entries()) {
+      const [view] = row.applicability;
+      const [{ exceptions, ...primaryDocument }] = view.documents;
+      const [{ exceptions: originalExceptions, ...original }] = before[i].applicability[0].documents;
+      assert.deepEqual(originalExceptions, []);
+      assert.deepEqual(primaryDocument, original);
+      assert.equal(primaryDocument.passage.quote, primary);
+      assert.equal(primaryDocument.pageVersion, 14);
+      assert.equal(primaryDocument.priority, active ? 2 : 0);
+      assert.equal(view.targetRank, before[i].applicability[0].targetRank);
+      assert.equal(view.question, before[i].applicability[0].question);
+      assert.deepEqual(exceptions.map(({ quote, section, role, environments }) => ({ quote, section, role, environments })), [
+        { quote: retained, section: ['Consignes par quai'], role: 'exception', environments: [] },
+        { quote: rehearsal, section: ['Répétition locale'], role: 'exception', environments: ['development'] },
+        { quote: tabletop, section: ['Essai sur table'], role: 'exception', environments: [] },
+        { quote: demo, section: ['Colis témoins'], role: 'exception', environments: [] },
+      ]);
+      assert.deepEqual(exceptions[0].table, {
+        row: 2, column: 2, isHeader: false, columnHeader: 'Consigne locale', rowLabel: 'Quai séparé',
+      });
+    }
+  }
+});
+
 test('A01 qualifies the nominal passive route and the manifest obligation from literal Jira evidence', async () => {
   const route = '/freight/v3/intake';
   const cases = [
