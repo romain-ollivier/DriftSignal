@@ -205,26 +205,35 @@ export async function runCalibration(corpus, annotations, {
         documents: byRequest.map(({ pageId, lead }) => ({ ...snapshot.get(pageId), lead })),
       }) : [];
 
-      // The scorer reads the annotations after retrieval and projection.
-      const annotation = annotations.cases.find(entry => entry.ticket === ticket.id);
-      const targetId = pages.get(annotation.target.page).pageId;
-      const catalogueId = annotation.via ? pages.get(annotation.via).pageId : null;
-      let outcome = 'target-missed';
-      if (!visibleIds.has(targetId)) outcome = 'outside-profile';
-      else if (readIds.has(targetId)) outcome = 'target-read';
-      else if (!report.coverage.cqlCallsAttempted) outcome = 'no-query';
-      else if (readIds.has(catalogueId)) outcome = 'catalogue-only';
       const row = {
-        profile, ticket: ticket.id, outcome,
+        profile, ticket: ticket.id,
         queries: report.coverage.cqlCallsAttempted,
         readablePages: readIds.size,
       };
+      // Blind evaluation replays without annotations. The calibration scorer reads them after projection.
+      let targetId;
+      if (annotations) {
+        const annotation = annotations.cases.find(entry => entry.ticket === ticket.id);
+        targetId = pages.get(annotation.target.page).pageId;
+        const catalogueId = annotation.via ? pages.get(annotation.via).pageId : null;
+        row.outcome = 'target-missed';
+        if (!visibleIds.has(targetId)) row.outcome = 'outside-profile';
+        else if (readIds.has(targetId)) row.outcome = 'target-read';
+        else if (!report.coverage.cqlCallsAttempted) row.outcome = 'no-query';
+        else if (readIds.has(catalogueId)) row.outcome = 'catalogue-only';
+      }
       if (ranked) {
         row.readsAttempted = report.coverage.fetchedPages + report.coverage.failedReads;
         row.maxHitsPerQuery = Math.max(0, ...report.requests.map(request => request.rawHits ?? 0));
-        row.baselineRank = publicReport.documents.findIndex(page => page.pageId === targetId) + 1 || null;
-        row.evidenceRank = ranked.findIndex(page => page.pageId === targetId) + 1 || null;
-        row.requestRank = byRequest.findIndex(page => page.pageId === targetId) + 1 || null;
+        if (annotations) {
+          row.baselineRank = publicReport.documents.findIndex(page => page.pageId === targetId) + 1 || null;
+          row.evidenceRank = ranked.findIndex(page => page.pageId === targetId) + 1 || null;
+          row.requestRank = byRequest.findIndex(page => page.pageId === targetId) + 1 || null;
+        } else {
+          row.primaryPassages = ranked.map(({ pageId, pageVersion, lead, requestedCheck }) => ({
+            pageId, page: logicalIds.get(pageId), pageVersion, passage: lead, requestedPassage: requestedCheck ?? lead,
+          }));
+        }
         row.firstEvidenceMatch = ranked[0]?.match ?? null;
         row.readSnapshot = [...snapshot.values()].map(({ pageId, page }) => ({ pageId, pageVersion: page.version.number }));
         row.coverage = publicReport.coverage;
@@ -237,7 +246,7 @@ export async function runCalibration(corpus, annotations, {
         }));
         row.applicability = applicability.map(result => ({
           ...result,
-          targetRank: result.documents.findIndex(doc => doc.pageId === targetId) + 1 || null,
+          ...(annotations ? { targetRank: result.documents.findIndex(doc => doc.pageId === targetId) + 1 || null } : {}),
           documents: result.documents.map(doc => ({ ...doc, page: logicalIds.get(doc.pageId) })),
         }));
       }

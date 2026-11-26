@@ -35,3 +35,31 @@ Use `batch-eu` and `settlement-eu-guide` for the [Rovo staging trial](lot-a-rovo
 | `batch-eu-complete` | The normal procedure waits for Settlement Closed and the daily checklist refers to the completed batch. Manual recovery still has its timed check. | Present the evidence for human confirmation. |
 
 Read the nominal section, daily checklist and recovery exception independently in each copy. Before presenting the complete correction to a reviewer, compare all three sections to the baseline and scan the rest of the published page for an equivalent active obligation. Record the Jira key and `updated` timestamp, the Confluence page ID and published version, and the passages reviewed. The separate `batch-start` case has a new start time of 04:00 UTC with completion still unconfirmed. In the Rovo trial, use question mode and ask what confirms when the expected files are available for that same execution or business date.
+
+## Independent A01 evaluation
+
+Choose the cases and freeze the answers independently of ranking development. Keep both files in private project storage. Use sanitized, versioned sources and the declared readable profiles. Reserve the Lot B campaign for its staging gate. [Campaign order](local-codex-handoff.md#product-and-release-gates)
+
+Run the authored controls and then evaluate an independent source bundle on Node 22.
+
+```powershell
+npm.cmd run benchmark:calibration -- --compare-ranking
+npm.cmd run benchmark:a01 -- "..\private\sources.json" "..\private\annotations.json"
+```
+
+Each source ticket adds one `request` with a `kind` of `production`, `recovery`, `history`, `batch_start`, `batch_check` or `batch_completion`. For the last two kinds, include the operator's check in `request.text`, such as `Check the export files.` Each page declares an integer `version` and an explicit `readProfiles` array. Supply `links` even when it is empty. The last CQL match moves to the front in the rotated order. The other orders are input order and its reverse. [Lot A corpus format](../fixtures/lot-a/corpus.json)
+
+The separate annotation file contains `sourceSha256` for the exact source file bytes and `cases` indexed by `ticket`. In PowerShell, compute the fingerprint with `(Get-FileHash -LiteralPath '<sources.json>' -Algorithm SHA256).Hash`. Each case has `profiles.A` and `profiles.B`.
+
+| Profile field | Expectation |
+| --- | --- |
+| `question` | Boolean indicating that the evidence should lead to a question. The reviewer assesses the wording separately. |
+| `target` | Primary citation the engineer needs. Provide `page`, `version`, the full `section` heading array, and the exact `quote`. Use an empty array when the passage has no heading. |
+| `first` | Set to `true` for first-place controls, including a production endpoint and a downstream batch check. |
+| `credibleCandidates` | For a ranking expectation, list at least four accessible, plausible candidates, including the target. Select these from the sources before replay. |
+| `exceptions`, `historical` | Arrays of exact citations in the same format as `target`. Label exceptions to retain and historical traps that must stay out of current instructions. |
+| `privateMarkers` | Distinctive strings from a restricted page that must be absent from the profile's projection. |
+
+Omit `target`, `first` and `credibleCandidates` for a question-only or confidentiality check. Include observed questions, exceptions, historical traps and restricted projections in the suite to exercise their gates.
+
+The evaluator completes all replays before opening the annotation file. Each comparison shares the same usable page IDs and versions across the four variants. It uses at most four CQL queries, 20 results per query and ten read attempts. Top three checks the exact primary citation in the first three document positions. Missing reads and insufficient competition are counted separately from ranking losses. The command emits aggregate JSON by profile and the source fingerprint. Exit 0 means the supplied suite passed. Exit 1 reports a failed check or insufficient observed coverage. Exit 2 indicates invalid inputs or an evaluation error. The runner uses simulated indexing and permissions. Run the separate staging receipt for tenant evidence.
