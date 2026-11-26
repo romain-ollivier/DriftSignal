@@ -106,6 +106,7 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
   }
 
   const assisted = report?.engine === 'ASSISTED';
+  const receipt = report?.catalogueReceipt;
   const message = error || (sourceUnverified ? sourceFailure : '');
   return <section className="sourceCard investigation">
     <div className="sourceHead">
@@ -119,10 +120,12 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
     {message && <div className="message danger" role="alert">{message}</div>}
     {report && <>
       <div className="investigationMeta">
-        <span>Engine: <b>{assisted ? 'Assisted discovery' : 'B1'}</b></span>
+        <span>Engine: <b>{receipt ? 'Staging catalogue receipt' : assisted ? 'Assisted discovery' : 'B1'}</b></span>
         <span>Jira updated: <b>{report.jiraUpdated ?? 'not supplied'}</b></span>
         <span>Documents readable: <b>{report.documents.length}</b></span>
       </div>
+      {receipt && <p className="note">Read attempts: {receipt.attempts} / 10. Failed: {receipt.failedReads}.
+        {receipt.lastAttemptFailed && ' Last attempt: source unavailable.'}</p>}
       <p className="note">
         {report.scope === 'CONTROLLED_DSBMK_CORPUS'
           ? 'Controlled DSBMK descendant scope (benchmark issue); this is not an unscoped discovery claim.'
@@ -151,7 +154,7 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
       <h3 className="investigationHeading">2. Confluence candidate documents</h3>
       {report.documents.length === 0 && <p className="note">No authorized readable documents returned. This does not establish absence of relevant documentation.</p>}
       <div className="investigationDocuments">
-        {report.documents.map((doc) =>
+        {report.documents.map((doc, index) =>
           <div className="investigationDoc" key={doc.pageId}>
             <div className="sourceHead">
               <strong>{doc.title || 'Readable Confluence page'}</strong>
@@ -170,8 +173,12 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
             </div>
             {focusedPage === doc.pageId && <div className="investigationDetail">
               <p className="note">Page version {doc.contentEvidence?.pageVersion ?? 'not supplied'}
-                {!doc.contentEvidence?.passages && ' · ' + (excerptTypes[doc.contentEvidence?.quoteType] ?? 'Page preview only')}</p>
-              {doc.contentEvidence?.passages ? <SourcePassages evidence={doc.contentEvidence} />
+                {!receipt && !doc.contentEvidence?.passages && ' · ' + (excerptTypes[doc.contentEvidence?.quoteType] ?? 'Page preview only')}</p>
+              {doc.receiptCitation ? <>
+                <p className="note">Rank {index + 1} · Read slot {doc.receiptCitation.readSlot}
+                  {doc.receiptCitation.section.length > 0 && ' · ' + doc.receiptCitation.section.join(' › ')}</p>
+                <blockquote className="investigationQuote">{doc.receiptCitation.quote}</blockquote>
+              </> : doc.contentEvidence?.passages ? <SourcePassages evidence={doc.contentEvidence} />
                 : doc.contentEvidence?.quote ? <blockquote className="investigationQuote">{doc.contentEvidence.quote}</blockquote>
                   : <p className="note">No readable source excerpt available. Open the page to verify its instructions.</p>}
               {doc.via && <>
@@ -180,8 +187,8 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
                 {doc.via.url && <button type="button" className="secondary"
                   onClick={() => router.open(doc.via.url)}>Open catalogue ↗</button>}
               </>}
-              {!assisted && <p className="note">An endpoint mention may be historical, conditional, rollback-only or active. Human interpretation is required.</p>}
-              {!assisted && <PrivateReviewControls key={issueKey + ':' + doc.pageId + ':' + report.clientRunId}
+              {!assisted && !receipt && <p className="note">An endpoint mention may be historical, conditional, rollback-only or active. Human interpretation is required.</p>}
+              {!assisted && !receipt && <PrivateReviewControls key={issueKey + ':' + doc.pageId + ':' + report.clientRunId}
                 issueKey={report.issueKey} pageId={doc.pageId}
                 jiraUpdated={report.jiraUpdated}
                 pageVersion={doc.contentEvidence?.pageVersion ?? null}
@@ -200,7 +207,7 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
       {(report.coverage?.partial || report.coverage?.searchIncomplete ||
         report.coverage?.readBudgetTruncated || report.coverage?.someReadsFailed) &&
         <p className="note">Coverage is partial or uncertain. Missing documents cannot be declared safe, irrelevant, or resolved.</p>}
-      {!assisted && <div className="investigationBoundary">
+      {!assisted && !receipt && <div className="investigationBoundary">
         <strong>3. Human review · private decisions only</strong>
         <p className="note">Your private human judgments may be saved through Forge storage. No automatic drift verdict, Confluence edit, source recheck or verified closure is enabled.</p>
       </div>}

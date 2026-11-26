@@ -92,7 +92,7 @@ function publicJiraEvidence(profile, issue) {
  * The evidence map is populated after successful asUser reads.
  * Never provide raw candidate identities or bodies in the UI.
  */
-export function toPublicInvestigation({ profile, issue, plan, retrieval, authorizedPageEvidence, scoped, narrative }) {
+export function toPublicInvestigation({ profile, issue, plan, retrieval, authorizedPageEvidence, scoped, narrative, receipt }) {
   const safe = toPublicB1Retrieval(retrieval, plan);
   const evidence = authorizedPageEvidence ?? new Map();
   const readableDocs = safe.documents.filter(doc => evidence.has(doc.pageId));
@@ -106,6 +106,8 @@ export function toPublicInvestigation({ profile, issue, plan, retrieval, authori
         path: 'excerpt line ' + declaration.line, quote: declaration.quote,
       });
     }
+  }
+  if ((narrative || receipt) && !scoped) {
     const readableIds = new Set(readableDocs.map(doc => doc.pageId));
     for (const candidate of retrieval.candidates) {
       if (!readableIds.has(candidate.pageId)) continue;

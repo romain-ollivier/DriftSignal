@@ -23,6 +23,7 @@ import { createPrivateReviewJournal } from './investigation/review-journal.mjs';
 import { privateReviewStorage } from './investigation/forge-kvs-storage.mjs';
 import { assertViewedSource } from './investigation/viewed-source.mjs';
 import { createForgeRovoTrial } from './rovo/trial-forge.mjs';
+import { catalogueReceiptConfig } from './a01/catalogue-receipt.mjs';
 
 const Resolver = ResolverModule.default ?? ResolverModule;
 const resolver = new Resolver();
@@ -139,10 +140,13 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
     const profile = profileJiraChange(issue);
     const scoped = investigationScope(payload.issueKey, issue);
     const model = process.env.DRIFTSIGNAL_DISCOVERY_MODEL?.trim();
-    const assisted = Boolean(model && !scoped && getAppContext()?.environmentType === 'STAGING');
+    const environmentType = getAppContext()?.environmentType;
+    const receipt = catalogueReceiptConfig({ environmentType, cloudId: context?.cloudId,
+      issueKey: payload.issueKey, issue, profile, scoped, env: process.env });
+    const assisted = Boolean(!receipt && model && !scoped && environmentType === 'STAGING');
     const basePlan = planDiscoveryQueries(profile, {
       maxCqlQueries: scoped ? LIVE_BENCHMARK.maxCqlCalls : 4,
-      maxDirectLinks: scoped ? 0 : assisted ? 2 : 5,
+      maxDirectLinks: scoped || receipt ? 0 : assisted ? 2 : 5,
     });
     const narrative = assisted ? await profileNarrative(issue, createNarrativeProposer({
       model,
@@ -153,7 +157,7 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
     })) : null;
     const plan = narrative ? addNarrativeQueries(basePlan, narrative) : basePlan;
     const { report } = await runInvestigation({
-      issue, profile, plan, scoped, narrative,
+      issue, profile, plan, scoped, narrative, receipt,
       gateway: createForgeB1Gateway({ issue, scoped }),
       readAncestors: reviewSourceGateway.readAncestors,
       options: {
@@ -161,6 +165,7 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
         readBudget: scoped ? LIVE_BENCHMARK.readBudget : 10,
         searchLimit: scoped ? LIVE_BENCHMARK.searchLimit : 20,
         ...(assisted ? { findRelatedPage: findCatalogueLink } : {}),
+        ...(receipt ? { findRelatedPages: receipt.findRelatedPages } : {}),
       },
     });
     return {
@@ -169,10 +174,10 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
         ...report,
         documents: report.documents.map(document => ({
           ...document,
-          ...rovoTrial.flags({
+          ...(!receipt ? rovoTrial.flags({
             issueKey: report.issueKey, pageId: document.pageId,
             jiraUpdated: report.jiraUpdated, pageVersion: document.contentEvidence?.pageVersion,
-          }, { via: document.via, context }),
+          }, { via: document.via, context }) : {}),
         })),
       },
     };

@@ -1,8 +1,8 @@
 import { parseFragment } from 'parse5';
-import { profileJiraChange } from '../src/discovery/change-profiler.mjs';
-import { resolveDirectPage } from '../src/discovery/confluence-cql.mjs';
-import { normalizeEvidenceText, readPublishedBlocks } from '../src/evidence/published-page.mjs';
-import { containsUnverifiedPageReference } from '../src/investigation/adf-source-guards.mjs';
+import { profileJiraChange } from '../discovery/change-profiler.mjs';
+import { resolveDirectPage } from '../discovery/confluence-cql.mjs';
+import { normalizeEvidenceText, readPublishedBlocks } from '../evidence/published-page.mjs';
+import { containsUnverifiedPageReference } from '../investigation/adf-source-guards.mjs';
 import { nominalCheckScope, requestedCheckTask } from './a01-batch-control.mjs';
 
 const CONTAINERS = new Set(['div', 'section', 'article', 'ac:layout', 'ac:layout-section', 'ac:layout-cell']);

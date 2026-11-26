@@ -1,10 +1,10 @@
-import { profileJiraChange } from '../src/discovery/change-profiler.mjs';
+import { profileJiraChange } from '../discovery/change-profiler.mjs';
 import {
   citedBatchCondition, clockValues, hasDeclaredBatchStart, matchesBatchCheckRequest,
-} from '../src/evidence/batch-completion.mjs';
-import { literalPattern, passageRole } from '../src/evidence/investigation-passages.mjs';
-import { readPublishedBlocks } from '../src/evidence/published-page.mjs';
-import { jiraDescriptionForEvidence } from '../src/investigation/adf-source-guards.mjs';
+} from '../evidence/batch-completion.mjs';
+import { literalPattern, passageRole } from '../evidence/investigation-passages.mjs';
+import { readPublishedBlocks } from '../evidence/published-page.mjs';
+import { jiraDescriptionForEvidence } from '../investigation/adf-source-guards.mjs';
 import {
   citedCheckStatement, nominalCheckScope, passiveCheckMatches, passiveCheckTask, preliminaryCheckCondition,
 } from './a01-batch-control.mjs';

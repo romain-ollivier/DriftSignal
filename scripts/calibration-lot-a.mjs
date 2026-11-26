@@ -8,9 +8,9 @@ import { toPublicB1Retrieval } from '../src/discovery/public-retrieval-b1.mjs';
 import { hasDeclaredBatchStart, matchesBatchCheckRequest } from '../src/evidence/batch-completion.mjs';
 import { createPassageReader } from '../src/evidence/investigation-passages.mjs';
 import { jiraDescriptionForEvidence } from '../src/investigation/adf-source-guards.mjs';
-import { rankA01 } from './rank-a01.mjs';
-import { requestedCheckTask } from './a01-batch-control.mjs';
-import { findRequestedCatalogueLinks } from './a01-catalogue.mjs';
+import { rankA01 } from '../src/a01/rank-a01.mjs';
+import { requestedCheckTask } from '../src/a01/a01-batch-control.mjs';
+import { findRequestedCatalogueLinks } from '../src/a01/a01-catalogue.mjs';
 
 const corpusPath = new URL('../fixtures/lot-a/corpus.json', import.meta.url);
 const annotationsPath = new URL('../test/fixtures/lot-a-annotations.json', import.meta.url);
