@@ -103,6 +103,16 @@ function proofsForResult(proofs, result) {
   return new Set(matches.map(proof => proof.name)).size === 1 ? matches : [];
 }
 
+export function citedBatchCondition(jira, passage, request, { requireAgreement = false } = {}) {
+  if (!matchesBatchCheckRequest(passage, request)) return null;
+  const condition = completionCondition(passage.quote);
+  if (requireAgreement && !condition) return null;
+  const result = condition?.result ?? timedResultCheck(passage.quote);
+  const proofs = batchCompletionProofs(jira) ?? [];
+  return proofsForResult(proofs, result)
+    .find(proof => !requireAgreement || proof.name === condition.name)?.statement ?? null;
+}
+
 function nominalChecks(storage) {
   return readPublishedBlocks(storage).blocks.flatMap(block => {
     const section = block.section.join(' ');

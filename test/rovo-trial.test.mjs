@@ -545,6 +545,9 @@ test('Dispatch needs production deployment, the retirement citation and a nomina
   assert.match((await prepare(fixture, {
     ...recommendation, before: reversal, after: reversal.replace('/v1/', '/v2/'),
   })).question, /published nominal instruction/);
+  const aligned = dispatchFixture({ pageBody: guide.replace(recommendation.before, recommendation.after) });
+  await assert.rejects(prepare(aligned, recommendation), /literal source quotes are required/);
+  assert.equal(aligned.records.size, 0);
   const staging = dispatchFixture({ pageBody: guide.replace('Normal operations', 'Staging') });
   assert.match((await prepare(staging, recommendation)).question, /published nominal instruction/);
   const shared = dispatchFixture({ pageBody: guide.replace('Normal operations', 'Production and staging') });

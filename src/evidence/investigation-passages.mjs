@@ -30,7 +30,7 @@ function terms(text) {
     .filter(word => !STOP_WORDS.has(word));
 }
 
-function literalPattern(text, route = false) {
+export function literalPattern(text, route = false) {
   const escaped = text.replace(/[.*+?^{}$()|[\]\\]/g, '\\$&');
   const host = route && text.startsWith('/') ? '(?:https?://[a-z0-9.:-]+)?' : '';
   const edges = route ? '[\\p{L}\\p{N}_/%~-]' : '[\\p{L}\\p{N}_-]';
@@ -38,7 +38,7 @@ function literalPattern(text, route = false) {
     (route ? '|\\.[a-z0-9]' : '') + ')', 'iu');
 }
 
-function passageRole(block) {
+export function passageRole(block) {
   const { section, table, text } = block;
   const labels = [...section, table?.columnHeader, table?.rowLabel].filter(Boolean);
   if (labels.some(label => ARCHIVED_SECTION.test(label)) || HISTORICAL_TEXT.test(text)) return 'historical';

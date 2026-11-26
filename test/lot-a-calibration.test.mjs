@@ -132,16 +132,15 @@ test('Local B1 calibration exposes the narrative and catalogue gaps with denomin
   }
 });
 
-function annotatedCandidateUses(row) {
+function assertCandidateAnnotations(row, documents) {
   const candidates = rankingAnnotations.cases[row.ticket];
-  assert.deepEqual(row.rankedDocuments.map(doc => doc.page).sort(), candidates.map(doc => doc.page).sort());
-  return row.rankedDocuments.map(({ page, pageVersion, passage }) => {
+  assert.deepEqual(documents.map(doc => doc.page).sort(), candidates.map(doc => doc.page).sort());
+  for (const { page, pageVersion, passage } of documents) {
     const expected = candidates.find(candidate => candidate.page === page);
     assert.equal(pageVersion, 1);
     assert.ok(passage.quote.includes(expected.quote), page);
     assert.deepEqual(passage.section, expected.section);
-    return expected.use;
-  });
+  }
 }
 
 test('A01 brings the requested exports check first on the same reads, with Dispatch as a control', async () => {
@@ -169,14 +168,30 @@ test('A01 brings the requested exports check first on the same reads, with Dispa
       assert.deepEqual([batchStart.queries, batchStart.readsAttempted], [1, 3]);
       assert.deepEqual([batchStart.baselineRank, batchStart.evidenceRank, batchStart.requestRank], [batchMergeRank, 2, 1]);
       assert.equal(batchStart.firstEvidenceMatch, 'utc_time');
-      assert.deepEqual(annotatedCandidateUses(batchStart), ['operator procedure', 'current start schedule', 'history']);
+      assertCandidateAnnotations(batchStart, batchStart.rankedDocuments);
       assert.deepEqual(batchStart.rankedDocuments.map(doc => doc.requestedCheck), [true, false, false]);
 
       const dispatch = rows.find(row => row.profile === profile && row.ticket === 'endpoint-retired');
       assert.deepEqual([dispatch.queries, dispatch.readsAttempted], [3, 3]);
       assert.deepEqual([dispatch.baselineRank, dispatch.evidenceRank, dispatch.requestRank], Array(3).fill(dispatchRank));
-      assert.equal(annotatedCandidateUses(dispatch)[dispatchRank - 1], 'operator procedure');
+      assertCandidateAnnotations(dispatch, dispatch.rankedDocuments);
       assert.ok(dispatch.rankedDocuments.every(doc => !doc.requestedCheck));
+
+      for (const row of [batchStart, dispatch]) {
+        const [result] = row.applicability;
+        assert.equal(result.targetRank, 1);
+        assert.equal(result.question, null);
+        assertCandidateAnnotations(row, result.documents);
+        const roles = Object.fromEntries(result.documents.map(doc => [doc.page, doc.passage.role]));
+        assert.deepEqual(roles, Object.fromEntries(rankingAnnotations.cases[row.ticket]
+          .map(candidate => [candidate.page, candidate.expectedRole])));
+        const identity = ({ pageId, pageVersion }) => [pageId, pageVersion];
+        assert.deepEqual(result.documents.map(identity).sort(), row.readSnapshot.map(identity).sort());
+        assert.ok(result.documents[0].jiraQuotes.length >= 2);
+        assert.equal(result.documents[0].condition.environment, 'production');
+      }
+      assert.deepEqual(dispatch.applicability[0].documents[0].exceptions.map(passage => passage.quote),
+        ['Use /dispatch/v1/labels only in the isolated reversal drill.']);
     }
   }
 });

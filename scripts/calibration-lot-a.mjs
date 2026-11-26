@@ -1,24 +1,31 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { htmlToPlainText } from '../src/core.mjs';
+import { findCatalogueLink } from '../src/discovery/catalogue-link.mjs';
 import { profileJiraChange } from '../src/discovery/change-profiler.mjs';
 import { planDiscoveryQueries } from '../src/discovery/query-planner.mjs';
 import { runB1Retrieval } from '../src/discovery/retrieval-b1.mjs';
 import { toPublicB1Retrieval } from '../src/discovery/public-retrieval-b1.mjs';
 import { hasDeclaredBatchStart, matchesBatchCheckRequest } from '../src/evidence/batch-completion.mjs';
 import { createPassageReader } from '../src/evidence/investigation-passages.mjs';
+import { normalizeEvidenceText } from '../src/evidence/published-page.mjs';
 import { jiraDescriptionForEvidence } from '../src/investigation/adf-source-guards.mjs';
+import { rankA01 } from './rank-a01.mjs';
 
 const corpusPath = new URL('../fixtures/lot-a/corpus.json', import.meta.url);
 const annotationsPath = new URL('../test/fixtures/lot-a-annotations.json', import.meta.url);
 const profiles = ['A', 'B'];
 const budget = { maxCqlCalls: 4, searchLimit: 20, readBudget: 10 };
-const siteId = 'lot-a-calibration';
+const siteId = 'https://fixture.atlassian.net';
 const passagePriority = {
   endpoint: 4, utc_time: 3, batch_check: 2, shared_words: 1,
 };
 const rankingRequests = new Map([
   ['batch-start', 'Which procedure should I follow to check the export files?'],
+]);
+const applicabilityRequests = new Map([
+  ['batch-start', [{ kind: 'batch_check', text: rankingRequests.get('batch-start') }]],
+  ['endpoint-retired', [{ kind: 'production' }]],
 ]);
 
 function issueFields(ticket) {
@@ -77,7 +84,7 @@ function mockGateway(visiblePages, searchOrder) {
         id: page.pageId,
         title: page.title,
         status: 'current',
-        version: { number: 1 },
+        version: { number: page.version ?? 1 },
         body: { storage: { value: page.body } },
       };
     },
@@ -101,16 +108,42 @@ function requestedBatchCheck(passages, page, service, request) {
   return explicitService(pageProfile) === service && !conflictingEnvironment ? check : null;
 }
 
-function rankByPassageEvidence(documents, fetchedPages, issue, profile, request) {
+function readableSnapshot(documents, fetchedPages, retrieval, catalogue) {
+  const snapshot = new Map(documents.map(({ pageId }) => {
+    const page = fetchedPages.get(pageId);
+    if (page?.id !== pageId || page.status !== 'current' ||
+        !Number.isSafeInteger(page.version?.number) || page.version.number < 1) {
+      throw new Error('The calibration read has no verified page identity or published version.');
+    }
+    return [pageId, { pageId, page }];
+  }));
+  if (!catalogue) return snapshot;
+  for (const candidate of retrieval.candidates) {
+    const entry = snapshot.get(candidate.pageId);
+    if (!entry) continue;
+    const link = findCatalogueLink(entry.page, candidate);
+    if (link && !snapshot.has(link.pageId)) entry.hiddenQuote = normalizeEvidenceText(link.quote);
+    const path = candidate.paths.find(item => item.kind === 'catalogue_link');
+    const source = path && snapshot.get(path.sourcePageId);
+    if (!source || source.page.version.number !== path.sourceVersion) continue;
+    const description = htmlToPlainText(source.page.body.storage.value);
+    const service = explicitService(profileJiraChange({ fields: { description } }));
+    entry.via = { pageId: source.pageId, pageVersion: path.sourceVersion, section: path.section, quote: path.quote, service };
+  }
+  return snapshot;
+}
+
+function rankByPassageEvidence(snapshot, issue, profile, request) {
   const readPassages = createPassageReader(issue, profile, { terms: [] });
   const service = typeof request === 'string' && profile.context.environment === 'production' &&
     hasDeclaredBatchStart(jiraDescriptionForEvidence(issue)) ? explicitService(profile) : null;
-  return documents.map(({ pageId }) => {
-    const page = fetchedPages.get(pageId);
+  return [...snapshot.values()].map(({ pageId, page, hiddenQuote }) => {
     const { passages, pageVersion } = readPassages(page);
-    const lead = passages[0] ?? null;
+    const visiblePassages = hiddenQuote ? passages.filter(passage =>
+      !hiddenQuote.includes(passage.quote) && !passage.quote.includes(hiddenQuote)) : passages;
+    const lead = visiblePassages[0] ?? null;
     const requestedCheck = pageVersion && page.id === pageId
-      ? requestedBatchCheck(passages, page, service, request) : null;
+      ? requestedBatchCheck(visiblePassages, page, service, request) : null;
     return { pageId, pageVersion, lead, match: lead?.matchedBy ?? 'none', requestedCheck };
   }).sort((a, b) => (passagePriority[b.match] ?? 0) - (passagePriority[a.match] ?? 0));
 }
@@ -118,12 +151,21 @@ function rankByPassageEvidence(documents, fetchedPages, issue, profile, request)
 export async function runCalibration(corpus, annotations, {
   compareRanking = false, reverseSearchOrder = false,
   searchOrder = reverseSearchOrder ? 'reversed' : 'fixture', requests = rankingRequests,
+  operatorRequests = applicabilityRequests, catalogue = false,
 } = {}) {
   const pages = new Map(corpus.pages.map((page, index) => [page.id, {
     ...page,
     pageId: String(61001 + index),
     searchable: [page.title, htmlToPlainText(page.body)].join('\n').toLowerCase(),
   }]));
+  if (catalogue) {
+    for (const { from, to, label } of corpus.links) {
+      const source = pages.get(from);
+      const target = pages.get(to);
+      if (!target || !source?.body.includes(label)) throw new Error('Invalid calibration catalogue link.');
+      source.body = source.body.replace(label, () => `<a href="/wiki/pages/${target.pageId}">${label}</a>`);
+    }
+  }
   const logicalIds = new Map([...pages.values()].map(page => [page.pageId, page.id]));
   const rows = [];
   for (const profile of profiles) {
@@ -146,17 +188,22 @@ export async function runCalibration(corpus, annotations, {
           return page;
         },
       } : gateway;
-      const report = await runB1Retrieval(plan, calibrationGateway, { ...budget, now: () => 0 });
-      const publicReport = toPublicB1Retrieval(report);
+      const report = await runB1Retrieval(plan, calibrationGateway, {
+        ...budget, now: () => 0, ...(catalogue ? { findRelatedPage: findCatalogueLink } : {}),
+      });
+      const publicReport = toPublicB1Retrieval(report, plan);
       const readIds = new Set(publicReport.documents.map(document => document.pageId));
       if ([...readIds].some(pageId => !visibleIds.has(pageId))) {
         throw new Error('The retrieval projection returned an unreadable page.');
       }
-      const ranked = compareRanking
-        ? rankByPassageEvidence(publicReport.documents, fetchedPages, issue, change, requests.get(ticket.id))
-        : null;
+      const snapshot = compareRanking ? readableSnapshot(publicReport.documents, fetchedPages, report, catalogue) : null;
+      const ranked = snapshot ? rankByPassageEvidence(snapshot, issue, change, requests.get(ticket.id)) : null;
       const byRequest = ranked?.toSorted((a, b) =>
         Number(Boolean(b.requestedCheck)) - Number(Boolean(a.requestedCheck)));
+      const applicability = byRequest ? rankA01({
+        issue, profile: change, requests: operatorRequests.get(ticket.id) ?? [],
+        documents: byRequest.map(({ pageId, lead }) => ({ ...snapshot.get(pageId), lead })),
+      }) : [];
 
       // The scorer reads the annotations after retrieval and projection.
       const annotation = annotations.cases.find(entry => entry.ticket === ticket.id);
@@ -174,13 +221,24 @@ export async function runCalibration(corpus, annotations, {
       };
       if (ranked) {
         row.readsAttempted = report.coverage.fetchedPages + report.coverage.failedReads;
+        row.maxHitsPerQuery = Math.max(0, ...report.requests.map(request => request.rawHits ?? 0));
         row.baselineRank = publicReport.documents.findIndex(page => page.pageId === targetId) + 1 || null;
         row.evidenceRank = ranked.findIndex(page => page.pageId === targetId) + 1 || null;
         row.requestRank = byRequest.findIndex(page => page.pageId === targetId) + 1 || null;
         row.firstEvidenceMatch = ranked[0]?.match ?? null;
+        row.readSnapshot = [...snapshot.values()].map(({ pageId, page }) => ({ pageId, pageVersion: page.version.number }));
+        row.coverage = publicReport.coverage;
+        row.documentOrders = {
+          merge: [...snapshot.keys()], evidence: ranked.map(page => page.pageId), request: byRequest.map(page => page.pageId),
+        };
         row.rankedDocuments = byRequest.map(({ pageId, pageVersion, lead, requestedCheck }) => ({
           page: logicalIds.get(pageId), pageVersion, passage: requestedCheck ?? lead,
           requestedCheck: Boolean(requestedCheck),
+        }));
+        row.applicability = applicability.map(result => ({
+          ...result,
+          targetRank: result.documents.findIndex(doc => doc.pageId === targetId) + 1 || null,
+          documents: result.documents.map(doc => ({ ...doc, page: logicalIds.get(doc.pageId) })),
         }));
       }
       rows.push(row);
@@ -203,8 +261,8 @@ function summarizeRanking(rows) {
     }
   }
   const witnesses = rows.filter(row => rankingRequests.has(row.ticket) || row.ticket === 'endpoint-retired');
-  console.table(witnesses.map(({ profile, ticket, queries, readsAttempted, baselineRank, evidenceRank, requestRank }) =>
-    ({ profile, ticket, queries, readsAttempted, baselineRank, evidenceRank, requestRank })));
+  console.table(witnesses.map(({ profile, ticket, queries, readsAttempted, baselineRank, evidenceRank, requestRank, applicability }) =>
+    ({ profile, ticket, queries, readsAttempted, baselineRank, evidenceRank, requestRank, applicabilityRank: applicability[0]?.targetRank })));
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
@@ -227,6 +285,16 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
       if (lead?.requestedCheck) {
         console.log(`Operator request | ${rankingRequests.get(batch.ticket)}`);
         console.log(`Leading procedure | ${lead.page} v${lead.pageVersion} | ${lead.passage.section.join(' / ')} | ${lead.passage.quote}`);
+      }
+      for (const row of rows.filter(row => row.profile === 'A')) {
+        const selected = row.applicability[0]?.documents[0];
+        if (!selected?.condition) continue;
+        const { page, pageVersion, passage, condition, jiraQuotes, exceptions } = selected;
+        console.log(`Applicability evidence | ${page} v${pageVersion} | ${condition.service} / ${condition.environment} | ${passage.section.join(' / ')} | ${passage.quote}`);
+        console.log(`Jira evidence | ${jiraQuotes.join(' | ')}`);
+        for (const exception of exceptions) {
+          console.log(`Exception | ${exception.section.join(' / ')} | ${exception.quote}`);
+        }
       }
       console.log('Document ranking | fixture search order');
       summarizeRanking(rows);

@@ -5,18 +5,21 @@
       {
         "page": "settlement-archive-guide",
         "use": "operator procedure",
+        "expectedRole": "control",
         "section": ["Operator check"],
         "quote": "Verify the export files at 02:45 UTC."
       },
       {
         "page": "settlement-archive-calendar",
         "use": "current start schedule",
+        "expectedRole": "schedule",
         "section": [],
         "quote": "settlement-archive starts at 04:00 UTC."
       },
       {
         "page": "settlement-archive-baseline",
         "use": "history",
+        "expectedRole": "historical",
         "section": [],
         "quote": "Archive of old settlement-archive start times from past operations windows."
       }
@@ -25,18 +28,21 @@
       {
         "page": "dispatch-runbook",
         "use": "operator procedure",
+        "expectedRole": "nominal",
         "section": ["Normal operations"],
         "quote": "Send dispatch label requests to /dispatch/v1/labels."
       },
       {
         "page": "dispatch-api-archive",
         "use": "history",
+        "expectedRole": "historical",
         "section": ["Historical notes"],
         "quote": "The 2025 client contract used /dispatch/v1/labels before the carrier cutover."
       },
       {
         "page": "dispatch-catalogue",
         "use": "ownership context",
+        "expectedRole": "ownership",
         "section": [],
         "quote": "Platform Dispatch owns waybill-edge and gets paged if normal label traffic fails."
       }
