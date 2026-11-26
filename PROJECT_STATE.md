@@ -205,3 +205,14 @@ B reported direct access to the catalogue and witness 09 and a Forge result of `
 Prepared diagnostic SHA `0ebf629fd66bb205c4a9120080f8b539ba56e457`. It records the exact `asUser()` Confluence search and its HTTP status, raw hit count, normalized and retained counts and read attempts. The logging gate requires the configured canonical issue and cloud, Forge staging and an explicit trace variable. The records exclude page identities, response bodies and account details. Node 22.23.5 validation passed 244 tests, the synthetic, Lot A and Lot B benchmarks, the build and staging lint. The user authorized temporary deployment and trace deactivation after collection. The page, its ACL and the absent-target fixture step are outside this diagnostic change. [Search diagnostic procedure](docs/staging-catalogue-receipt.md#diagnose-a-receipt-with-no-read-attempts)
 
 Deployed that SHA from a clean detached checkout with the trace flag verified for DSSTG-13. Forge reported staging version `2.2.0` and the site installation is up to date on Jira and Confluence. Requested timestamped, sequential A and B invocations and the independent B browser search. The first Forge log query after deployment contained zero diagnostic lines. Leave the trace on for collection and use the authorized deactivation afterward.
+
+### A01-IND-2 generalization set
+
+Prepared and froze `A01-IND-2-v1` before engine replay, using the published code at `da31164` as the evaluation reference. The private project folder `DriftSignal / Évaluations privées / A01-IND-2` contains the sources and annotations as separate files. The synthetic suite covers four new services with seven requests, 25 versioned pages and 42 planned comparisons across two simulated profiles and three search orders. A can read 25 pages and B can read 24. Eleven annotated profile outcomes require a lead citation with at least five credible accessible source candidates. Three require a question.
+
+| Private file | SHA-256 |
+| --- | --- |
+| `DriftSignal_A01-IND-2_Sources_v1.json` | `e43b8632f3122758e4a6422c815a3dab612e590ef340384243653586016d8c4a` |
+| `DriftSignal_A01-IND-2_Annotations_v1.json` | `e8db1628ce362fe6b72662e4d5459bbd039f076590bfa12642d3fa705f5d3b4d` |
+
+The input preflight used the published parser and evaluator schema under Node 24. It verified 30 literal citation references with their section, published version and profile access, plus the simulated link and both file hashes. The first `benchmark:a01` replay under Node 22.23.5 is pending. Run it using the [independent A01 procedure](docs/lot-a-calibration.md#independent-a01-evaluation). Review question content against the separate manual checks for production authority, the final milestone and all expected deliverables for the same execution. The evaluator scores question presence. Keep the suite private and retain the frozen files with the first aggregate results. Treat Forge staging evidence as a separate checkpoint.
