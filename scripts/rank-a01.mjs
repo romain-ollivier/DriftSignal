@@ -5,16 +5,23 @@ import {
 import { literalPattern, passageRole } from '../src/evidence/investigation-passages.mjs';
 import { readPublishedBlocks } from '../src/evidence/published-page.mjs';
 import { jiraDescriptionForEvidence } from '../src/investigation/adf-source-guards.mjs';
+import {
+  citedCheckStatement, nominalCheckScope, passiveCheckMatches, passiveCheckTask, preliminaryCheckCondition,
+} from './a01-batch-control.mjs';
 
 const HISTORICAL = /\b(?:archive of old|past operations windows|before the cutover|(?:evidence|recorded|quoted)\b[^.!?]{0,140}\b(?:19|20)\d{2}\s+(?:incident|outage)|(?:preuve|citation)\b[^.!?]{0,140}\bincident de (?:19|20)\d{2})\b/iu;
-const ROUTE_ACTION = /^(?:(?:for|in|pour|en)\b[^,.]{1,100},\s*)?(?:send|post|call|use|route|forward|submit|envoyer|utiliser|appeler|acheminer)\b/iu;
-const DECLARATIVE_SEND = /\b(?:(?:are|is) (?:sent|routed|submitted) to|(?:sont|est) (?:envoy[ée]e?s?|achemin[ée]e?s?) (?:à|vers))\s/iu;
+const ROUTE_ACTION = /^(?:(?:for|in|pour|en)\b[^,.]{1,100},\s*)?(?:send|post|call|use|route|forward|submit|open|envoyer|utiliser|appeler|acheminer|ouvrir)\b/iu;
+const DECLARATIVE_SEND = /\b(?:(?:are|is|must be) (?:sent|routed|submitted|addressed) (?:to|via)|(?:sont|est|doit être|doivent être) (?:envoy[ée]e?s?|achemin[ée]e?s?|adress[ée]e?s?|transmis(?:e?s?)?) (?:à|au|aux|vers|sur|par))\s/iu;
+const MANIFEST_REQUIREMENT = /(?:^(?:attach|joindre)\s+(?:(?:the|le|un)\s+)?(?:manifest|bordereau)\b|\b(?:manifest|bordereau)\b[^.!?]*\b(?:accompagne(?:nt)?|accompanies|must be attached|doit être joint)\b)/iu;
 const START = /\b(?:(?:starts?|begins?|d[ée]marre|commence)\s+(?:at|à)|(?:start time|d[ée]marrage)\s*:)\s*$/iu;
 const OWNERSHIP = /\b(?:owns|is responsible for|est responsable de)\b/iu;
 const ENVIRONMENT = /\b(?:pre[- ]?prod(?:uction)?|staging|recette|sandbox|development|dev|qa|test environment|production|prod)\b/giu;
 const RECOVERY = /\b(?:rollback|reversal drill|recovery|reprise|retour arri[eè]re)\b/iu;
-const NOT_ACTIVE = /\b(?:do not|never|no longer|ne plus|example only|planned|proposed)\b/iu;
+const NOT_ACTIVE = /\b(?:do not|does not|must not|never|no longer|ne plus|example only|planned|proposed)\b|\b(?:ne\s|n['’])[^.!?]{0,80}\b(?:pas|jamais)\b/iu;
+const EXAMPLE_SCOPE = /\b(?:training|formation|simulation|simulator|simulateur|example|exemple)\b/iu;
 const SCOPED_BYPASS = /^(?:during|pendant)\s+[^.!?]+?\b(?:may|peut)\s+(?!not\b)[^.!?]+?\b(?:without|sans)\s+\S/iu;
+const REDIFFUSION = /\b(?:rediffusion|replay)\b/iu;
+const SCOPED_PREFIX = /^(?:for|during|in|when|pour|pendant|en|lors de)\b/iu;
 const PENDING_PRODUCTION_DECISION = /\b(?:approver|signatory|decision[- ]maker|signataire|pilote)\s+(?:still needs to be|has yet to be|doit encore être)\s+(?:confirmed|identified|recorded|confirm[ée]e?|identifi[ée]e?|inscrit(?:e)?)\b/iu;
 const EXCEPTIONS = new Set(['recovery', 'rollback']);
 const ENDPOINT_ROLES = new Map([
@@ -38,18 +45,34 @@ function historicalPrelude(block, previous) {
   return HISTORICAL.test(previous.text) ? previous.text : null;
 }
 
+function operationalScope({ section, table }) {
+  return [...section, table?.columnHeader, table?.rowLabel].filter(Boolean).join(' ');
+}
+
+function rediffusionScope(block) {
+  return REDIFFUSION.test(operationalScope(block)) || SCOPED_PREFIX.test(block.quote) && REDIFFUSION.test(block.quote);
+}
+
+function routeInstruction(quote) {
+  return DECLARATIVE_SEND.test(quote) || ROUTE_ACTION.test(quote) || MANIFEST_REQUIREMENT.test(quote);
+}
+
 function roleFor(block, contextQuote) {
   const base = passageRole(block);
   if (base === 'historical' || HISTORICAL.test(block.text) || contextQuote) return 'historical';
   if (EXCEPTIONS.has(base)) return base;
   if (block.kind === 'note' || NOT_ACTIVE.test(block.text)) return 'unknown';
+  const scope = operationalScope(block);
+  if (EXAMPLE_SCOPE.test(scope + ' ' + block.text)) return 'unknown';
+  if (rediffusionScope({ ...block, quote: block.text })) return 'recovery';
   if (clockValues(block.text).some(clock => clock.utc && START.test(block.text.slice(0, clock.offset)))) return 'schedule';
-  if (DECLARATIVE_SEND.test(block.text) || ROUTE_ACTION.test(block.text)) return 'nominal';
+  if (routeInstruction(block.text)) return 'nominal';
+  if (nominalCheckScope(scope) && passiveCheckTask(block.text)) return 'control';
   return OWNERSHIP.test(block.text) ? 'ownership' : base;
 }
 
 function readBlocks(document) {
-  const { page, hiddenQuote } = document;
+  const { page } = document;
   const { blocks } = readPublishedBlocks(page.body.storage.value, { includeContext: true });
   const metadata = profileJiraChange({ fields: { description: blocks
     .filter(block => block.kind === 'paragraph' || block.kind === 'text').map(block => block.text).join('\n') } });
@@ -58,11 +81,11 @@ function readBlocks(document) {
   return {
     services,
     passages: blocks.flatMap((block, index) => {
-      if (block.kind === 'heading' || block.table?.isHeader || block.text === hiddenQuote ||
+      if (block.kind === 'heading' || block.table?.isHeader ||
           block.text.length > 260 || /^(?:service(?: id)?|env(?:ironment)?)\s*:/iu.test(block.text)) return [];
       const { text: quote, section, table, path } = block;
       const previous = blocks[index - 1];
-      const contextQuote = previous?.text === hiddenQuote ? null : historicalPrelude(block, previous);
+      const contextQuote = historicalPrelude(block, previous);
       const scope = [quote, ...section, table?.columnHeader, table?.rowLabel].filter(Boolean).join(' ');
       const scopedEnvironments = [...scope.matchAll(ENVIRONMENT)].map(match => environmentOf(match[0]));
       return [{ quote, section, table, path, role: roleFor(block, contextQuote), ...(contextQuote ? { contextQuote } : {}),
@@ -89,23 +112,24 @@ function jiraEvidence(issue, profile) {
   };
 }
 
-function applicable(passage, document, source, request) {
-  const { services, via } = document;
+function sameServiceAs({ services, via }, service) {
+  return service && (services.length === 1 && services[0] === service ||
+    services.length === 0 && via?.service === service);
+}
+
+function applicable(passage, services, sameService, source, request) {
   const { kind, text } = request;
   const { quote, role, environments } = passage;
-  const sameService = source.service && (services.length === 1 && services[0] === source.service ||
-    !services.length && via?.service === source.service);
   if (services.length && !sameService) return null;
   const environment = environments.length === 1 ? environments[0] : null;
   if (kind !== 'history' && (environments.length > 1 || source.environment && environment &&
       source.environment !== environment)) return null;
   const endpointRoles = ENDPOINT_ROLES.get(kind);
   if (endpointRoles) {
-    if (!endpointRoles.includes(role) || (kind !== 'history' && (!sameService ||
-        !ROUTE_ACTION.test(quote) && !DECLARATIVE_SEND.test(quote)))) return null;
+    if (!endpointRoles.includes(role) || kind !== 'history' && (!sameService || !routeInstruction(quote))) return null;
     const route = source.routes.find(candidate => candidate.pattern.test(quote));
     if (!route) return null;
-    const statement = source.lines.find(line => route.pattern.test(line) &&
+    const statement = source.lines.find(line => line === quote) ?? source.lines.find(line => route.pattern.test(line) &&
       (kind === 'recovery' ? RECOVERY.test(line) : /\b(?:cutover|retired|closed|production)\b/iu.test(line)));
     return { priority: environment && environment === source.environment ? 2 : 1,
       jiraQuote: statement ?? route.declaration, environment };
@@ -115,35 +139,42 @@ function applicable(passage, document, source, request) {
     return { priority: 1, jiraQuote: source.start, environment };
   }
   if (!sameService || typeof text !== 'string' || role !== 'control') return null;
-  const jiraQuote = kind === 'batch_completion'
-    ? citedBatchCondition(source.description, passage, text, { requireAgreement: true })
-    : kind === 'batch_check' && matchesBatchCheckRequest(passage, text) &&
-      (source.start ?? citedBatchCondition(source.description, passage, text));
+  let jiraQuote = null;
+  if (kind === 'batch_completion' && !preliminaryCheckCondition(quote)) {
+    jiraQuote = citedBatchCondition(source.description, passage, text, { requireAgreement: true });
+  }
+  if (kind === 'batch_check') {
+    if (matchesBatchCheckRequest(passage, text)) jiraQuote = source.start ?? citedBatchCondition(source.description, passage, text);
+    if (!jiraQuote && passiveCheckMatches(quote, text)) jiraQuote = citedCheckStatement(source.lines, text);
+  }
   return jiraQuote ? { priority: 1, jiraQuote, environment } : null;
+}
+
+function compatibleEnvironment({ environments }, environment) {
+  return environments.length === 0 || environments.length === 1 && environments[0] === environment;
 }
 
 function evaluateDocument(document, source, request) {
   const { pageId, page, lead, via, services, passages } = document;
+  const sameService = sameServiceAs(document, source.service);
   const candidates = passages.flatMap(passage => {
-    const match = applicable(passage, { services, via }, source, request);
+    const match = applicable(passage, services, sameService, source, request);
     return match?.jiraQuote ? [{ passage, match }] : [];
   }).sort((a, b) => b.match.priority - a.match.priority);
   const selected = candidates[0];
   const fallback = passages.find(passage => passage.path === lead?.path) ?? passages[0] ?? null;
   const passage = selected?.passage ?? fallback;
-  const exceptions = selected ? passages.filter(item => EXCEPTIONS.has(item.role) &&
-    (request.kind.startsWith('batch_') || source.routes.some(route => route.pattern.test(item.quote)))) : [];
-  if (request.kind === 'recovery' && services.length === 1 && services[0] === source.service) {
-    // A bounded permission can be cited with a recovery request even when no primary action is qualified.
-    for (const item of passages) {
-      const { environments } = item;
-      const consistentScope = environments.length === 0 ||
-        environments.length === 1 && environments[0] === source.environment;
-      if (consistentScope && item.role === 'unknown' && !NOT_ACTIVE.test(item.quote) && SCOPED_BYPASS.test(item.quote)) {
-        exceptions.push({ ...item, role: 'recovery' });
-      }
+  const batch = request.kind.startsWith('batch_');
+  const exceptions = passages.flatMap(item => {
+    const compatible = sameService && compatibleEnvironment(item, source.environment);
+    if (batch && item.role === 'recovery' && rediffusionScope(item)) return compatible ? [item] : [];
+    if (compatible && request.kind === 'recovery' && item.role === 'unknown' &&
+        !NOT_ACTIVE.test(item.quote) && SCOPED_BYPASS.test(item.quote)) {
+      return [{ ...item, role: 'recovery' }];
     }
-  }
+    return selected && EXCEPTIONS.has(item.role) &&
+      (batch || source.routes.some(route => route.pattern.test(item.quote))) ? [item] : [];
+  });
   return {
     pageId, pageVersion: page.version.number, passage,
     priority: selected?.match.priority ?? 0,
@@ -163,15 +194,16 @@ function rankForRequest(source, request, documents) {
   const distinctInstructions = new Set(plausible.map(({ passage, match }) => `${match.environment ?? ''}\n${passage.quote}`));
   let question = null;
   if (request.kind === 'batch_completion' && !priority) {
-    question = 'Which authoritative evidence confirms that the requested outputs are ready for this same nominal batch execution?';
+    question = 'Which log or register records the final completion milestone, and what evidence there confirms that it covers every expected deliverable from the same nominal batch execution?';
   }
   if (request.kind === 'production' && distinctInstructions.size > 1) {
     question = source.environment ? `Which published instruction applies to this Jira change in ${source.environment}?`
       : 'Which environment and published instruction apply to this Jira change?';
   }
-  if (request.kind === 'production' && !priority && source.environment === 'production' &&
-      source.lines.some(line => PENDING_PRODUCTION_DECISION.test(line))) {
-    question = 'Who may perform this step, and for which scope in production, according to the published instruction?';
+  if (request.kind === 'production' && !priority) {
+    question = source.environment === 'production' && source.lines.some(line => PENDING_PRODUCTION_DECISION.test(line))
+      ? 'Who may perform this step, and for which scope in production? Please provide the applicable excerpt and its published version.'
+      : 'What is the applicable authorized excerpt for this step, and what is its published version?';
   }
   return { kind: request.kind, question, documents: ranked.map(({ candidates, ...document }) => document) };
 }

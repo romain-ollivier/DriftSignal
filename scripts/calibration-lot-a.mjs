@@ -1,16 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { htmlToPlainText } from '../src/core.mjs';
-import { findCatalogueLink } from '../src/discovery/catalogue-link.mjs';
 import { profileJiraChange } from '../src/discovery/change-profiler.mjs';
 import { planDiscoveryQueries } from '../src/discovery/query-planner.mjs';
 import { runB1Retrieval } from '../src/discovery/retrieval-b1.mjs';
 import { toPublicB1Retrieval } from '../src/discovery/public-retrieval-b1.mjs';
 import { hasDeclaredBatchStart, matchesBatchCheckRequest } from '../src/evidence/batch-completion.mjs';
 import { createPassageReader } from '../src/evidence/investigation-passages.mjs';
-import { normalizeEvidenceText } from '../src/evidence/published-page.mjs';
 import { jiraDescriptionForEvidence } from '../src/investigation/adf-source-guards.mjs';
 import { rankA01 } from './rank-a01.mjs';
+import { requestedCheckTask } from './a01-batch-control.mjs';
+import { findRequestedCatalogueLink } from './a01-catalogue.mjs';
 
 const corpusPath = new URL('../fixtures/lot-a/corpus.json', import.meta.url);
 const annotationsPath = new URL('../test/fixtures/lot-a-annotations.json', import.meta.url);
@@ -108,7 +108,7 @@ function requestedBatchCheck(passages, page, service, request) {
   return explicitService(pageProfile) === service && !conflictingEnvironment ? check : null;
 }
 
-function readableSnapshot(documents, fetchedPages, retrieval, catalogue) {
+function readableSnapshot(documents, fetchedPages, retrieval, service) {
   const snapshot = new Map(documents.map(({ pageId }) => {
     const page = fetchedPages.get(pageId);
     if (page?.id !== pageId || page.status !== 'current' ||
@@ -117,17 +117,13 @@ function readableSnapshot(documents, fetchedPages, retrieval, catalogue) {
     }
     return [pageId, { pageId, page }];
   }));
-  if (!catalogue) return snapshot;
+  if (!service) return snapshot;
   for (const candidate of retrieval.candidates) {
     const entry = snapshot.get(candidate.pageId);
     if (!entry) continue;
-    const link = findCatalogueLink(entry.page, candidate);
-    if (link && !snapshot.has(link.pageId)) entry.hiddenQuote = normalizeEvidenceText(link.quote);
     const path = candidate.paths.find(item => item.kind === 'catalogue_link');
     const source = path && snapshot.get(path.sourcePageId);
     if (!source || source.page.version.number !== path.sourceVersion) continue;
-    const description = htmlToPlainText(source.page.body.storage.value);
-    const service = explicitService(profileJiraChange({ fields: { description } }));
     entry.via = { pageId: source.pageId, pageVersion: path.sourceVersion, section: path.section, quote: path.quote, service };
   }
   return snapshot;
@@ -137,13 +133,11 @@ function rankByPassageEvidence(snapshot, issue, profile, request) {
   const readPassages = createPassageReader(issue, profile, { terms: [] });
   const service = typeof request === 'string' && profile.context.environment === 'production' &&
     hasDeclaredBatchStart(jiraDescriptionForEvidence(issue)) ? explicitService(profile) : null;
-  return [...snapshot.values()].map(({ pageId, page, hiddenQuote }) => {
+  return [...snapshot.values()].map(({ pageId, page }) => {
     const { passages, pageVersion } = readPassages(page);
-    const visiblePassages = hiddenQuote ? passages.filter(passage =>
-      !hiddenQuote.includes(passage.quote) && !passage.quote.includes(hiddenQuote)) : passages;
-    const lead = visiblePassages[0] ?? null;
+    const lead = passages[0] ?? null;
     const requestedCheck = pageVersion && page.id === pageId
-      ? requestedBatchCheck(visiblePassages, page, service, request) : null;
+      ? requestedBatchCheck(passages, page, service, request) : null;
     return { pageId, pageVersion, lead, match: lead?.matchedBy ?? 'none', requestedCheck };
   }).sort((a, b) => (passagePriority[b.match] ?? 0) - (passagePriority[a.match] ?? 0));
 }
@@ -175,6 +169,10 @@ export async function runCalibration(corpus, annotations, {
     for (const [index, ticket] of corpus.tickets.entries()) {
       const issue = { key: 'DSCAL-' + (index + 1), fields: issueFields(ticket) };
       const change = profileJiraChange(issue);
+      const ticketRequests = operatorRequests.get(ticket.id) ?? [];
+      const checks = ticketRequests.filter(request => request.kind === 'batch_check');
+      const task = checks.length === 1 ? requestedCheckTask(checks[0].text) : null;
+      const service = catalogue && task ? explicitService(change) : null;
       const plan = planDiscoveryQueries(change, {
         maxCqlQueries: budget.maxCqlCalls,
         maxDirectLinks: 0,
@@ -189,19 +187,23 @@ export async function runCalibration(corpus, annotations, {
         },
       } : gateway;
       const report = await runB1Retrieval(plan, calibrationGateway, {
-        ...budget, now: () => 0, ...(catalogue ? { findRelatedPage: findCatalogueLink } : {}),
+        ...budget, now: () => 0, ...(service ? {
+          findRelatedPage: (page, candidate) => findRequestedCatalogueLink(page, candidate, {
+            service, environment: change.context.environment, task,
+          }),
+        } : {}),
       });
       const publicReport = toPublicB1Retrieval(report, plan);
       const readIds = new Set(publicReport.documents.map(document => document.pageId));
       if ([...readIds].some(pageId => !visibleIds.has(pageId))) {
         throw new Error('The retrieval projection returned an unreadable page.');
       }
-      const snapshot = compareRanking ? readableSnapshot(publicReport.documents, fetchedPages, report, catalogue) : null;
+      const snapshot = compareRanking ? readableSnapshot(publicReport.documents, fetchedPages, report, service) : null;
       const ranked = snapshot ? rankByPassageEvidence(snapshot, issue, change, requests.get(ticket.id)) : null;
       const byRequest = ranked?.toSorted((a, b) =>
         Number(Boolean(b.requestedCheck)) - Number(Boolean(a.requestedCheck)));
       const applicability = byRequest ? rankA01({
-        issue, profile: change, requests: operatorRequests.get(ticket.id) ?? [],
+        issue, profile: change, requests: ticketRequests,
         documents: byRequest.map(({ pageId, lead }) => ({ ...snapshot.get(pageId), lead })),
       }) : [];
 

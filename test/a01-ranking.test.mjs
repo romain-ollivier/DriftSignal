@@ -31,12 +31,12 @@ function productionGuide(route) {
   };
 }
 
-async function compare({ ticket, pages, target, requests, links = [] }) {
+async function compare({ ticket, pages, target, requests, links = [], catalogue = links.length > 0 }) {
   const input = { ...corpus, tickets: [ticket], pages, links };
   const annotations = { cases: [{ ticket: ticket.id, target: { page: target } }] };
   const operatorRequests = new Map([[ticket.id, requests]]);
   const legacyRequest = requests.find(request => request.kind === 'batch_check');
-  const options = { compareRanking: true, operatorRequests, catalogue: links.length > 0,
+  const options = { compareRanking: true, operatorRequests, catalogue,
     requests: new Map([[ticket.id, legacyRequest?.text]]) };
   const runs = [];
   for (const searchOrder of orders) {
@@ -156,6 +156,12 @@ const invoiceSchedule = { id: 'invoice-schedule', title: 'Invoice delivery sched
 const invoiceChecks = 'Which procedure should I follow to verify the invoice files?';
 const batchRequests = text => [{ kind: 'batch_start' }, { kind: 'batch_check', text }, { kind: 'batch_completion', text }];
 
+function assertCompletionQuestion(question) {
+  assert.match(question, /^Which log or register records the final completion milestone\b/);
+  assert.match(question, /what evidence there confirms/);
+  assert.match(question, /covers every expected deliverable from the same nominal batch execution\?$/);
+}
+
 test('A01 follows independent requests for batch start, downstream control and completion on two services', async () => {
   const originalTicket = corpus.tickets.find(ticket => ticket.id === 'batch-start');
   const originalPages = corpus.pages.filter(page => page.id.startsWith('settlement-archive-'));
@@ -178,7 +184,7 @@ test('A01 follows independent requests for batch start, downstream control and c
       assert.equal(check.targetRank, 1);
       assert.equal(check.documents[0].passage.role, 'control');
       assert.equal(check.documents[0].exceptions[0].role, 'recovery');
-      assert.match(completion.question, /authoritative evidence.*requested outputs.*same nominal batch execution/);
+      assertCompletionQuestion(completion.question);
       assert.ok(completion.documents.every(doc => doc.priority === 0 && doc.jiraQuotes.length === 0));
     }
   }
@@ -202,14 +208,29 @@ test('A01 cites a named completion condition only when Jira and the published co
     requests: [{ kind: 'batch_completion', text: invoiceChecks }] });
   for (const row of uncertain) {
     const [view] = row.applicability;
-    assert.match(view.question, /authoritative evidence.*requested outputs.*same nominal batch execution/);
+    assertCompletionQuestion(view.question);
     assert.ok(view.documents.every(doc => doc.priority === 0 && doc.jiraQuotes.length === 0));
+  }
+  const opening = 'Verify the invoice files after Inbound Window Opened.';
+  const preliminary = await compare({
+    ticket: { ...ticket, description: [...ticket.description.slice(0, -1), opening] },
+    pages: [{ ...guide, body: guide.body.replace(condition, opening) }],
+    target: guide.id, requests: [{ kind: 'batch_completion', text: invoiceChecks }],
+  });
+  for (const row of preliminary) {
+    const [view] = row.applicability;
+    assert.equal(view.documents[0].priority, 0);
+    assertCompletionQuestion(view.question);
   }
 });
 
 test('A01 ranks the Agate guide only after a permitted catalogue read and preserves partial coverage', async () => {
+  const label = corpus.links.find(link => link.from === 'agate-catalogue').label;
   const pages = corpus.pages.filter(page => page.id.startsWith('agate-')).map(page => page.id === 'agate-dependent-guide'
-    ? { ...page, readProfiles: ['A'], version: 3 } : page);
+    ? { ...page, readProfiles: ['A'], version: 3 }
+    : page.id === 'agate-catalogue' ? { ...page,
+      body: `<p>Service: agate-sweep</p><h2>Downstream consumers</h2><p>Consult ${label} to compare the exported totals.</p>`,
+    } : page);
   pages.push({ id: 'agate-ops', title: 'Agate hand-off monitoring', body: '<p>Service: agate-sweep</p><p>Check the snapshot delay at 17:00 UTC.</p>' },
     { id: 'agate-ownership', title: 'Ledger ownership', body: '<p>Accounting owns agate-sweep.</p>' });
   const rows = await compare({ ticket: agate, pages, target: 'agate-dependent-guide', links: corpus.links,
@@ -305,27 +326,38 @@ test('A01 asks who may perform a production step when Jira records a pending aut
       const [view] = row.applicability;
       assert.equal(view.documents[0].priority, 0);
       if (expected) {
-        assert.match(view.question, /Who may perform.*which scope in production.*published instruction/);
+        assert.match(view.question, /Who may perform.*which scope in production.*applicable excerpt and its published version/);
       } else {
-        assert.equal(view.question, null);
+        assert.match(view.question, /^What is the applicable authorized excerpt.*published version/);
       }
     }
   }
 });
 
-test('A01 follows a qualified catalogue relation below the read limit', async () => {
+test('A01 qualifies a catalogue paragraph by service, check and one internal guide anchor', async () => {
   const ticket = { id: 'spruce-mail', summary: 'Spruce mail schedule', description: [
     'Service: spruce-mail', 'Environment: production', 'The batch now starts at 05:20 UTC.',
   ] };
   const label = 'Delivery receipt checks';
   const source = { id: 'spruce-map', title: 'Mailbox operations',
-    body: `<p>Service: spruce-mail</p><h2>Mailbox checks</h2><p>Use ${label} to verify deliveries.</p>` };
+    body: `<p>Service: spruce-mail</p><h2>Mailbox checks</h2><p>Use ${label} to verify the delivery receipts.</p>` };
   const guide = { id: 'receipt-check', title: label, version: 6,
     body: '<h2>Operator check</h2><p>Verify the delivery receipts at 06:20 UTC.</p>' };
   const links = [{ from: source.id, to: guide.id, label }];
   const requests = [{ kind: 'batch_check', text: 'Verify the delivery receipts.' }];
-  for (const [heading, expected] of [['Mailbox checks', false], ['Downstream consumers', true]]) {
-    const pages = [{ ...source, body: source.body.replace('Mailbox checks', heading) }, guide];
+  const cases = [
+    [source.body, true],
+    [source.body.replace('delivery receipts.', 'tracking numbers.'), false],
+    [source.body.replace('Use ', 'For training, use '), false],
+    [source.body.replace('<h2>Mailbox checks', '<h1>Training</h1><h2>Mailbox checks'), false],
+    [source.body.replace('<h2>Mailbox checks', '<p>Environment: staging</p><h2>Mailbox checks'), false],
+    [source.body.replace('Service: spruce-mail', 'Service: velvet-mail.').replace('<h2>Mailbox',
+      '<p>Use spruce-mail as the search label.</p><h2>Mailbox'), false],
+    [source.body.replace('to verify', '<a href="/wiki/pages/9999">second guide</a> to verify'), false],
+    [source.body.replace('Use ', 'See '), false],
+  ];
+  for (const [body, expected] of cases) {
+    const pages = [{ ...source, body }, guide];
     const rows = await compare({ ticket, pages, target: guide.id, requests, links });
     for (const row of rows) {
       assert.equal(row.maxHitsPerQuery, 1);
@@ -334,7 +366,142 @@ test('A01 follows a qualified catalogue relation below the read limit', async ()
       assert.equal(row.outcome, expected ? 'target-read' : 'target-missed');
       const [view] = row.applicability;
       assert.equal(view.documents.some(document => document.page === guide.id &&
-        document.pageVersion === 6 && document.via?.section === heading), expected);
+        document.pageVersion === 6 && document.via?.section === 'Mailbox checks'), expected);
+    }
+  }
+  for (const [href, expected] of [['/wiki/pages/61002', true], ['https://unrelated.atlassian.net/wiki/pages/61002', false]]) {
+    const pages = [{ ...source, body: source.body.replace(label, `<a href="${href}">${label}</a>`) }, guide];
+    const rows = await compare({ ticket, pages, target: guide.id, requests, catalogue: true });
+    for (const row of rows) {
+      assert.equal(row.readsAttempted, expected ? 2 : 1);
+      assert.equal(row.outcome, expected ? 'target-read' : 'target-missed');
+    }
+  }
+  const intermediary = { ...guide, body: guide.body +
+    '<p>Consult <a href="/wiki/pages/61003">The onward guide</a> to verify the delivery receipts.</p>' };
+  const onward = { id: 'onward-receipts', title: 'The onward guide', body: guide.body };
+  const oneHop = await compare({ ticket, pages: [source, intermediary, onward], target: guide.id, requests, links });
+  for (const row of oneHop) {
+    assert.equal(row.readsAttempted, 2);
+    assert.equal(row.outcome, 'target-read');
+    assert.doesNotMatch(JSON.stringify(row), /The onward guide|onward-receipts|61003/);
+  }
+});
+
+test('A01 keeps a rediffusion exception literal and scoped when the nominal priority is zero', async () => {
+  const ticket = { id: 'larch-statements', summary: 'Larch statement delivery', description: [
+    'Service: larch-statements', 'Environment: production',
+    'The nominal delivery slot is under review.',
+  ] };
+  const exception = 'En rediffusion, vérifier le reçu de routage avant de libérer le paquet relancé.';
+  const page = { id: 'larch-delivery', title: 'Statement delivery', version: 8, body:
+    `<p>Service: larch-statements</p><h2>Cadence nominale</h2><p>Consulter le tableau d’exploitation.</p>
+      <h2>Rediffusion après rejet</h2><p>${exception}</p>
+      <h2>Historique</h2><p>En rediffusion, consulter l’ancien registre.</p>
+      <h2>Rediffusion en staging</h2><p>En rediffusion, utiliser le registre de test.</p>` };
+  const rows = await compare({ ticket, pages: [page], target: page.id, requests: [{ kind: 'batch_start' }] });
+  for (const row of rows) {
+    const [document] = row.applicability[0].documents;
+    assert.equal(document.priority, 0);
+    assert.equal(document.condition, null);
+    assert.equal(document.pageVersion, 8);
+    assert.deepEqual(document.exceptions.map(({ quote, section, role }) => ({ quote, section, role })),
+      [{ quote: exception, section: ['Rediffusion après rejet'], role: 'recovery' }]);
+  }
+});
+
+test('A01 qualifies the nominal passive route and the manifest obligation from literal Jira evidence', async () => {
+  const route = '/freight/v3/intake';
+  const cases = [
+    [`La notification du quai est adressée à ${route} avec le numéro de scellé.`, 'Expédition nominale'],
+    [`Le bordereau de chargement accompagne les remises sur ${route}.`, 'Remise au transporteur'],
+    [`Joindre le bordereau au dossier transmis sur ${route}.`, 'Dossier d’expédition'],
+    [`Ouvrir ${route} avant la remise au transporteur.`, 'Réception au quai'],
+  ];
+  for (const [quote, section] of cases) {
+    const ticket = { id: 'elm-freight', summary: 'Elm freight intake', description: [
+      'Service: elm-freight', 'Environment: production', `New endpoint: ${route}`, quote,
+    ] };
+    const page = { id: 'freight-operator', title: 'Freight operator guide', version: 6,
+      body: `<p>Service: elm-freight</p><p>Environment: production</p><h2>${section}</h2><p>${quote}</p>` };
+    const training = { ...page, id: 'freight-training', body: page.body.replace(section, 'Formation interne') };
+    const prohibited = { ...page, id: 'freight-prohibition',
+      body: `<p>Service: elm-freight</p><p>Le bordereau de chargement n’accompagne pas les remises sur ${route}.</p>` };
+    const rows = await compare({ ticket, pages: [training, prohibited, page], target: page.id,
+      requests: [{ kind: 'production' }] });
+    for (const row of rows) {
+      const [view] = row.applicability;
+      assert.equal(view.targetRank, 1);
+      assert.equal(view.question, null);
+      const [document, ...distractors] = view.documents;
+      assert.ok(distractors.every(distractor => distractor.priority === 0));
+      assert.equal(document.pageVersion, 6);
+      assert.deepEqual(document.passage.section, [section]);
+      assert.equal(document.passage.quote, quote);
+      assert.ok(document.jiraQuotes.includes(quote));
+    }
+  }
+});
+
+test('A01 asks B for the same authorized excerpt and published version when a guide is denied or absent', async () => {
+  const route = '/parcel/v3/seal';
+  const ticket = { id: 'beech-parcels', summary: 'Beech parcel seal', description: [
+    'Service: beech-parcels', 'Environment: production', `New endpoint: ${route}`,
+  ] };
+  const visible = { id: 'beech-overview', title: 'Parcel volume overview',
+    body: `<p>Service: beech-parcels</p><p>The dashboard counts requests to ${route}.</p>` };
+  const restricted = { id: 'private-sealing-runbook', title: 'Internal Bluebell Sealing',
+    readProfiles: ['A'], body: `<p>Service: beech-parcels</p><p>Send Bluebell operations through ${route}.</p>` };
+  const requests = [{ kind: 'production' }];
+  const denied = await compare({ ticket, pages: [visible, restricted], target: visible.id, requests });
+  const absent = await compare({ ticket, pages: [visible], target: visible.id, requests });
+  for (const order of orders) {
+    const at = (runs, profile) => runs.find(row => row.searchOrder === order && row.profile === profile).applicability[0];
+    assert.equal(at(denied, 'A').question, null);
+    const view = at(denied, 'B');
+    assert.deepEqual(view, at(absent, 'B'));
+    assert.match(view.question, /applicable authorized excerpt.*its published version/);
+    assert.doesNotMatch(JSON.stringify(view), /Bluebell|private-sealing-runbook|61002/);
+  }
+});
+
+test('A01 measures catalogue access and exact citation rank separately at ten ordinary candidates', async () => {
+  const ticket = { id: 'fir-inventory', summary: 'Fir inventory verification', description: [
+    'Service: fir-inventory', 'Environment: production', 'L’équipe vérifie les preuves de stock.',
+  ] };
+  const label = 'Relevé confidentiel des inventaires';
+  const source = { id: 'fir-overview', title: 'Calendrier des opérations',
+    body: `<p>Service: fir-inventory</p><h2>Pratiques de dépôt</h2>
+      <p>Le bureau tient le ${label} pour la vérification des preuves de stock.</p>` };
+  const citation = 'Les preuves de stock sont vérifiées par dossier.';
+  const guide = { id: 'restricted-inventory-guide', title: label, version: 9, readProfiles: ['A'],
+    body: `<h2>Contrôle quotidien</h2><p>${citation}</p>
+      <p>Consulter <a href="/wiki/pages/9999">Un second guide</a> pour vérifier les preuves de stock.</p>` };
+  const ordinary = Array.from({ length: 9 }, (_, index) => ({
+    id: `fir-monitor-${index}`, title: `Inventaire système ${index}`,
+    body: '<p>Service: fir-inventory</p><p>Rapport de capacité.</p>',
+  }));
+  ordinary.splice(3, 0, source);
+  const links = [{ from: source.id, to: guide.id, label }];
+  const requests = [{ kind: 'batch_check', text: 'Vérifier les preuves de stock.' }];
+  for (const correct of [true, false]) {
+    const published = correct ? guide : { ...guide, body: guide.body.replace(citation, 'Les biens scellés sont comptés.') };
+    const rows = await compare({ ticket, pages: [...ordinary, published], target: guide.id, requests, links });
+    for (const row of rows) {
+      const allowed = row.profile === 'A';
+      const [view] = row.applicability;
+      assert.equal(row.maxHitsPerQuery, 10);
+      assert.equal(row.readsAttempted, 10);
+      assert.equal(row.readablePages, allowed ? 10 : 9);
+      assert.equal(row.coverage.someReadsFailed, !allowed);
+      assert.equal(row.coverage.readBudgetTruncated, true);
+      assert.equal(view.documents.some(document => document.page === guide.id), allowed);
+      const exactRank = view.documents.findIndex(document => document.page === guide.id &&
+        document.pageVersion === 9 && document.passage?.quote === citation &&
+        document.passage.section.join('/') === 'Contrôle quotidien') + 1;
+      assert.equal(exactRank, allowed && correct ? 1 : 0);
+      if (!allowed) assert.doesNotMatch(JSON.stringify(row), /Relevé confidentiel|restricted-inventory-guide|61011/);
+      assert.doesNotMatch(JSON.stringify(row), /Un second guide|9999/);
     }
   }
 });

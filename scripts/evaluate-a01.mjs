@@ -195,7 +195,7 @@ export async function evaluateA01(source, loadLabels) {
   const rows = [];
   for (const searchOrder of orders) {
     rows.push(...await runCalibration(input, null, { compareRanking: true, searchOrder,
-      catalogue: input.links.length > 0, operatorRequests, requests: legacyRequests }));
+      catalogue: true, operatorRequests, requests: legacyRequests }));
   }
   const cases = reviewedCases(await loadLabels(), digest, tickets, pages);
   const byProfile = Object.fromEntries(profiles.map(profile => [profile, initialCounts()]));
