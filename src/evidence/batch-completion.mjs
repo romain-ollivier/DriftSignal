@@ -67,6 +67,16 @@ function completionCondition(text) {
     ? { name, result } : null;
 }
 
+export function matchesBatchCheckRequest(passage, request) {
+  if (passage.role !== 'control' || passage.truncated) return false;
+  const { quote, section, table } = passage;
+  const scope = [...section, table?.columnHeader, table?.rowLabel, quote].filter(Boolean).join(' ');
+  if (NON_NOMINAL_BATCH.test(scope) || CONTEXTUAL.test(scope) || UNCERTAIN_BATCH.test(quote)) return false;
+  const requested = resultTask(request.trim().replace(/\?$/u, ''));
+  const check = timedResultCheck(quote) ?? completionCondition(quote)?.result;
+  return Boolean(requested?.target && check?.action === requested.action && check.target === requested.target);
+}
+
 function batchCompletionProofs(jira) {
   const paragraphs = statementsByLine(jira);
   const statements = paragraphs.flat();
