@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { catalogueReceiptConfig } from '../src/a01/catalogue-receipt.mjs';
+import { catalogueReceiptConfig, catalogueSearchSummary } from '../src/a01/catalogue-receipt.mjs';
 import { profileJiraChange } from '../src/discovery/change-profiler.mjs';
 import { planDiscoveryQueries } from '../src/discovery/query-planner.mjs';
 import { runInvestigation } from '../src/investigation/run-investigation.mjs';
@@ -32,7 +32,7 @@ async function replay(access, enabled = true) {
   const quotes = 'The inventory receipts are verified per shipment.';
   const guide = { id: '7999', title: 'Confidential Pine Handbook' };
   const gateway = {
-    async searchConfluence() { return { siteId, results: ordinary }; },
+    async searchConfluence() { return { siteId, results: access === 'empty' ? [] : ordinary }; },
     async readPage(id, origin) {
       assert.equal(origin, siteId);
       calls.push(id);
@@ -44,9 +44,9 @@ async function replay(access, enabled = true) {
         status: 'current', version: { number: 7 }, body: { storage: { value: body } } };
     },
   };
-  const { report } = await runInvestigation({ issue, profile, plan, gateway, receipt,
+  const { report, retrieval } = await runInvestigation({ issue, profile, plan, gateway, receipt,
     options: { readBudget: 10, ...(receipt && { findRelatedPages: receipt.findRelatedPages }) } });
-  return { report, calls, quotes };
+  return { report, calls, quotes, retrieval, plan, receipt };
 }
 
 test('the receipt displays the verified tenth read at rank one and gives B the same full result for 403 and 404', async () => {
@@ -70,4 +70,24 @@ test('the receipt displays the verified tenth read at rank one and gives B the s
   assert.equal(control.report.catalogueReceipt, undefined);
   assert.equal(control.calls[9], '7009');
   assert.deepEqual(control.report.documents.map(doc => doc.pageId), control.calls);
+});
+
+test('the diagnostic separates received and retained candidates and identifies a complete empty search', async () => {
+  const cql = 'type=page AND text ~ "pine-exports"';
+  const run = await replay('A');
+  const trace = [{ cql, limit: 20, httpStatus: 200, received: 10 }];
+  const summary = catalogueSearchSummary({ ...run, trace });
+  assert.deepEqual(summary, {
+    receiptEnabled: true, planStatus: 'READY', plannedQueries: 1, searches: trace, normalizedHits: 10,
+    ordinaryCandidates: 10, ordinaryRetained: 9, totalRetained: 10, readAttempts: 10, failedReads: 0,
+  });
+  assert.doesNotMatch(JSON.stringify(summary), /7002|7999|Confidential Pine Handbook/);
+
+  const empty = await replay('empty');
+  const emptyTrace = [{ cql, limit: 20, httpStatus: 200, received: 0 }];
+  assert.equal(empty.report.status, 'COMPLETE_WITHIN_BUDGET');
+  assert.deepEqual(catalogueSearchSummary({ ...empty, trace: emptyTrace }), {
+    receiptEnabled: true, planStatus: 'READY', plannedQueries: 1, searches: emptyTrace, normalizedHits: 0,
+    ordinaryCandidates: 0, ordinaryRetained: 0, totalRetained: 0, readAttempts: 0, failedReads: 0,
+  });
 });

@@ -23,7 +23,7 @@ import { createPrivateReviewJournal } from './investigation/review-journal.mjs';
 import { privateReviewStorage } from './investigation/forge-kvs-storage.mjs';
 import { assertViewedSource } from './investigation/viewed-source.mjs';
 import { createForgeRovoTrial } from './rovo/trial-forge.mjs';
-import { catalogueReceiptConfig } from './a01/catalogue-receipt.mjs';
+import { catalogueReceiptConfig, catalogueSearchSummary, isCatalogueReceiptTarget } from './a01/catalogue-receipt.mjs';
 
 const Resolver = ResolverModule.default ?? ResolverModule;
 const resolver = new Resolver();
@@ -71,16 +71,21 @@ const gateway = {
  * Forge-only adapter: Confluence operations run as the invoking user.
  * Every resolver invocation creates its own verified-tenant scope.
  */
-function createForgeB1Gateway({ issue, scoped = false } = {}) {
+function createForgeB1Gateway({ issue, scoped = false, searchTrace } = {}) {
   return createB1Gateway({
     issue: scoped ? undefined : issue,
     async search(baseCql, { limit }) {
       const cql = scoped ? scopedBenchmarkCql(baseCql) : baseCql;
+      const probe = searchTrace && { cql, limit, httpStatus: null, received: null };
+      if (probe) searchTrace.push(probe);
       const response = await api.asUser().requestConfluence(
         route`/wiki/rest/api/search?cql=${cql}&limit=${limit}`,
         { headers: { Accept: 'application/json' } },
       );
-      return requireOk(response, 'B1 Confluence Search');
+      if (probe) probe.httpStatus = response.status;
+      const data = await requireOk(response, 'B1 Confluence Search');
+      if (probe && Array.isArray(data?.results)) probe.received = data.results.length;
+      return data;
     },
     readPage: gateway.readPage,
   });
@@ -141,8 +146,11 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
     const scoped = investigationScope(payload.issueKey, issue);
     const model = process.env.DRIFTSIGNAL_DISCOVERY_MODEL?.trim();
     const environmentType = getAppContext()?.environmentType;
-    const receipt = catalogueReceiptConfig({ environmentType, cloudId: context?.cloudId,
-      issueKey: payload.issueKey, issue, profile, scoped, env: process.env });
+    const target = { environmentType, cloudId: context?.cloudId,
+      issueKey: payload.issueKey, issue, profile, scoped, env: process.env };
+    const receipt = catalogueReceiptConfig(target);
+    const searchTrace = process.env.DRIFTSIGNAL_CATALOGUE_RECEIPT_TRACE === 'true' &&
+      isCatalogueReceiptTarget(target) ? [] : null;
     const assisted = Boolean(!receipt && model && !scoped && environmentType === 'STAGING');
     const basePlan = planDiscoveryQueries(profile, {
       maxCqlQueries: scoped ? LIVE_BENCHMARK.maxCqlCalls : 4,
@@ -156,9 +164,9 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
       },
     })) : null;
     const plan = narrative ? addNarrativeQueries(basePlan, narrative) : basePlan;
-    const { report } = await runInvestigation({
+    const { report, retrieval } = await runInvestigation({
       issue, profile, plan, scoped, narrative, receipt,
-      gateway: createForgeB1Gateway({ issue, scoped }),
+      gateway: createForgeB1Gateway({ issue, scoped, searchTrace }),
       readAncestors: reviewSourceGateway.readAncestors,
       options: {
         maxCqlCalls: scoped ? LIVE_BENCHMARK.maxCqlCalls : 4,
@@ -168,6 +176,11 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
         ...(receipt ? { findRelatedPages: receipt.findRelatedPages } : {}),
       },
     });
+    if (searchTrace) {
+      console.info('A01 catalogue search trace', JSON.stringify(
+        catalogueSearchSummary({ trace: searchTrace, plan, retrieval, receipt }),
+      ));
+    }
     return {
       ok: true,
       data: {

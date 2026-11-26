@@ -2,9 +2,15 @@ import { requestedCheckTask } from './a01-batch-control.mjs';
 import { findRequestedCatalogueLinks } from './a01-catalogue.mjs';
 import { rankA01 } from './rank-a01.mjs';
 
-export function catalogueReceiptConfig({ environmentType, cloudId, issueKey, issue, profile, scoped, env }) {
-  if (environmentType !== 'STAGING' || scoped || !cloudId || cloudId !== env.DRIFTSIGNAL_CATALOGUE_RECEIPT_CLOUD_ID ||
-      issueKey !== env.DRIFTSIGNAL_CATALOGUE_RECEIPT_ISSUE || issue?.key !== issueKey ||
+export function isCatalogueReceiptTarget({ environmentType, cloudId, issueKey, issue, scoped, env }) {
+  return environmentType === 'STAGING' && !scoped && Boolean(cloudId) &&
+    cloudId === env.DRIFTSIGNAL_CATALOGUE_RECEIPT_CLOUD_ID &&
+    issueKey === env.DRIFTSIGNAL_CATALOGUE_RECEIPT_ISSUE && issue?.key === issueKey;
+}
+
+export function catalogueReceiptConfig(target) {
+  const { profile, env } = target;
+  if (!isCatalogueReceiptTarget(target) ||
       profile.context.environment !== 'production') return null;
   const text = env.DRIFTSIGNAL_CATALOGUE_RECEIPT_CHECK?.trim();
   const task = requestedCheckTask(text);
@@ -18,6 +24,22 @@ export function catalogueReceiptConfig({ environmentType, cloudId, issueKey, iss
       service, environment: profile.context.environment, task,
     }),
     service,
+  };
+}
+
+export function catalogueSearchSummary({ trace, plan, retrieval, receipt }) {
+  const ordinary = retrieval.candidates.filter(candidate => candidate.paths.some(path => path.kind === 'cql'));
+  return {
+    receiptEnabled: Boolean(receipt),
+    planStatus: plan.status,
+    plannedQueries: plan.queries.length,
+    searches: trace,
+    normalizedHits: retrieval.coverage.rawHits,
+    ordinaryCandidates: ordinary.length,
+    ordinaryRetained: ordinary.filter(candidate => candidate.selectionRank !== null).length,
+    totalRetained: retrieval.coverage.selectedForRead,
+    readAttempts: retrieval.coverage.fetchedPages + retrieval.coverage.failedReads,
+    failedReads: retrieval.coverage.failedReads,
   };
 }
 
