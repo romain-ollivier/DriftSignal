@@ -14,6 +14,8 @@ const OWNERSHIP = /\b(?:owns|is responsible for|est responsable de)\b/iu;
 const ENVIRONMENT = /\b(?:pre[- ]?prod(?:uction)?|staging|recette|sandbox|development|dev|qa|test environment|production|prod)\b/giu;
 const RECOVERY = /\b(?:rollback|reversal drill|recovery|reprise|retour arri[eè]re)\b/iu;
 const NOT_ACTIVE = /\b(?:do not|never|no longer|ne plus|example only|planned|proposed)\b/iu;
+const SCOPED_BYPASS = /^(?:during|pendant)\s+[^.!?]+?\b(?:may|peut)\s+(?!not\b)[^.!?]+?\b(?:without|sans)\s+\S/iu;
+const PENDING_PRODUCTION_DECISION = /\b(?:approver|signatory|decision[- ]maker|signataire|pilote)\s+(?:still needs to be|has yet to be|doit encore être)\s+(?:confirmed|identified|recorded|confirm[ée]e?|identifi[ée]e?|inscrit(?:e)?)\b/iu;
 const EXCEPTIONS = new Set(['recovery', 'rollback']);
 const ENDPOINT_ROLES = new Map([
   ['production', ['nominal']], ['recovery', ['recovery', 'rollback']], ['history', ['historical']],
@@ -129,14 +131,26 @@ function evaluateDocument(document, source, request) {
   const selected = candidates[0];
   const fallback = passages.find(passage => passage.path === lead?.path) ?? passages[0] ?? null;
   const passage = selected?.passage ?? fallback;
+  const exceptions = selected ? passages.filter(item => EXCEPTIONS.has(item.role) &&
+    (request.kind.startsWith('batch_') || source.routes.some(route => route.pattern.test(item.quote)))) : [];
+  if (request.kind === 'recovery' && services.length === 1 && services[0] === source.service) {
+    // A bounded permission can be cited with a recovery request even when no primary action is qualified.
+    for (const item of passages) {
+      const { environments } = item;
+      const consistentScope = environments.length === 0 ||
+        environments.length === 1 && environments[0] === source.environment;
+      if (consistentScope && item.role === 'unknown' && !NOT_ACTIVE.test(item.quote) && SCOPED_BYPASS.test(item.quote)) {
+        exceptions.push({ ...item, role: 'recovery' });
+      }
+    }
+  }
   return {
     pageId, pageVersion: page.version.number, passage,
     priority: selected?.match.priority ?? 0,
     jiraQuotes: selected ? [...new Set([...source.scope, selected.match.jiraQuote])] : [],
     condition: selected ? { role: passage.role, service: source.service,
       environment: selected.match.environment ?? (request.kind === 'history' ? null : source.environment) } : null,
-    exceptions: selected ? passages.filter(item => EXCEPTIONS.has(item.role) &&
-      (request.kind.startsWith('batch_') || source.routes.some(route => route.pattern.test(item.quote)))) : [],
+    exceptions,
     ...(via && selected ? { via } : {}),
     candidates,
   };
@@ -149,11 +163,15 @@ function rankForRequest(source, request, documents) {
   const distinctInstructions = new Set(plausible.map(({ passage, match }) => `${match.environment ?? ''}\n${passage.quote}`));
   let question = null;
   if (request.kind === 'batch_completion' && !priority) {
-    question = 'Which signal or authoritative check confirms availability for the same batch run or business date?';
+    question = 'Which authoritative evidence confirms that the requested outputs are ready for this same nominal batch execution?';
   }
   if (request.kind === 'production' && distinctInstructions.size > 1) {
     question = source.environment ? `Which published instruction applies to this Jira change in ${source.environment}?`
       : 'Which environment and published instruction apply to this Jira change?';
+  }
+  if (request.kind === 'production' && !priority && source.environment === 'production' &&
+      source.lines.some(line => PENDING_PRODUCTION_DECISION.test(line))) {
+    question = 'Who may perform this step, and for which scope in production, according to the published instruction?';
   }
   return { kind: request.kind, question, documents: ranked.map(({ candidates, ...document }) => document) };
 }

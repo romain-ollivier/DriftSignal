@@ -178,7 +178,7 @@ test('A01 follows independent requests for batch start, downstream control and c
       assert.equal(check.targetRank, 1);
       assert.equal(check.documents[0].passage.role, 'control');
       assert.equal(check.documents[0].exceptions[0].role, 'recovery');
-      assert.match(completion.question, /same batch run or business date/);
+      assert.match(completion.question, /authoritative evidence.*requested outputs.*same nominal batch execution/);
       assert.ok(completion.documents.every(doc => doc.priority === 0 && doc.jiraQuotes.length === 0));
     }
   }
@@ -202,7 +202,7 @@ test('A01 cites a named completion condition only when Jira and the published co
     requests: [{ kind: 'batch_completion', text: invoiceChecks }] });
   for (const row of uncertain) {
     const [view] = row.applicability;
-    assert.match(view.question, /same batch run or business date/);
+    assert.match(view.question, /authoritative evidence.*requested outputs.*same nominal batch execution/);
     assert.ok(view.documents.every(doc => doc.priority === 0 && doc.jiraQuotes.length === 0));
   }
 });
@@ -254,6 +254,87 @@ test('A01 leaves unread candidates unranked at the fixed search and read limits'
       assert.equal(row.outcome, 'target-missed');
       assert.equal(view.targetRank, null);
       assert.ok(view.documents.every(doc => doc.page !== invoiceGuide.id));
+    }
+  }
+});
+
+test('A01 preserves a scoped recovery permission alongside an unqualified primary passage', async () => {
+  const ticket = { id: 'cedar-intake', summary: 'Cedar intake restart', description: [
+    'Service: cedar-intake', 'Environment: production',
+    'Reconcile the signed tally before reopening the intake queue.',
+  ] };
+  const permission = 'During the supervised hold, the operator may inspect the queue without a signed tally.';
+  const guide = { id: 'cedar-intake-guide', title: 'Queue operations', version: 7,
+    body: `<p>Service: cedar-intake</p><h2>Intake queue</h2><p>${permission}</p>` };
+  const sandbox = { ...guide, id: 'cedar-intake-sandbox',
+    body: guide.body.replace('<h2>Intake queue', '<h2>Staging') };
+  const archive = { ...guide, id: 'cedar-intake-archive',
+    body: guide.body.replace('<h2>Intake queue', '<h2>History') };
+  const conditionalProhibition = { ...guide, id: 'cedar-intake-prohibition',
+    body: guide.body.replace('may inspect', 'may not inspect') };
+  const rows = await compare({ ticket, pages: [guide, sandbox, archive, conditionalProhibition], target: guide.id,
+    requests: [{ kind: 'recovery', text: 'Which control applies before reopening intake?' }] });
+  for (const row of rows) {
+    assert.equal(row.readablePages, 4);
+    const [view] = row.applicability;
+    const evidence = view.documents.find(document => document.page === guide.id);
+    assert.equal(evidence.priority, 0);
+    assert.equal(evidence.condition, null);
+    assert.equal(evidence.pageVersion, 7);
+    assert.deepEqual(evidence.exceptions.map(({ quote, section, role }) => ({ quote, section, role })),
+      [{ quote: permission, section: ['Intake queue'], role: 'recovery' }]);
+    assert.ok(view.documents.filter(document => document.page !== guide.id)
+      .every(document => document.exceptions.length === 0));
+  }
+});
+
+test('A01 asks who may perform a production step when Jira records a pending authority decision', async () => {
+  const ticket = { id: 'maple-sealing', summary: 'Maple shipment sealing', description: [
+    'Service: maple-sealing', 'Environment: production',
+    'The authorized signatory still needs to be confirmed.',
+  ] };
+  const page = { id: 'maple-sealing-guide', title: 'Shipment sealing', body:
+    '<p>Service: maple-sealing</p><p>A depot lead can witness the seal for internal shipments.</p>' };
+  const request = { kind: 'production', text: 'Who can approve the seal for an external shipment?' };
+  const resolvedTicket = { ...ticket, description: [...ticket.description.slice(0, 2),
+    'The authorized signatory will be the depot lead, and a training date still needs to be confirmed.'] };
+  for (const [change, expected] of [[ticket, true], [resolvedTicket, false]]) {
+    const rows = await compare({ ticket: change, pages: [page], target: page.id, requests: [request] });
+    for (const row of rows) {
+      assert.equal(row.readablePages, 1);
+      const [view] = row.applicability;
+      assert.equal(view.documents[0].priority, 0);
+      if (expected) {
+        assert.match(view.question, /Who may perform.*which scope in production.*published instruction/);
+      } else {
+        assert.equal(view.question, null);
+      }
+    }
+  }
+});
+
+test('A01 follows a qualified catalogue relation below the read limit', async () => {
+  const ticket = { id: 'spruce-mail', summary: 'Spruce mail schedule', description: [
+    'Service: spruce-mail', 'Environment: production', 'The batch now starts at 05:20 UTC.',
+  ] };
+  const label = 'Delivery receipt checks';
+  const source = { id: 'spruce-map', title: 'Mailbox operations',
+    body: `<p>Service: spruce-mail</p><h2>Mailbox checks</h2><p>Use ${label} to verify deliveries.</p>` };
+  const guide = { id: 'receipt-check', title: label, version: 6,
+    body: '<h2>Operator check</h2><p>Verify the delivery receipts at 06:20 UTC.</p>' };
+  const links = [{ from: source.id, to: guide.id, label }];
+  const requests = [{ kind: 'batch_check', text: 'Verify the delivery receipts.' }];
+  for (const [heading, expected] of [['Mailbox checks', false], ['Downstream consumers', true]]) {
+    const pages = [{ ...source, body: source.body.replace('Mailbox checks', heading) }, guide];
+    const rows = await compare({ ticket, pages, target: guide.id, requests, links });
+    for (const row of rows) {
+      assert.equal(row.maxHitsPerQuery, 1);
+      assert.equal(row.coverage.readBudgetTruncated, false);
+      assert.equal(row.readsAttempted, expected ? 2 : 1);
+      assert.equal(row.outcome, expected ? 'target-read' : 'target-missed');
+      const [view] = row.applicability;
+      assert.equal(view.documents.some(document => document.page === guide.id &&
+        document.pageVersion === 6 && document.via?.section === heading), expected);
     }
   }
 });
