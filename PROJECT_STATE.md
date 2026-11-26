@@ -153,3 +153,23 @@ The frozen A01-IND-1 replay returns **passed**, exit 0. Both JSON SHA-256 values
 There are no remaining observed exception omissions in this corpus. The three exact citations outside the top three in each profile have priority 0. The recovery citation is fourth in fixture order and fifth in rotated order. The history citation is fourth in fixture order. The correction leaves these fallback positions intact. The replay also has zero question mismatches, disclosure findings, budget violations, read-set mismatches, historical promotions and top-three losses relative to the earlier variants. Six private-marker comparisons ran for B. The maximum remains three searches, ten hits per query and ten attempts per comparison. The published Jira implementation, access checks, evaluator and thresholds stayed at the baseline.
 
 Local Node 22.23.5 validation passed 22 focused checks, 238 repository tests, the synthetic benchmark, Lot A ranking comparison, Lot B benchmark and the Custom UI build. Context Mode returned the test summary from 107,832 captured bytes. GitHub CI passed on `0e10075` under Node 22. Keep the changes in calibration pending the existing catalogue review and tenant receipt. [CI run](https://github.com/romain-ollivier/DriftSignal/actions/runs/45786890759)
+
+### A01 catalogue counter-review
+
+Tested `1e681768b1a8332761c83c8073fc9d44dbc56d80` from `53f4d46` under Node 22.23.5. In calibration, explicit environment mentions in the link paragraph and each parent heading must be compatible with the request. For a production request, both `For development only` and `In QA` leave the last slot to the tenth ordinary candidate. A compatible sibling heading can still qualify its own link. The new opt-in retrieval policy gathers qualified relations from the readable primary pages and deduplicates them by site and destination page ID. A single distinct destination can use the slot. Multiple distinct destinations leave it to the ordinary candidate in all three orders. Duplicate citations within one page or across pages produce one attempt, with stable source provenance.
+
+The two behavioral regressions failed on the baseline and passed on the candidate. The nominal control still reads the guide and ranks its exact version, section and excerpt first at ten attempts. The profile B test compares the full calibration response with a denied guide and with an absent guide in all three orders. The responses are identical, record the failed attempt and omit the destination's identity and linked text. Jira still uses the existing single-relation option. The Jira resolver, its permissions, its ranking and the evaluator thresholds were unchanged. [Synthetic regressions](test/a01-ranking.test.mjs)
+
+The frozen A01-IND-1 files retained their SHA-256 values and the evaluator verified their embedded binding. The replay passed with exit 0 and all 54 case projections matched the previous replay. The guide was read in all three orders for each profile and its exact citation ranked first in each. The maximum stayed at ten attempts per comparison. There were zero budget violations, disclosure findings, question mismatches, historical promotions and read-set mismatches.
+
+| Replayed measure | A | B |
+| --- | ---: | ---: |
+| Annotated targets read / expected | 21/21 | 18/18 |
+| Exact exceptions preserved / observed | 18/18 | 15/15 |
+| First-place controls passed | 9/9 | 6/6 |
+| A01 exact citation rank 1 / top 3 | 15 / 18 | 12 / 15 |
+| Exact target citations outside the top 3 | 3 | 3 |
+
+The counter-review diff is reproduced with `git diff 53f4d46 1e68176 -- scripts/a01-catalogue.mjs scripts/calibration-lot-a.mjs src/discovery/retrieval-b1.mjs test/a01-ranking.test.mjs`. The diff contains the environment guard, the calibration wiring, the opt-in last-slot arbitration and the three synthetic regressions. [Counter-review diff](https://github.com/romain-ollivier/DriftSignal/compare/53f4d46...1e68176)
+
+Local validation passed 50 focused checks, all 241 repository tests, the Custom UI build and the synthetic, Lot A ranking and Lot B benchmarks. The three benchmark outputs were byte-identical to the prior validation. Context Mode returned summaries from 109,376 captured test bytes. GitHub CI passed for `1e68176` under Node 22. Keep the new arbitration in calibration pending technical review and the tenant receipt. [CI run](https://github.com/romain-ollivier/DriftSignal/actions/runs/45788348046)
