@@ -92,3 +92,32 @@ To reproduce the focused checks, run `fnm exec --using=22.23.5 node --test test/
 The private rerun still returns exit 1. Observed exception losses went from 15/15 to 12/15 for A and from 12/12 to 9/12 for B. Missing expected questions went from 3/6 to 0/6 for A and from 6/9 to 3/9 for B. Read coverage stayed 18/21 and 15/18. First-place failures stayed 7 and 6. Disclosure findings, historical promotions, read-set mismatches, budget violations and top-three losses relative to earlier variants stayed at zero. These are local simulated results. The changes are confined to the A01 calibration script and authored tests. The annotations, gates and Jira's ranking were unchanged.
 
 Local Node 22.23.5 validation passed 232 tests, the Custom UI build, the synthetic benchmark, the Lot A ranking comparison and the Lot B benchmark. GitHub CI passed on implementation commit `edab5b0` with Node 22, covering tests, the synthetic benchmark and the build. Tenant validation is pending. Keep A01 in calibration. The next checkpoint is to review catalogue qualification, the remaining exceptions and the profile B question, then review the production first-place failures before any Jira panel decision. [CI run](https://github.com/romain-ollivier/DriftSignal/actions/runs/45781814929)
+
+### A01 passage and catalogue review candidate
+
+Replayed the frozen v1 files on `437c8efd9d1277d92a34f13000e31f275e345465`, based on `dab92fd`, under Node 22.23.5. Both input SHA-256 values matched the previous replay and stayed identical after the run. The evaluator verified the embedded source fingerprint. Run `fnm exec --using=22.23.5 npm.cmd run benchmark:a01 -- "$sources" "$annotations"` with the original private files. The verdict is **failed**, exit 1. This is a simulated replay with 27 comparisons per profile across three orders.
+
+| Measure | A | B |
+| --- | ---: | ---: |
+| Attempted reads / usable bodies across all comparisons | 153 / 153 | 147 / 147 |
+| Annotated targets read / expected | 21/21 | 18/18 |
+| `merge` exact citation rank 1 / top 3 | 4 / 9 | 4 / 9 |
+| `evidence` exact citation rank 1 / top 3 | 5 / 10 | 5 / 10 |
+| `request` exact citation rank 1 / top 3 | 5 / 10 | 5 / 10 |
+| `applicability` exact citation rank 1 / top 3 | 15 / 18 | 12 / 15 |
+| Read targets with exact A01 citation below rank 3 | 3 | 3 |
+| First-place controls passed | 9/9 | 6/6 |
+| Exceptions preserved / observed | 6/18 | 6/15 |
+| Expected questions emitted | 6/6 | 9/9 |
+| Unexpected questions | 0 | 0 |
+| Disclosure findings | 0 (no marker checks) | 0 (six marker checks) |
+
+The catalogue guide was read in 3/3 orders per profile. Each comparison used one search, returning five hits for A and four for B, followed by six and five read attempts respectively. The guide's document rank and its exact published citation rank were both 1 in every order for A and B. The exact citation check uses page ID, published version, section and quote. Across the suite, the maxima were three search calls, ten hits per query and ten read attempts for either profile. Budget violations, read-set mismatches, historical promotions, insufficient competition and top-three losses relative to earlier variants stayed at zero.
+
+The A01 changes preserve the scoped rediffusion exception independently of primary priority and qualify the passive nominal instruction, the endpoint-opening instruction and the manifest requirement through literal source evidence. The missing-authority question requests the applicable excerpt and its published version. An authored profile B control compares the complete A01 view when a private source is denied and when it is absent. The batch completion question asks for the log or register, the final milestone and proof that it covers every expected deliverable of the same nominal execution. The authored question checks assert each of these elements and reject a corroborated opening milestone as completion. The independent evaluator continues to score question presence.
+
+The catalogue candidate qualifies a relation from a readable current version using the explicitly declared service, the requested downstream check, compatible published scope and a single internal guide anchor. The tests exercise a neutral title, training in the paragraph and heading, an incompatible environment, the wrong service or check, multiple or cross-site anchors, a denied guide, an onward link and ten ordinary candidates. The full-cap case asserts that the guide read and the exact rank can differ. B spends one attempt on the denied guide and the projection omits the denied identity and link text. The new selector runs in calibration only. The Jira resolver, its `asUser()` gateway, the shared retrieval budget and one-hop logic, ranking used in Jira and the frozen evaluator rules are the same as on `dab92fd`.
+
+Review with `git diff dab92fd 437c8ef -- scripts/a01-catalogue.mjs scripts/a01-batch-control.mjs scripts/calibration-lot-a.mjs scripts/evaluate-a01.mjs`. The technical review should confirm the paragraph and scope checks, same-site verification, failure projection, and the last-slot tradeoff when all ten ordinary candidates can be read. The focused cases are in [A01 regression tests](test/a01-ranking.test.mjs). Review and a tenant receipt are separate checkpoints before any Jira integration decision.
+
+Local Node 22.23.5 validation passed all 20 focused regressions and evaluator controls, 236 repository tests, the synthetic benchmark, Lot A ranking comparison, Lot B benchmark and the Custom UI build. Context Mode returned the summaries from 106,750 bytes of test output. GitHub CI passed on `437c8ef` with Node 22. Live tenant validation is pending. Remaining exceptions total 12 for A and 9 for B, including three newly observable batch exceptions per profile now that the guide is read. The other losses are scoped production exceptions. Three exact citations per profile remain below the top three. Keep A01 in calibration and review these losses and the catalogue candidate before considering Jira integration. [CI run](https://github.com/romain-ollivier/DriftSignal/actions/runs/45784703480)
