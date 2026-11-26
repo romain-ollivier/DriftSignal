@@ -39,11 +39,32 @@ The independent A01 evaluator reuses the four calibration variants under the fix
 ## Work to resume
 
 1. Verify Atlassian access from local Codex and the actual Forge installation before scheduling the staging receipt. The imported A-CAL-1 corpus contains 12 tickets and 40 pages. The earlier read and local replay used account A. Confirm A/B rights, Rovo consent, and the versioned publication loop on staging.
-2. Keep A01 in calibration. Verify the frozen A01-IND-1 files outside the repository, then run `benchmark:a01` and review the exact primary-citation results before considering a panel change. Require first place for Dispatch and the requested batch check in all three orders, at least four credible candidates per tie-breaking scenario, preservation of published exceptions, zero historical passages treated as active on annotated traps, and no loss of a read target passage from the top three. Include phrasing and services outside the authored fixtures. Review pagination, sequencing, latency and error telemetry in their own changes.
+2. Keep A01 in calibration. Review the A01-IND-1 failures below before considering a panel change. Require first place for Dispatch and the requested batch check in all three orders, at least four credible candidates per tie-breaking scenario, preservation of published exceptions, zero historical passages treated as active on annotated traps, and no loss of a read target passage from the top three. Include phrasing and services outside the authored fixtures. Review pagination, sequencing, latency and error telemetry in their own changes.
 3. Complete the Lot B gates and reserved campaign, then validate the ability to generalize. DSSTG-12 still needs a positively qualified Europe replay correction. See [the handoff](docs/local-codex-handoff.md#product-and-release-gates), [A01](docs/discovery-engine-spec-v1.0-amendment-a01.md) and [Lot B](docs/lot-b-assisted-discovery.md).
 
-## A01-IND-1 input verification
+## First independent A01-IND-1 replay
 
-Local check at `f894a69a12caea4fe4d738bda2e363f270d0ee46` under Node 22.23.5. Both frozen v1 JSON filenames were located and both files were readable. The observed source SHA-256 matches the value embedded in the annotations. The consultant's reference digests for the two files are still pending. Local validation passed 229 tests, the synthetic benchmark, the Lot A ranking comparison and the Custom UI build. Context Mode reduced the 51,584 characters of test output to the test summary. These results come from authored fixtures and local builds.
+On 2026-11-26, both frozen v1 JSON files matched the consultant's reference SHA-256 values. The runner also verified the source fingerprint embedded in the annotations. Tested `5f1ad40c38974cc629220640beb3441ebff7860c` under Node 22.23.5 with `npm.cmd run benchmark:a01 -- "$sources" "$annotations"`, passing the private sources and annotations as separate arguments. The verdict was **failed** (exit 1). The replay used simulated search and permissions. The 229 tests, synthetic benchmark, authored Lot A ranking comparison and Custom UI build passed locally.
 
-Next checkpoint is to verify both files against the consultant's digests, then run `npm.cmd run benchmark:a01 -- "$sources" "$annotations"` with separate private files under Node 22. The independent replay has no results for either profile yet. Keep A01 in calibration until the independent scores and the evidence for any ranking or coverage failures have been reviewed.
+Each profile had 27 comparisons over the fixture, reversed and rotated search orders. The four variants shared the same page IDs and versions within each comparison. Both profiles had zero read-set mismatches, budget violations, cases with insufficient credible candidates, and losses from the top three relative to any earlier variant. Observed maxima for both profiles were three queries, ten results per query and ten read attempts, within the respective limits of four, 20 and ten.
+
+| Measure | Profile A | Profile B |
+| --- | ---: | ---: |
+| Targets read / annotated target comparisons | 18/21 | 15/18 |
+| Target not read | 3 | 3 |
+| B1 `merge` exact citation, rank 1 / top 3 | 4 / 9 | 4 / 9 |
+| `evidence` exact citation, rank 1 / top 3 | 5 / 10 | 5 / 10 |
+| `request` exact citation, rank 1 / top 3 | 5 / 10 | 5 / 10 |
+| A01 `applicability` exact citation, rank 1 / top 3 | 7 / 13 | 5 / 10 |
+| Read target with exact A01 citation below rank 3 | 5 | 5 |
+| A01 first-place controls failed | 7/9 | 6/6 |
+| Expected questions absent | 3/6 | 6/9 |
+| Observed exceptions lost | 15/15 | 12/12 |
+| Historical passages promoted to active instructions | 0/15 | 0/15 |
+| Disclosure findings | 0 (no marker checks) | 0 (six marker checks) |
+
+The same batch-check target was unread in all three orders for both profiles. Those runs ended after five reads for A and four for B, below the ten-attempt ceiling. Among read targets, A01 selected the exact page version, section and quote in all 18 A and 15 B comparisons. In A, `merge`, `evidence` and `request` each selected a different passage in three comparisons. In B, all variants selected the exact passage for every read target. Both shared-source pairs had matching reads across their requests in each order and profile. For the pair with a target on both requests, A01 selected both annotated passages in all three orders for both profiles.
+
+The evaluator checks whether a question is present. Each profile produced three of its expected questions, all using the batch availability wording, with no unexpected questions. The emitted wording differed from the frozen wording in all six instances. Semantic equivalence remains for review.
+
+Keep A01 in calibration. The next checkpoint is a technical review of whether the unread batch target was absent from search hits or dropped during selection, why A01 omits the published exceptions, and whether its questions cover the required operator decision. Review the first-place production failures and agree focused regressions before changing ranking or the Jira panel. Keep source excerpts and case-level traces in private storage.
