@@ -10,7 +10,7 @@ import { createPassageReader } from '../src/evidence/investigation-passages.mjs'
 import { jiraDescriptionForEvidence } from '../src/investigation/adf-source-guards.mjs';
 import { rankA01 } from './rank-a01.mjs';
 import { requestedCheckTask } from './a01-batch-control.mjs';
-import { findRequestedCatalogueLink } from './a01-catalogue.mjs';
+import { findRequestedCatalogueLinks } from './a01-catalogue.mjs';
 
 const corpusPath = new URL('../fixtures/lot-a/corpus.json', import.meta.url);
 const annotationsPath = new URL('../test/fixtures/lot-a-annotations.json', import.meta.url);
@@ -188,7 +188,7 @@ export async function runCalibration(corpus, annotations, {
       } : gateway;
       const report = await runB1Retrieval(plan, calibrationGateway, {
         ...budget, now: () => 0, ...(service ? {
-          findRelatedPage: (page, candidate) => findRequestedCatalogueLink(page, candidate, {
+          findRelatedPages: (page, candidate) => findRequestedCatalogueLinks(page, candidate, {
             service, environment: change.context.environment, task,
           }),
         } : {}),

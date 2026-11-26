@@ -8,6 +8,14 @@ import { nominalCheckScope, requestedCheckTask } from './a01-batch-control.mjs';
 const CONTAINERS = new Set(['div', 'section', 'article', 'ac:layout', 'ac:layout-section', 'ac:layout-cell']);
 const INLINE = new Set(['b', 'strong', 'em', 'i', 'span', 'u', 'br']);
 const RELATION = /\b(?:use|follow|consult|maintains?|tient|consulte[rz]?|utilise[rz]?|suivre|renvoie vers|s.appuie sur)\s+(?:(?:the|le|la|ce|cette)\s+)?(?:(?:guide|runbook|proc[ée]dure)\s+)?$/iu;
+const SCOPED_ENVIRONMENT = /\b(?:(?<staging>pr[ée][- ]?prod(?:uction)?|staging|recette)|(?<development>development|dev|d[ée]veloppement|sandbox)|(?<test>qa|quality assurance|test environment|(?:in|for|en|pour)\s+(?:the\s+)?test)|(?<production>prod(?:uction)?))\b/giu;
+
+function compatibleEnvironment(text, environment) {
+  for (const { groups } of text.matchAll(SCOPED_ENVIRONMENT)) {
+    if (!groups[environment]) return false;
+  }
+  return true;
+}
 
 function hidden(node) {
   return node.attrs?.some(({ name, value }) => name === 'hidden' ||
@@ -53,12 +61,12 @@ function internalGuide(anchor, siteId) {
 }
 
 /** Calibration policy for a request-specific relation on an already read, published page. */
-export function findRequestedCatalogueLink(page, { siteId, pageId }, { service, environment, task }) {
+export function findRequestedCatalogueLinks(page, { siteId, pageId }, { service, environment, task }) {
   const version = page.version?.number;
   const body = page.body?.storage?.value;
   if (!service || !task || page.status !== 'current' || String(page.id) !== pageId ||
       !Number.isSafeInteger(version) || version < 1 || typeof body !== 'string' ||
-      Buffer.byteLength(body) > 64_000) return null;
+      Buffer.byteLength(body) > 64_000) return [];
   const description = readPublishedBlocks(body, { includeContext: true }).blocks
     .filter(block => block.kind === 'paragraph').map(block => block.text).join('\n');
   const profile = profileJiraChange({ fields: { description } });
@@ -67,7 +75,7 @@ export function findRequestedCatalogueLink(page, { siteId, pageId }, { service, 
   const conflictingEnvironment = profile.signals.some(signal => signal.family === 'environment' &&
     signal.normalizedValue !== environment);
   if (services.size !== 1 || !services.has(service) || conflictingEnvironment ||
-      !nominalCheckScope(page.title ?? '')) return null;
+      !nominalCheckScope(page.title ?? '')) return [];
 
   const headings = [];
   const links = [];
@@ -89,8 +97,11 @@ export function findRequestedCatalogueLink(page, { siteId, pageId }, { service, 
         const [before, label, after] = parts.text;
         const quote = normalizeEvidenceText(parts.text.join(''));
         const sections = headings.map(({ text }) => text);
-        if (!label.trim() || quote.length > 260 || !nominalCheckScope([...sections, quote].join(' ')) ||
-            containsUnverifiedPageReference([quote, ...sections].join(' ')) || !RELATION.test(before.trimStart())) continue;
+        const scopes = [...sections, quote];
+        const scope = scopes.join(' ');
+        if (!label.trim() || quote.length > 260 || !nominalCheckScope(scope) ||
+            !scopes.every(text => compatibleEnvironment(text, environment)) ||
+            containsUnverifiedPageReference(scope) || !RELATION.test(before.trimStart())) continue;
         const check = linkedCheck(after);
         if (check?.action !== task.action || check.target !== task.target) continue;
         const target = internalGuide(parts.anchor, siteId);
@@ -102,5 +113,5 @@ export function findRequestedCatalogueLink(page, { siteId, pageId }, { service, 
     }
   }
   visit(parseFragment(body).childNodes);
-  return links.length === 1 ? links[0] : null;
+  return links;
 }

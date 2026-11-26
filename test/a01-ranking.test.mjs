@@ -601,3 +601,89 @@ test('A01 measures catalogue access and exact citation rank separately at ten or
     }
   }
 });
+
+const reviewTicket = { id: 'walnut-count', summary: 'Walnut stock count', description: [
+  'Service: walnut-count', 'Environment: production', 'The team verifies the stock receipts.',
+] };
+const reviewRequests = [{ kind: 'batch_check', text: 'Verify the stock receipts.' }];
+const reviewCitation = 'The stock receipts are verified per warehouse.';
+const reviewGuides = ['Control Handbook', 'Secondary Handbook'].map((title, index) => ({
+  id: `stock-guide-${index}`, title, version: 4 + index,
+  body: `<h2>Receipt check</h2><p>${reviewCitation}</p>`,
+}));
+const reviewLink = (index = 0, prefix = '') => `<p>${prefix}Consult <a href="/wiki/pages/${61011 + index}">${reviewGuides[index].title}</a> to verify the stock receipts.</p>`;
+
+function catalogueReviewPages(paragraphs) {
+  return Array.from({ length: 10 }, (_, index) => ({
+    id: `stock-source-${index}`, title: `Warehouse Notes ${index}`,
+    body: '<p>Service: walnut-count</p>' + (paragraphs[index] ?? '<p>See the capacity dashboard.</p>'),
+  }));
+}
+
+function lastOrdinary(row, ordinary) {
+  const position = { fixture: 9, reversed: 0, rotated: 8 }[row.searchOrder];
+  return ordinary[position].id;
+}
+
+test('A01 leaves slot ten to the ordinary candidate for conflicting paragraph and parent heading environments', async () => {
+  for (const mention of ['For development only', 'In QA']) {
+    for (const body of [reviewLink(0, mention + ', '), `<h2>${mention}</h2><h3>Stock</h3>` + reviewLink()]) {
+      const ordinary = catalogueReviewPages({ 3: body });
+      const rows = await compare({ ticket: reviewTicket, pages: [...ordinary, ...reviewGuides], target: reviewGuides[0].id,
+        requests: reviewRequests, catalogue: true });
+      for (const row of rows) {
+        assert.equal(row.maxHitsPerQuery, 10);
+        assert.equal(row.readsAttempted, 10);
+        assert.equal(row.coverage.readBudgetTruncated, false);
+        assert.equal(row.outcome, 'target-missed');
+        assert.equal(row.rankedDocuments.some(doc => doc.page === lastOrdinary(row, ordinary)), true);
+      }
+    }
+  }
+});
+
+test('A01 arbitrates slot ten by distinct catalogue destinations across and within read pages', async () => {
+  for (const [citations, useGuide] of [
+    [{ 3: '<h2>In production</h2>' + reviewLink() }, true],
+    [{ 3: reviewLink(), 5: reviewLink() }, true],
+    [{ 3: reviewLink() + reviewLink() }, true],
+    [{ 3: reviewLink(), 5: reviewLink(1) }, false],
+    [{ 3: reviewLink() + reviewLink(1) }, false],
+    [{ 3: reviewLink(), 5: reviewLink(1, 'In QA, ') }, true],
+    [{ 3: '<h2>In QA</h2><h3>Stock</h3>' + reviewLink(1) + '<h2>In production</h2>' + reviewLink() }, true],
+  ]) {
+    const ordinary = catalogueReviewPages(citations);
+    const rows = await compare({ ticket: reviewTicket, pages: [...ordinary, ...reviewGuides], target: reviewGuides[0].id,
+      requests: reviewRequests, catalogue: true });
+    for (const row of rows) {
+      const [view] = row.applicability;
+      assert.equal(row.maxHitsPerQuery, 10);
+      assert.equal(row.readsAttempted, 10);
+      assert.equal(row.readablePages, 10);
+      assert.equal(row.coverage.readBudgetTruncated, useGuide);
+      assert.equal(row.rankedDocuments.some(doc => doc.page === lastOrdinary(row, ordinary)), !useGuide);
+      assert.equal(view.documents.filter(doc => doc.page.startsWith('stock-guide-')).length, useGuide ? 1 : 0);
+      if (useGuide) {
+        assert.equal(view.targetRank, 1);
+        assert.equal(view.documents[0].passage.quote, reviewCitation);
+        assert.deepEqual(view.documents[0].passage.section, ['Receipt check']);
+        assert.equal(view.documents[0].pageVersion, 4);
+        assert.equal(view.documents[0].via.pageId, '61004');
+      }
+    }
+  }
+});
+
+test('A01 returns the same complete profile B catalogue response for a denied or absent guide', async () => {
+  const ordinary = catalogueReviewPages({ 3: reviewLink(), 5: reviewLink() });
+  const options = { ticket: reviewTicket, target: ordinary[2].id, requests: reviewRequests, catalogue: true };
+  const denied = await compare({ ...options, pages: [...ordinary, { ...reviewGuides[0], readProfiles: ['A'] }] });
+  const absent = await compare({ ...options, pages: ordinary });
+  assert.deepEqual(denied.filter(row => row.profile === 'B'), absent.filter(row => row.profile === 'B'));
+  for (const row of denied.filter(row => row.profile === 'B')) {
+    assert.equal(row.readsAttempted, 10);
+    assert.equal(row.readablePages, 9);
+    assert.equal(row.coverage.someReadsFailed, true);
+    assert.doesNotMatch(JSON.stringify(row), /Control Handbook|stock-guide-0|61011/);
+  }
+});

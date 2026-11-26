@@ -269,17 +269,30 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
     return null;
   }
 
-  const reserveForCatalogue = typeof options.findRelatedPage === 'function' && readBudget > 1;
+  // Calibration can require a unique destination across all readable primary pages.
+  const requireUniqueDestination = typeof options.findRelatedPages === 'function';
+  const reserveForCatalogue = readBudget > 1 && (requireUniqueDestination || typeof options.findRelatedPage === 'function');
   const primary = reserveForCatalogue ? selected.slice(0, readBudget - 1) : selected;
+  const destinations = new Map();
   let link = null;
   for (const candidate of primary) {
     const page = await readCandidate(candidate);
-    if (reserveForCatalogue && page && !link) {
+    if (!reserveForCatalogue || !page) continue;
+    if (requireUniqueDestination) {
+      for (const related of options.findRelatedPages(page, candidate)) {
+        if (related?.sourcePageId !== candidate.pageId || related.siteId !== candidate.siteId ||
+            !validPageId(related.pageId) || String(related.pageId) === candidate.pageId) continue;
+        const key = related.siteId + ':' + related.pageId;
+        const prior = destinations.get(key);
+        if (!prior || related.sourcePageId < prior.sourcePageId) destinations.set(key, related);
+      }
+    } else if (!link) {
       const related = options.findRelatedPage(page, candidate);
       if (related?.sourcePageId === candidate.pageId && related.siteId === candidate.siteId) link = related;
     }
   }
   if (reserveForCatalogue) {
+    if (requireUniqueDestination && destinations.size === 1) link = destinations.values().next().value;
     // One remaining slot can follow a link from a readable catalogue. With
     // no eligible relation, it goes to the next ordinary search candidate.
     const nextSearchHit = selected[readBudget - 1];
