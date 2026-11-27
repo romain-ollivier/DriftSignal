@@ -313,3 +313,22 @@ The semantic review checked all six expected delivery questions and all three ex
 | IND-3, passed | B | 12 | 6/6 | 6 / 6 | 0/3 | 6 | 0 / 3 |
 
 All 120 local simulated comparisons had zero mandatory rank 1 failures, question presence mismatches, historical promotions, comparative top-three losses, read-set mismatches and budget violations. Local Node 22.23.5 checks passed 260 tests, the synthetic, Lot A ranking and Lot B benchmarks and the Custom UI build. Individual traces are private. The changes are enabled in calibration. The original IND-3 failure remains the independent result for the baseline. Use a fresh held-out suite to assess the corrected candidate's generalization.
+
+#### A01 counter-review corrections
+
+Reproduced five failures before editing the calibration code at `9157073`. The validated code is `420f2520d8cfcc12abd8650b259d09fe146c0524`. The diff covers the calibration runner, round and procedure qualification, and five authored regressions outside the frozen bundles. [Code and regression diff](https://github.com/romain-ollivier/DriftSignal/compare/9157073...420f252)
+
+The wrong-round passage previously had positive priority. A catalogue link with the same wrong round previously displaced the tenth ordinary read. Calibration now checks explicit round scope against Jira before following the link and before qualifying the passage. A conflicting catalogue leaves all ten ordinary candidates readable, and a conflicting passage has zero nominal priority. If no applicable control remains, the question asks for a published control or evidence for the expected Jira round. A generic catalogue and a generic applicable passage still qualify. The synthetic tests also confirm explicit agreement and a generic procedure when Jira supplies no round identifier.
+
+Withdrawn instructions in headings, inline text and adjacent explanatory paragraphs now qualify as historical before the routing imperative can qualify as nominal. An exercise instruction stays at zero nominal priority whether its scope appears in a heading or the instruction itself. The current instruction ranks first with no question in all three orders. The isolated exercise permission retains its exact text, restrictions, section and page version, including the replay with zero nominal priority throughout. A withdrawn copy of that permission is excluded.
+
+| Frozen replay | Profile | Comparisons | Targets read / expected | Exact A01 rank 1 / top 3 | Exceptions lost / observed | Question mismatches | Disclosures / marker checks |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| IND-1, passed | A | 27 | 21/21 | 15 / 18 | 0/18 | 0 | 0 / 0 |
+| IND-1, passed | B | 27 | 18/18 | 12 / 15 | 0/15 | 0 | 0 / 6 |
+| IND-2, passed | A | 21 | 18/18 | 16 / 18 | 0/9 | 0 | 0 / 0 |
+| IND-2, passed | B | 21 | 15/15 | 13 / 15 | 0/6 | 0 | 0 / 3 |
+| IND-3, passed | A | 12 | 9/9 | 9 / 9 | 0/6 | 0 | 0 / 0 |
+| IND-3, passed | B | 12 | 6/6 | 6 / 6 | 0/3 | 0 | 0 / 3 |
+
+All 120 local comparisons passed the mandatory first-place, historical, top-three loss, read-set and budget checks. All six frozen JSON hashes matched before and after replay, and the evaluator and thresholds are unchanged. Node 22.23.5 local validation passed 265 tests, the synthetic, Lot A ranking and Lot B benchmarks and the build. The synthetic coverage exercises A and B in fixture, reversed and rotated order. These corrections are enabled only in calibration. Keep A01 there pending a fresh held-out generalization check.
