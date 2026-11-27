@@ -273,3 +273,22 @@ Calibration now recognizes the final milestone only with a matching published ch
 | IND-2, passed | B | 21 | 15/15 | 13 / 15 | 0/6 | 0/6 | 0 | 0 / 3 |
 
 Both replays had zero unread targets, historical promotions, comparative top-three losses, read-set mismatches and budget violations. The four frozen JSON hashes match the pre-change values and the evaluator is unchanged. Eight separate authored regressions reproduced failures on `5aab0f9` and pass on the candidate. Local Node 22.23.5 validation passed 252 tests, the synthetic, Lot A ranking and Lot B benchmarks, and the build. The grammar changes are enabled by the calibration runner. No tenant replay or deployment was performed. Individual traces stay private. IND-2 now serves as a correction replay. Keep A01 in calibration and use a fresh held-out suite to assess generalization.
+
+### A01-IND-3 first frozen replay
+
+Ran the published evaluator from `79f6bb2d00e861340bfef581955d869fbf2c32e5` under Node 22.23.5. The 16 replay modules matched the published Git blobs. Both v1 files in the private A01-IND-3 folder matched the reviewer's SHA-256 values before and after replay. The evaluator returned `failed` with exit code 1.
+
+| Measure | A | B |
+| --- | ---: | ---: |
+| Comparisons | 12 | 12 |
+| Targets read / expected | 6/9 | 3/6 |
+| Exact A01 citation rank 1 / top 3 | 5 / 6 | 2 / 3 |
+| Mandatory rank 1 failures | 4/9 | 4/6 |
+| Exact exceptions lost / observed | 6/6 | 3/3 |
+| Expected questions emitted | 3/3 | 6/6 |
+| Unexpected questions | 3 | 3 |
+| Disclosure findings / explicit marker checks | 0 / 0 | 0 / 3 |
+
+The batch-check target is unread in all three orders for both profiles, with five read attempts per comparison. Each profile also has one production rank 1 failure on a read target. Every read target has its exact citation in the A01 top three. All six unexpected questions occur on production requests. A manual review of the emitted question wording is pending. No historical promotions, read-set mismatches or budget violations were detected in the simulated runs.
+
+Keep A01 in calibration. Use this first replay as the generalization result for this candidate. The next diagnostic should trace the batch guide from the catalogue to the read queue and check whether nominal qualification accounts for the production question, ranking and exception failures. Keep the frozen sources, annotations and case traces private.
