@@ -6,12 +6,14 @@ import { literalPattern, passageRole } from '../evidence/investigation-passages.
 import { readPublishedBlocks } from '../evidence/published-page.mjs';
 import { jiraDescriptionForEvidence } from '../investigation/adf-source-guards.mjs';
 import {
-  checkBeforeAction, citedCheckBeforeAction, citedCheckStatement, citedFinalMilestone, citedRoundMilestone,
-  matchesRoundScope, nominalCheckScope, passiveCheckMatches, passiveCheckTask, preliminaryCheckCondition, supportedTruckIdentifier,
+  batchRoundDeclarations, checkBeforeAction, citedCheckBeforeAction, citedCheckStatement, citedFinalMilestone, citedRoundMilestone,
+  conflictsWithBatchRound, expectedBatchRound, matchesRoundScope, nominalCheckScope, passiveCheckMatches, passiveCheckTask,
+  preliminaryCheckCondition, supportedTruckIdentifier,
 } from './a01-batch-control.mjs';
 import { publishedExceptionScope, scopedExceptionRole } from './a01-exceptions.mjs';
 
 const HISTORICAL = /\b(?:archive of old|past operations windows|before the cutover|(?:evidence|recorded|quoted)\b[^.!?]{0,140}\b(?:19|20)\d{2}\s+(?:incident|outage)|(?:preuve|citation)\b[^.!?]{0,140}\bincident de (?:19|20)\d{2})\b/iu;
+const RETIRED_INSTRUCTION = /\b(?:(?:consigne|instruction|procédure|directive)s?\s+(?:(?:a|ont) été\s+|(?:est|sont)(?: désormais)?\s+)?(?:retir[ée]e?s?|abrog[ée]e?s?|révoqu[ée]e?s?|annul[ée]e?s?)|(?:withdrawn|retired) (?:instruction|procedure)s?|(?:instruction|procedure)s? (?:has been |was |is )?(?:withdrawn|retired))(?=$|[^\p{L}])/iu;
 const ROUTE_ACTION = /^(?:(?:for|in|pour|en)\b[^,.]{1,100},\s*)?(?:send|post|call|use|route|forward|submit|open|envoyer|utiliser|appeler|acheminer|ouvrir)\b/iu;
 const DECLARATIVE_SEND = /\b(?:(?:are|is|must be) (?:sent|routed|submitted|addressed) (?:to|via)|(?:sont|est|doit être|doivent être) (?:envoy[ée]e?s?|achemin[ée]e?s?|adress[ée]e?s?|transmis(?:e?s?)?) (?:à|au|aux|vers|sur|par))\s/iu;
 const MANIFEST_REQUIREMENT = /(?:^(?:attach|joindre)\s+(?:(?:the|le|un)\s+)?(?:manifest|bordereau)\b|\b(?:manifest|bordereau)\b[^.!?]*\b(?:accompagne(?:nt)?|accompanies|must be attached|doit être joint)\b)/iu;
@@ -24,6 +26,8 @@ const ENVIRONMENT = /\b(?:pre[- ]?prod(?:uction)?|staging|recette|sandbox|develo
 const RECOVERY = /\b(?:rollback|reversal drill|recovery|reprise|retour arri[eè]re)\b/iu;
 const NOT_ACTIVE = /\b(?:do not|does not|must not|never|no longer|ne plus|example only|planned|proposed)\b|\b(?:ne\s|n['’])[^.!?]{0,80}\b(?:pas|jamais)\b/iu;
 const EXAMPLE_SCOPE = /\b(?:training|formation|simulation|simulator|simulateur|example|exemple)\b/iu;
+const EXERCISE_SCOPE = /\b(?:essais?|exercices?|exercise|rehearsal|dry run)\b|[-‐‑]école/iu;
+const EXERCISE_INSTRUCTION = /^(?:pour|pendant|lors de|for|during)\s+[^,.!?]{0,70}\b(?:essais?|exercices?|exercise|rehearsal|dry run)\b|\b(?:d[’']essai|d[’']exercice|for testing only|pendant l[’']exercice|during the exercise)\b/iu;
 const SCOPED_BYPASS = /^(?:during|pendant)\s+[^.!?]+?\b(?:may|peut)\s+(?!not\b)[^.!?]+?\b(?:without|sans)\s+\S/iu;
 const REDIFFUSION = /\b(?:rediffusion|replay)\b/iu;
 const SCOPED_PREFIX = /^(?:for|during|in|when|pour|pendant|en|lors de)\b/iu;
@@ -49,10 +53,17 @@ function environmentOf(value) {
   return 'staging';
 }
 
-function historicalPrelude(block, previous) {
+function historicalPrelude(block, previous, calibration) {
   if (!previous || previous.text.length > 260 || previous.section.join('\n') !== block.section.join('\n') ||
       (block.kind !== 'note' && !previous.text.endsWith(':'))) return null;
-  return HISTORICAL.test(previous.text) ? previous.text : null;
+  return HISTORICAL.test(previous.text) || calibration && RETIRED_INSTRUCTION.test(previous.text) ? previous.text : null;
+}
+
+function retirementPostscript(block, following) {
+  if (block.kind !== 'paragraph' || following?.kind !== 'paragraph' || following.text.length > 260 ||
+      block.section.join('\n') !== following.section.join('\n')) return null;
+  return /^(?:cette (?:consigne|instruction|procédure)|this (?:instruction|procedure))\s+/iu.test(following.text) &&
+    RETIRED_INSTRUCTION.test(following.text) ? following.text : null;
 }
 
 function operationalScope({ section, table }) {
@@ -73,12 +84,14 @@ function routeInstruction(quote, calibration) {
 
 function roleFor(block, contextQuote, calibration) {
   const base = passageRole(block);
-  if (base === 'historical' || HISTORICAL.test(block.text) || contextQuote) return 'historical';
+  const scope = operationalScope(block);
+  if (base === 'historical' || HISTORICAL.test(block.text) || contextQuote ||
+      calibration && (RETIRED_INSTRUCTION.test(scope) || RETIRED_INSTRUCTION.test(block.text))) return 'historical';
   if (EXCEPTIONS.has(base)) return base;
   if (block.kind === 'note' || NOT_ACTIVE.test(block.text)) return 'unknown';
-  const scope = operationalScope(block);
   if (EXAMPLE_SCOPE.test(scope + ' ' + block.text)) return 'unknown';
   if (rediffusionScope({ ...block, quote: block.text })) return 'recovery';
+  if (calibration && (EXERCISE_SCOPE.test(scope) || EXERCISE_INSTRUCTION.test(block.text))) return 'unknown';
   if (clockValues(block.text).some(clock => clock.utc && START.test(block.text.slice(0, clock.offset)))) return 'schedule';
   if (routeInstruction(block.text, calibration && nominalCheckScope(`${scope} ${block.text}`))) return 'nominal';
   if (nominalCheckScope(scope) && (passiveCheckTask(block.text) || calibration && checkBeforeAction(block.text))) return 'control';
@@ -96,12 +109,15 @@ function readBlocks(document, calibration) {
   return {
     services,
     exceptionScopes,
+    declaredRounds: calibration ? batchRoundDeclarations(blocks.filter(block => block.kind === 'paragraph' &&
+      block.section.length === 0).map(block => block.text).join('\n')) : [],
     passages: blocks.flatMap((block, index) => {
       if (block.kind === 'heading' || block.table?.isHeader ||
           block.text.length > 260 || /^(?:service(?: id)?|env(?:ironment)?)\s*:/iu.test(block.text)) return [];
       const { text: quote, section, table, path } = block;
       const previous = blocks[index - 1];
-      const contextQuote = historicalPrelude(block, previous);
+      const contextQuote = historicalPrelude(block, previous, calibration) ??
+        (calibration ? retirementPostscript(block, blocks[index + 1]) : null);
       const scope = [quote, ...section, table?.columnHeader, table?.rowLabel].filter(Boolean).join(' ');
       const scopedEnvironments = [...scope.matchAll(ENVIRONMENT)].map(match => environmentOf(match[0]));
       const role = roleFor(block, contextQuote, calibration);
@@ -139,7 +155,7 @@ function sameServiceAs({ services, via }, service) {
     services.length === 0 && via?.service === service);
 }
 
-function applicable(passage, { services, page }, sameService, source, request) {
+function applicable(passage, { services, page, declaredRounds }, sameService, source, request) {
   const { kind, text } = request;
   const { quote, role, environments } = passage;
   if (services.length && !sameService) return null;
@@ -167,13 +183,15 @@ function applicable(passage, { services, page }, sameService, source, request) {
     if (!jiraQuote && source.calibration) jiraQuote = citedFinalMilestone(source.lines, passage, text);
   }
   if (kind === 'batch_check') {
-    if (source.calibration && !matchesRoundScope(passage, page.title)) return null;
+    if (source.calibration && !matchesRoundScope(passage, { title: page.title,
+      expectedRound: source.batchRound, declaredRounds })) return null;
     if (matchesBatchCheckRequest(passage, text)) {
       jiraQuote = source.start ?? citedBatchCondition(source.description, passage, text);
       if (!jiraQuote && source.calibration) jiraQuote = citedRoundMilestone(source.lines, passage, text);
     }
     if (!jiraQuote && passiveCheckMatches(quote, text)) jiraQuote = citedCheckStatement(source.lines, text);
     if (!jiraQuote && source.calibration) jiraQuote = citedCheckBeforeAction(source.lines, passage, text);
+    if (source.calibration && conflictsWithBatchRound(source.batchRound, [jiraQuote])) return null;
   }
   return jiraQuote ? { priority: 1, jiraQuote, environment } : null;
 }
@@ -236,6 +254,9 @@ function rankForRequest(source, request, documents) {
   const plausible = ranked.flatMap(doc => doc.candidates.filter(entry => entry.match.priority === priority));
   const distinctInstructions = new Set(plausible.map(({ passage, match }) => `${match.environment ?? ''}\n${passage.quote}`));
   let question = null;
+  if (source.calibration && request.kind === 'batch_check' && !priority && source.batchRound) {
+    question = `Which published control or evidence applies to the expected round ${source.batchRound}?`;
+  }
   if (request.kind === 'batch_completion' && !priority) {
     question = source.calibration
       ? 'Which log or register records the final completion milestone, what is the exact identifier of the nominal batch execution, and what evidence confirms that every expected deliverable belongs to that execution?'
@@ -265,6 +286,7 @@ function rankForRequest(source, request, documents) {
 export function rankA01({ issue, profile, requests, documents, calibration = false }) {
   if (!requests.length) return [];
   const source = { ...jiraEvidence(issue, profile), calibration };
+  if (calibration) source.batchRound = expectedBatchRound(source.description);
   const prepared = documents.map(document => ({ ...document, ...readBlocks(document, calibration) }));
   return requests.map(request => rankForRequest(source, request, prepared));
 }

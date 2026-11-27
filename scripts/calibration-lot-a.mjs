@@ -9,7 +9,7 @@ import { hasDeclaredBatchStart, matchesBatchCheckRequest } from '../src/evidence
 import { createPassageReader } from '../src/evidence/investigation-passages.mjs';
 import { jiraDescriptionForEvidence } from '../src/investigation/adf-source-guards.mjs';
 import { rankA01 } from '../src/a01/rank-a01.mjs';
-import { requestedCheckTask } from '../src/a01/a01-batch-control.mjs';
+import { expectedBatchRound, requestedCheckTask } from '../src/a01/a01-batch-control.mjs';
 import { findRequestedCatalogueLinks } from '../src/a01/a01-catalogue.mjs';
 
 const corpusPath = new URL('../fixtures/lot-a/corpus.json', import.meta.url);
@@ -173,6 +173,7 @@ export async function runCalibration(corpus, annotations, {
       const checks = ticketRequests.filter(request => request.kind === 'batch_check');
       const task = checks.length === 1 ? requestedCheckTask(checks[0].text) : null;
       const service = catalogue && task ? explicitService(change) : null;
+      const expectedRound = service ? expectedBatchRound(jiraDescriptionForEvidence(issue)) : null;
       const plan = planDiscoveryQueries(change, {
         maxCqlQueries: budget.maxCqlCalls,
         maxDirectLinks: 0,
@@ -189,7 +190,7 @@ export async function runCalibration(corpus, annotations, {
       const report = await runB1Retrieval(plan, calibrationGateway, {
         ...budget, now: () => 0, ...(service ? {
           findRelatedPages: (page, candidate) => findRequestedCatalogueLinks(page, candidate, {
-            service, environment: change.context.environment, task, calibration: true,
+            service, environment: change.context.environment, task, calibration: true, expectedRound,
           }),
         } : {}),
       });

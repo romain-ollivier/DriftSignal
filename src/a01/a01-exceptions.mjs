@@ -18,6 +18,8 @@ const ISOLATED_REHEARSAL = /^(?:for|during) an? isolated [^,]*\brehearsal\b[^,]*
 const BLANK_FIELD_PERMISSION = /\b(?:may (?:remain|be left) blank|peut rester vierge)\b/iu;
 const BENCH_ONLY_PERMISSION = /\bseul(?:e|es|s)?\s+les\b[^.!?]*\bdu banc\b[^.!?]*\bpeuvent encore\b[^.!?]*\bpendant\s+(?:le|la)\s+contr[ôo]le\b/iu;
 const SCHOOL_WITHDRAWAL_PERMISSION = /^(?:le|la)\s+\p{L}+[-‐‑]école\s+(?:conserve|garde|maintient)\s+[^.!?]*\bpour les retraits fictifs\.\s+aucun\b[^.!?]*\bclients?\b[^.!?]*\b(?:n[’'](?:y )?est (?:ouvert|accepté|autorisé|admis)|ne (?:doit|peut) (?:y )?(?:passer|entrer|être admis))[.!]?$/iu;
+const ISOLATED_EXERCISE_PERMISSION = /^(?:(?:pendant|pour) (?:un|cet) exercice isolé,\s+seul(?:e|es|s)?\s+[^.!?]+\bpeuvent\b|(?:during|for) (?:an|this) isolated exercise,\s+only\s+[^.!?]+\bmay\b)/iu;
+const PRODUCTION_PROHIBITION = /^(?:aucun(?:e)?\s+[^.!?]*\b(?:clients?|production)\b[^.!?]*(?:n[’'](?:y )?est autorisé|ne (?:doit|peut)\b)|no\s+[^.!?]*\b(?:customer|production)\b[^.!?]*\b(?:is allowed|may enter)\b)/iu;
 
 export function publishedExceptionScope(block, context, calibration, active) {
   const { kind, table, text } = block;
@@ -38,6 +40,12 @@ export function publishedExceptionScope(block, context, calibration, active) {
   if (calibration && ISOLATED_FALLBACK.test(text) && ROUTE_PERMISSION.test(text)) return 'rehearsal';
   if (calibration && ISOLATED_REHEARSAL.test(text) && BLANK_FIELD_PERMISSION.test(text)) return 'rehearsal_waiver';
   if (calibration && /\bbanc\b/iu.test(context) && BENCH_ONLY_PERMISSION.test(text)) return 'rehearsal';
+  if (calibration) {
+    const [permission, ...restrictions] = text.split(/(?<=[.!?])\s+/u);
+    if (ISOLATED_EXERCISE_PERMISSION.test(permission) && restrictions.every(clause => PRODUCTION_PROHIBITION.test(clause))) {
+      return 'rehearsal';
+    }
+  }
   return null;
 }
 

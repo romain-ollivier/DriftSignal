@@ -69,6 +69,128 @@ const roundQuote = 'Comparer les relevés de pesée à 05:10 UTC.';
 const roundGuide = { id: 'scale-handbook', title: 'Manuel de bascule', version: 7,
   body: `<h2>Clôture</h2><p>${roundQuote}</p>` };
 
+const expectedRoundTicket = { id: 'cedar-route-check', summary: 'Cedar load reconciliation', description: [
+  'Service: cedar-round', 'Environment: production', 'Tournée courante : RT-413.', 'The batch starts at 06:25 UTC.',
+] };
+const expectedRoundRequest = { kind: 'batch_check', text: 'Comparer les relevés de chargement.' };
+const genericRoundCheck = { id: 'cedar-current', title: 'Contrôle de chargement', version: 5, body:
+  '<p>Service: cedar-round</p><h2>Mode opératoire</h2><p>Comparer les relevés de chargement à 05:10 UTC.</p>' };
+const otherRoundCheck = { ...genericRoundCheck, id: 'cedar-previous', title: 'Contrôle du dépôt', body:
+  '<p>Service: cedar-round</p><h2>Mode opératoire</h2><p>Comparer les relevés de chargement à 05:10 UTC pour la tournée RT-412.</p>' };
+
+test('A01 excludes an explicit wrong-round passage and keeps a generic check usable', async () => {
+  const genericOnlyTicket = { ...expectedRoundTicket, description: expectedRoundTicket.description.filter(line => !line.includes('RT-413')) };
+  const run = (ticket, pages) => compare({ ticket, pages, target: pages.at(-1).id, requests: [expectedRoundRequest] });
+  for (const row of await run(expectedRoundTicket, [otherRoundCheck, genericRoundCheck])) {
+    const [view] = row.applicability;
+    assert.equal(view.documents.find(doc => doc.page === otherRoundCheck.id).priority, 0);
+    assert.equal(view.documents[0].page, genericRoundCheck.id);
+    assert.equal(view.documents[0].priority, 1);
+    assert.equal(view.question, null);
+  }
+  for (const [ticket, page] of [
+    [genericOnlyTicket, genericRoundCheck],
+    [expectedRoundTicket, { ...otherRoundCheck, body: otherRoundCheck.body.replace('RT-412', 'RT-413') }],
+  ]) {
+    for (const row of await run(ticket, [page])) {
+      assert.equal(row.applicability[0].documents.find(doc => doc.page === page.id).priority, 1);
+      assert.equal(row.applicability[0].question, null);
+    }
+  }
+});
+
+test('A01 asks for published evidence when the expected round has no applicable control', async () => {
+  for (const row of await compare({ ticket: expectedRoundTicket, pages: [otherRoundCheck], target: otherRoundCheck.id,
+    requests: [expectedRoundRequest] })) {
+    const [view] = row.applicability;
+    assert.match(view.question, /published.*(?:control|evidence).*RT-413/i);
+    assert.equal(view.documents[0].priority, 0);
+    assert.doesNotMatch(view.question, /RT-412/i);
+  }
+});
+
+test('A01 preserves the tenth ordinary read when the catalogue is for another explicit round', async () => {
+  const label = 'Manuel du quai';
+  const catalogue = { id: 'cedar-index', title: 'Index de quai', body:
+    `<p>Service: cedar-round</p><h2>Tournée RT-412</h2><p>Consulter le ${label} pour comparer les relevés de chargement.</p>` };
+  const guide = { id: 'cedar-linked', title: 'Manuel du quai', body:
+    '<p>Comparer les relevés de chargement à 05:30 UTC.</p>' };
+  const witnesses = Array.from({ length: 9 }, (_, index) => ({
+    id: `cedar-meter-${index}`, title: `Indicateurs ${index}`,
+    body: '<p>Service: cedar-round</p><p>Rapport de capacité.</p>',
+  }));
+  const ordinary = witnesses.toSpliced(3, 0, catalogue);
+  const run = index => compare({ ticket: expectedRoundTicket,
+    pages: [...ordinary.map(page => page.id === catalogue.id ? index : page), guide],
+    target: guide.id, requests: [expectedRoundRequest], links: [{ from: index.id, to: guide.id, label }] });
+  for (const index of [
+    catalogue,
+    { ...catalogue, title: 'Index de quai RT-412', body: catalogue.body.replace('<h2>Tournée RT-412</h2>', '') },
+    { ...catalogue, body: catalogue.body.replace('<h2>Tournée RT-412</h2>', '<p>Tournée : RT-412.</p>') },
+    { ...catalogue, body: catalogue.body.replace('<h2>Tournée RT-412</h2>', '<p>Ce catalogue couvre la tournée RT‑412.</p>') },
+  ]) {
+    for (const row of await run(index)) {
+      assert.equal(row.readsAttempted, 10);
+      const [view] = row.applicability;
+      assert.deepEqual(view.documents.map(doc => doc.page).sort(), ordinary.map(page => page.id).sort());
+      assert.equal(row.coverage.readBudgetTruncated, false);
+      assert.match(view.question, /published.*(?:control|evidence).*RT-413/i);
+    }
+  }
+  for (const row of await run({ ...catalogue, body: catalogue.body.replace('<h2>Tournée RT-412</h2>', '') })) {
+    assert.equal(row.readsAttempted, 10);
+    assert.equal(row.outcome, 'target-read');
+    assert.equal(row.applicability[0].documents[0].page, guide.id);
+    assert.equal(row.applicability[0].documents[0].priority, 1);
+  }
+});
+
+test('A01 checks withdrawn scope before a routing imperative and ranks the current instruction first', async () => {
+  const page = (id, body) => ({ id, title: id, body: `<p>Service: waybill-edge</p><p>Environment: production</p>${body}` });
+  const current = page('dispatch-current', `<h2>Poste actuel</h2><p>Envoyer les fiches courantes à ${newRoute}.</p>`);
+  const withdrawn = [
+    page('dispatch-withdrawn-heading', `<h2>Consigne retirée</h2><p>Envoyer les anciennes étiquettes à ${oldRoute}.</p>`),
+    page('dispatch-withdrawn-inline', `<p>Envoyer les anciens avis à ${oldRoute}. Cette consigne a été retirée du poste.</p>`),
+    page('dispatch-withdrawn-prelude', `<p>Procédure retirée du registre :</p><p>Envoyer les anciennes fiches à ${oldRoute}.</p>`),
+    page('dispatch-withdrawn-postscript', `<p>Envoyer les fiches de retour à ${oldRoute}.</p><p>Cette consigne est retirée.</p>`),
+  ];
+  for (const row of await compare({ ticket: dispatch, pages: [...withdrawn, current], target: current.id,
+    requests: [{ kind: 'production' }] })) {
+    const [view] = row.applicability;
+    assert.equal(view.documents[0].page, current.id);
+    assert.ok(view.documents[0].priority > 0);
+    for (const doc of view.documents.slice(1)) assert.equal(doc.priority, 0);
+    assert.equal(view.question, null);
+  }
+});
+
+test('A01 keeps exercise routing at priority zero and retains its exact permission even without a nominal instruction', async () => {
+  const permission = `Pendant un exercice isolé, seuls les opérateurs habilités peuvent appeler ${oldRoute} pendant la fenêtre de répétition. Aucun traitement client n’est autorisé.`;
+  const drill = { id: 'exercise-permission', title: 'Consignes du quai', version: 12, body:
+    `<p>Service: waybill-edge</p><h2>Essai de bascule</h2><p>Envoyer les fiches fictives à ${oldRoute}.</p><p>${permission}</p><h2>Consigne retirée</h2><p>${permission}</p>` };
+  const exercisePrefix = { id: 'inline-exercise', title: 'Avis au poste', body:
+    `<p>Service: waybill-edge</p><p>Pour l’exercice de bascule, envoyer les fiches fictives à ${oldRoute}.</p><p>Envoyer les accusés à ${oldRoute} pendant l’exercice.</p>` };
+  const current = productionGuide(newRoute);
+  for (const hasNominal of [true, false]) {
+    const pages = hasNominal ? [drill, exercisePrefix, current] : [drill, exercisePrefix];
+    for (const row of await compare({ ticket: dispatch, pages, target: drill.id, requests: [{ kind: 'production' }] })) {
+      const [view] = row.applicability;
+      if (hasNominal) {
+        assert.equal(view.documents[0].page, current.id);
+        assert.ok(view.documents[0].priority > 0);
+        assert.equal(view.question, null);
+      } else {
+        assert.ok(view.documents.every(doc => doc.priority === 0));
+      }
+      assert.equal(view.documents.find(doc => doc.page === exercisePrefix.id).priority, 0);
+      const document = view.documents.find(doc => doc.page === drill.id);
+      assert.equal(document.priority, 0);
+      assert.equal(document.pageVersion, 12);
+      assert.deepEqual(document.exceptions.map(item => [item.quote, item.section]), [[permission, ['Essai de bascule']]]);
+    }
+  }
+});
+
 test('A01 qualifies a French catalogue procedure for the exact requested comparison', async () => {
   const label = 'Manuel de bascule';
   const relation = `La cellule suit la procédure ${label} pour comparer les relevés de pesée.`;

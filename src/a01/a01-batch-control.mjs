@@ -5,6 +5,9 @@ const UNSCOPED = /\b(?:staging|sandbox|training|simulation|simulator|test enviro
 const ARTICLES = /^(?:the|les?|la|des|du)\s+/iu;
 const CURRENT_ROUND = /\b(?:même tournée|tournée (?:courante|en cours)|(?:the )?(?:same|current) (?:delivery )?round)\b/iu;
 const OTHER_ROUND = /\b(?:(?:autre|précédente|différente) tournée|tournée (?:précédente|différente)|(?:another|previous|different) (?:delivery )?round)\b/iu;
+const BATCH_ROUND_IDENTIFIER = /\bRT[-\u2010-\u2013]\d+\b/giu;
+const ROUND_DECLARATION = /^(?:tournée(?: courante| attendue| nominale)?|(?:(?:current|expected|nominal) )?(?:delivery )?round)\s*[:=]/iu;
+const ROUND_SCOPE_STATEMENT = /^(?:(?:ce (?:catalogue|guide)|cette (?:page|procédure)) (?:couvre|concerne|s[’']applique à) la tournée|this (?:catalogue|guide|page|procedure) (?:covers|applies to) (?:the )?(?:delivery )?round)\s+/iu;
 const PRELIMINARY_RECORD = /\b(?:provisoires?|aperçu|à titre indicatif|preliminary|provisional|preview|first pass)\b/iu;
 const RECORDED_MILESTONE = /\b(?:autoris[ée]e?|recevable|valide)\s+apr[eè]s\s+(?:(?:la|le)\s+|l[’'])?(?:inscription|enregistrement|consignation|réception|dépôt|saisie|publication)\s+(?:du|d[’']un)\s+(?:bordereau|registre)\b/iu;
 const ROUND_ID = /\b(?:identifiant|numéro)\s+de la tournée\b/iu;
@@ -41,9 +44,31 @@ function nominalPassageScope({ section, table, quote }) {
   return nominalCheckScope([...section, table?.columnHeader, table?.rowLabel, quote].filter(Boolean).join(' '));
 }
 
-export function matchesRoundScope({ section, table, quote }, title) {
-  return ![title, ...section, table?.columnHeader, table?.rowLabel, quote]
-    .some(text => PRELIMINARY_RECORD.test(text) || OTHER_ROUND.test(text));
+function batchRoundIdentifiers(text) {
+  return [...new Set([...text.matchAll(BATCH_ROUND_IDENTIFIER)].map(([id]) =>
+    id.toUpperCase().replace(/[\u2010-\u2013]/gu, '-')))];
+}
+
+export function batchRoundDeclarations(text) {
+  return batchRoundIdentifiers(text.split(/\r?\n/u).map(line => line.trim())
+    .filter(line => ROUND_DECLARATION.test(line) || ROUND_SCOPE_STATEMENT.test(line)).join('\n'));
+}
+
+export function expectedBatchRound(description) {
+  const declared = batchRoundDeclarations(description);
+  const scope = description.split(/\r?\n|(?<=[.!?])\s+/u).filter(statement => !OTHER_ROUND.test(statement));
+  const rounds = declared.length ? declared : batchRoundIdentifiers(scope.join('\n'));
+  return rounds.length === 1 ? rounds[0] : null;
+}
+
+export function conflictsWithBatchRound(expected, scope) {
+  return Boolean(expected && batchRoundIdentifiers(scope.filter(Boolean).join('\n')).some(id => id !== expected));
+}
+
+export function matchesRoundScope({ section, table, quote }, { title, expectedRound, declaredRounds = [] } = {}) {
+  const scope = [title, ...section, table?.columnHeader, table?.rowLabel, quote];
+  return !scope.some(text => PRELIMINARY_RECORD.test(text) || OTHER_ROUND.test(text)) &&
+    !conflictsWithBatchRound(expectedRound, [...scope, ...declaredRounds]);
 }
 
 export function citedRoundMilestone(lines, passage, request) {

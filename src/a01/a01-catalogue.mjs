@@ -3,7 +3,7 @@ import { profileJiraChange } from '../discovery/change-profiler.mjs';
 import { resolveDirectPage } from '../discovery/confluence-cql.mjs';
 import { normalizeEvidenceText, readPublishedBlocks } from '../evidence/published-page.mjs';
 import { containsUnverifiedPageReference } from '../investigation/adf-source-guards.mjs';
-import { checkBeforeAction, nominalCheckScope, requestedCheckTask } from './a01-batch-control.mjs';
+import { batchRoundDeclarations, checkBeforeAction, conflictsWithBatchRound, nominalCheckScope, requestedCheckTask } from './a01-batch-control.mjs';
 
 const CONTAINERS = new Set(['div', 'section', 'article', 'ac:layout', 'ac:layout-section', 'ac:layout-cell']);
 const INLINE = new Set(['b', 'strong', 'em', 'i', 'span', 'u', 'br']);
@@ -63,14 +63,14 @@ function internalGuide(anchor, siteId) {
 }
 
 /** Calibration policy for a request-specific relation on an already read, published page. */
-export function findRequestedCatalogueLinks(page, { siteId, pageId }, { service, environment, task, calibration }) {
+export function findRequestedCatalogueLinks(page, { siteId, pageId }, { service, environment, task, calibration, expectedRound }) {
   const version = page.version?.number;
   const body = page.body?.storage?.value;
   if (!service || !task || page.status !== 'current' || String(page.id) !== pageId ||
       !Number.isSafeInteger(version) || version < 1 || typeof body !== 'string' ||
       Buffer.byteLength(body) > 64_000) return [];
-  const description = readPublishedBlocks(body, { includeContext: true }).blocks
-    .filter(block => block.kind === 'paragraph').map(block => block.text).join('\n');
+  const paragraphs = readPublishedBlocks(body, { includeContext: true }).blocks.filter(block => block.kind === 'paragraph');
+  const description = paragraphs.map(block => block.text).join('\n');
   const profile = profileJiraChange({ fields: { description } });
   const services = new Set(profile.signals.filter(signal => signal.family === 'service_identity')
     .map(signal => signal.normalizedValue));
@@ -78,6 +78,8 @@ export function findRequestedCatalogueLinks(page, { siteId, pageId }, { service,
     signal.normalizedValue !== environment);
   if (services.size !== 1 || !services.has(service) || conflictingEnvironment ||
       !nominalCheckScope(page.title ?? '')) return [];
+  if (calibration && expectedRound && conflictsWithBatchRound(expectedRound, [page.title,
+    ...batchRoundDeclarations(paragraphs.filter(block => block.section.length === 0).map(block => block.text).join('\n'))])) return [];
 
   const headings = [];
   const links = [];
@@ -103,6 +105,7 @@ export function findRequestedCatalogueLinks(page, { siteId, pageId }, { service,
         const scope = scopes.join(' ');
         if (!label.trim() || quote.length > 260 || !nominalCheckScope(scope) ||
             !scopes.every(text => compatibleEnvironment(text, environment)) ||
+            calibration && conflictsWithBatchRound(expectedRound, scopes) ||
             containsUnverifiedPageReference(scope) ||
             !(RELATION.test(before.trimStart()) || calibration && FOLLOWS_PROCEDURE.test(before))) continue;
         const check = linkedCheck(after, calibration);
