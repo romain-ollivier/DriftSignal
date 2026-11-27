@@ -6,8 +6,8 @@ import { literalPattern, passageRole } from '../evidence/investigation-passages.
 import { readPublishedBlocks } from '../evidence/published-page.mjs';
 import { jiraDescriptionForEvidence } from '../investigation/adf-source-guards.mjs';
 import {
-  checkBeforeAction, citedCheckBeforeAction, citedCheckStatement, citedFinalMilestone, nominalCheckScope,
-  passiveCheckMatches, passiveCheckTask, preliminaryCheckCondition,
+  checkBeforeAction, citedCheckBeforeAction, citedCheckStatement, citedFinalMilestone, citedRoundMilestone,
+  matchesRoundScope, nominalCheckScope, passiveCheckMatches, passiveCheckTask, preliminaryCheckCondition, supportedTruckIdentifier,
 } from './a01-batch-control.mjs';
 import { publishedExceptionScope, scopedExceptionRole } from './a01-exceptions.mjs';
 
@@ -16,6 +16,8 @@ const ROUTE_ACTION = /^(?:(?:for|in|pour|en)\b[^,.]{1,100},\s*)?(?:send|post|cal
 const DECLARATIVE_SEND = /\b(?:(?:are|is|must be) (?:sent|routed|submitted|addressed) (?:to|via)|(?:sont|est|doit être|doivent être) (?:envoy[ée]e?s?|achemin[ée]e?s?|adress[ée]e?s?|transmis(?:e?s?)?) (?:à|au|aux|vers|sur|par))\s/iu;
 const MANIFEST_REQUIREMENT = /(?:^(?:attach|joindre)\s+(?:(?:the|le|un)\s+)?(?:manifest|bordereau)\b|\b(?:manifest|bordereau)\b[^.!?]*\b(?:accompagne(?:nt)?|accompanies|must be attached|doit être joint)\b)/iu;
 const ROUTE_HANDOFF = /\b(?:are|is) handed (?:over )?to\s+\/|\b(?:est|sont) remis(?:e?s?) à\s+\/|^(?:attach|attacher)\s+[^.!?]{1,120}\s+(?:at|à)\s+\//iu;
+const WORKSTATION = /^(?:au (?:pupitre|poste|guichet)|at the (?:console|station|desk))\b[^,.:;!?]{0,65}[,:]\s*(.+)$/iu;
+const VALIDATE_ON_ROUTE = /^(?:valider|validate)\s+[^.!?]{1,120}\s+(?:sur|via|on|à)\s+\//iu;
 const START = /\b(?:(?:starts?|begins?|d[ée]marre|commence)\s+(?:at|à)|(?:start time|d[ée]marrage)\s*:)\s*$/iu;
 const OWNERSHIP = /\b(?:owns|is responsible for|est responsable de)\b/iu;
 const ENVIRONMENT = /\b(?:pre[- ]?prod(?:uction)?|staging|recette|sandbox|development|dev|qa|test environment|production|prod)\b/giu;
@@ -27,6 +29,10 @@ const REDIFFUSION = /\b(?:rediffusion|replay)\b/iu;
 const SCOPED_PREFIX = /^(?:for|during|in|when|pour|pendant|en|lors de)\b/iu;
 const PENDING_PRODUCTION_DECISION = /\b(?:approver|signatory|decision[- ]maker|signataire|pilote)\s+(?:still needs to be|has yet to be|doit encore être)\s+(?:confirmed|identified|recorded|confirm[ée]e?|identifi[ée]e?|inscrit(?:e)?)\b/iu;
 const RESERVED_PRODUCTION_SCOPE = /\b(?:exception|waiver|dérogation|dispense)\b[^.!?]*\b(?:reserved\s+(?:for|on)|réservé(?:e|es|s)?\s+(?:à|au|aux|sur))\s+\S/iu;
+const DELIVERY_WAVE = /\b(?:vague (?:nominale|de livraison)|(?:nominal|delivery) wave)\b/iu;
+const EXPECTED_AGENCIES = /\b(?:agences? attendue?s?|expected (?:agencies|branches|depots))\b/iu;
+const CUSTOMER_WITHDRAWALS = /\b(?:retraits? (?:de )?clients?|customer withdrawals?)\b/iu;
+const EXERCISE_WITHDRAWALS = /\b(?:retraits? (?:d[’'](?:essai|exercice)|fictifs?|de simulation)|(?:test|exercise) withdrawals?)\b/iu;
 const EXCEPTIONS = new Set(['recovery', 'rollback']);
 const ENDPOINT_ROLES = new Map([
   ['production', ['nominal']], ['recovery', ['recovery', 'rollback']], ['history', ['historical']],
@@ -58,8 +64,11 @@ function rediffusionScope(block) {
 }
 
 function routeInstruction(quote, calibration) {
-  return DECLARATIVE_SEND.test(quote) || ROUTE_ACTION.test(quote) || MANIFEST_REQUIREMENT.test(quote) ||
-    calibration && ROUTE_HANDOFF.test(quote);
+  if (DECLARATIVE_SEND.test(quote) || ROUTE_ACTION.test(quote) || MANIFEST_REQUIREMENT.test(quote)) return true;
+  if (!calibration) return false;
+  if (ROUTE_HANDOFF.test(quote)) return true;
+  const instruction = quote.match(WORKSTATION)?.[1];
+  return Boolean(instruction && (ROUTE_ACTION.test(instruction) || VALIDATE_ON_ROUTE.test(instruction)));
 }
 
 function roleFor(block, contextQuote, calibration) {
@@ -98,8 +107,8 @@ function readBlocks(document, calibration) {
       const role = roleFor(block, contextQuote, calibration);
       const passage = { quote, section, table, path, role, ...(contextQuote ? { contextQuote } : {}),
         environments: [...new Set([...pageEnvironments, ...scopedEnvironments])] };
-      if (role !== 'historical' && !NOT_ACTIVE.test(quote)) {
-        const exceptionScope = publishedExceptionScope(block, operationalScope(block), calibration);
+      if (role !== 'historical') {
+        const exceptionScope = publishedExceptionScope(block, operationalScope(block), calibration, !NOT_ACTIVE.test(quote));
         if (exceptionScope) exceptionScopes.set(passage, exceptionScope);
       }
       return [passage];
@@ -130,7 +139,7 @@ function sameServiceAs({ services, via }, service) {
     services.length === 0 && via?.service === service);
 }
 
-function applicable(passage, services, sameService, source, request) {
+function applicable(passage, { services, page }, sameService, source, request) {
   const { kind, text } = request;
   const { quote, role, environments } = passage;
   if (services.length && !sameService) return null;
@@ -158,7 +167,11 @@ function applicable(passage, services, sameService, source, request) {
     if (!jiraQuote && source.calibration) jiraQuote = citedFinalMilestone(source.lines, passage, text);
   }
   if (kind === 'batch_check') {
-    if (matchesBatchCheckRequest(passage, text)) jiraQuote = source.start ?? citedBatchCondition(source.description, passage, text);
+    if (source.calibration && !matchesRoundScope(passage, page.title)) return null;
+    if (matchesBatchCheckRequest(passage, text)) {
+      jiraQuote = source.start ?? citedBatchCondition(source.description, passage, text);
+      if (!jiraQuote && source.calibration) jiraQuote = citedRoundMilestone(source.lines, passage, text);
+    }
     if (!jiraQuote && passiveCheckMatches(quote, text)) jiraQuote = citedCheckStatement(source.lines, text);
     if (!jiraQuote && source.calibration) jiraQuote = citedCheckBeforeAction(source.lines, passage, text);
   }
@@ -170,7 +183,7 @@ function compatibleEnvironment({ environments }, environment) {
 }
 
 function evaluateDocument(document, source, request) {
-  const { pageId, page, lead, via, services, passages, exceptionScopes } = document;
+  const { pageId, page, lead, via, passages, exceptionScopes } = document;
   const sameService = sameServiceAs(document, source.service);
   const scopedExceptions = new Map();
   if (sameService) {
@@ -183,7 +196,7 @@ function evaluateDocument(document, source, request) {
   }
   const candidates = passages.flatMap(passage => {
     if (scopedExceptions.has(passage)) return [];
-    const match = applicable(passage, services, sameService, source, request);
+    const match = applicable(passage, document, sameService, source, request);
     return match?.jiraQuote ? [{ passage, match }] : [];
   }).sort((a, b) => b.match.priority - a.match.priority);
   const selected = candidates[0];
@@ -195,6 +208,8 @@ function evaluateDocument(document, source, request) {
     const scoped = scopedExceptions.get(item);
     if (scoped) return [scoped];
     const compatible = sameService && compatibleEnvironment(item, source.environment);
+    if (source.calibration && request.kind === 'batch_check' && selected && compatible && item.role !== 'historical' &&
+        supportedTruckIdentifier(source.lines, item)) return [{ ...item, role: 'control' }];
     if (batch && item.role === 'recovery' && rediffusionScope(item)) return compatible ? [item] : [];
     if (compatible && request.kind === 'recovery' && item.role === 'unknown' &&
         !NOT_ACTIVE.test(item.quote) && SCOPED_BYPASS.test(item.quote)) {
@@ -225,6 +240,9 @@ function rankForRequest(source, request, documents) {
     question = source.calibration
       ? 'Which log or register records the final completion milestone, what is the exact identifier of the nominal batch execution, and what evidence confirms that every expected deliverable belongs to that execution?'
       : 'Which log or register records the final completion milestone, and what evidence there confirms that it covers every expected deliverable from the same nominal batch execution?';
+    if (source.calibration && DELIVERY_WAVE.test(source.description) && EXPECTED_AGENCIES.test(source.description)) {
+      question = 'Which authoritative entry in the delivery register proves receipt of each expected deliverable for every expected agency, and what exact nominal wave identifier does that entry record?';
+    }
   }
   if (request.kind === 'production' && distinctInstructions.size > 1) {
     question = source.environment ? `Which published instruction applies to this Jira change in ${source.environment}?`
@@ -236,6 +254,9 @@ function rankForRequest(source, request, documents) {
     question = authority
       ? 'Who may perform this step, and for which scope in production? Please provide the applicable excerpt and its published version.'
       : 'What is the applicable authorized excerpt for this step, and what is its published version?';
+    if (source.calibration && CUSTOMER_WITHDRAWALS.test(source.description) && EXERCISE_WITHDRAWALS.test(source.description)) {
+      question = 'Please provide the authorized excerpt and its published version covering both customer withdrawals and exercise withdrawals, including the rules for each.';
+    }
   }
   return { kind: request.kind, question, documents: ranked.map(({ candidates, ...document }) => document) };
 }

@@ -60,6 +60,139 @@ async function compare({ ticket, pages, target, requests, links = [], catalogue 
   return runs;
 }
 
+const roundCheck = { kind: 'batch_check', text: 'Comparer les relevés de pesée.' };
+const roundJira = 'L’équipe compare les relevés de pesée. Le contrôle est seulement autorisé après la publication du Bordereau de Remise portant l’identifiant de la tournée courante.';
+const roundTicket = { id: 'larch-round', summary: 'Comparaison de clôture', description: [
+  'Service: larch-scale', 'Environment: production', roundJira,
+] };
+const roundQuote = 'Comparer les relevés de pesée à 05:10 UTC.';
+const roundGuide = { id: 'scale-handbook', title: 'Manuel de bascule', version: 7,
+  body: `<h2>Clôture</h2><p>${roundQuote}</p>` };
+
+test('A01 qualifies a French catalogue procedure for the exact requested comparison', async () => {
+  const label = 'Manuel de bascule';
+  const relation = `La cellule suit la procédure ${label} pour comparer les relevés de pesée.`;
+  const catalogue = { id: 'scale-index', title: 'Index de quai', version: 4,
+    body: `<p>Service: larch-scale</p><h2>Contrôles validés</h2><p>${relation}</p>` };
+  const run = index => compare({ ticket: roundTicket, pages: [index, roundGuide], target: roundGuide.id, requests: [roundCheck],
+    links: [{ from: index.id, to: roundGuide.id, label }] });
+  for (const row of await run(catalogue)) {
+    const doc = row.applicability[0].documents.find(item => item.page === roundGuide.id);
+    assert.equal(row.outcome, 'target-read');
+    assert.equal(row.readsAttempted, 2);
+    assert.equal(doc.pageVersion, 7);
+    assert.deepEqual({ quote: doc.via.quote, section: doc.via.section, pageId: doc.via.pageId, pageVersion: doc.via.pageVersion },
+      { quote: relation, section: 'Contrôles validés', pageId: '61001', pageVersion: 4 });
+  }
+  const other = { ...catalogue, body: catalogue.body.replace('pesée', 'stock') };
+  for (const row of await run(other)) assert.equal(row.outcome, 'target-missed');
+});
+
+test('A01 ranks the exact batch comparison when Jira establishes the milestone for the current round without a start time', async () => {
+  const direct = { ...roundGuide, body: `<p>Service: larch-scale</p>${roundGuide.body}` };
+  const portal = { id: 'scale-portal', title: 'Portail provisoire', body:
+    '<p>Service: larch-scale</p><h2>Contrôle</h2><p>Comparer les relevés de pesée à 04:10 UTC.</p>' };
+  const run = statement => compare({ ticket: { ...roundTicket, description: [...roundTicket.description.slice(0, 2), statement] },
+    pages: [portal, direct], target: direct.id, requests: [roundCheck] });
+  for (const row of await run(roundJira)) {
+    const [view] = row.applicability;
+    assert.equal(view.documents[0].page, direct.id);
+    assert.equal(view.documents[0].priority, 1);
+    assert.equal(view.documents[0].passage.quote, roundQuote);
+    assert.ok(view.documents[0].jiraQuotes.includes(roundJira));
+    assert.equal(view.documents[1].priority, 0);
+  }
+  for (const statement of [
+    roundJira.replace('Bordereau de Remise', 'portail provisoire'),
+    roundJira.replace('de la tournée courante', 'd’une autre tournée'),
+    roundJira.replace('compare les relevés de pesée', 'compare les relevés de stock'),
+  ]) {
+    for (const row of await run(statement)) assert.ok(row.applicability[0].documents.every(doc => doc.priority === 0));
+  }
+});
+
+test('A01 retains the literal truck identifier instruction next to the linked check', async () => {
+  const secondary = 'Inscrire l’identifiant du camion dans le registre après comparaison.';
+  const guide = { ...roundGuide, body:
+    `<p>Service: larch-scale</p>${roundGuide.body}<h3>Traçabilité</h3><p>${secondary}</p><h2>Historique</h2><p>${secondary}</p>` };
+  const ticket = { ...roundTicket, description: [
+    ...roundTicket.description.slice(0, 2), 'The batch starts at 06:00 UTC.',
+    'L’équipe continue de noter l’identifiant du camion dans le registre après son contrôle.',
+  ] };
+  for (const row of await compare({ ticket, pages: [guide], target: guide.id, requests: [roundCheck] })) {
+    const [doc] = row.applicability[0].documents;
+    assert.equal(doc.priority, 1);
+    assert.equal(doc.pageVersion, 7);
+    assert.deepEqual(doc.exceptions.map(item => [item.quote, item.section]), [[secondary, ['Clôture', 'Traçabilité']]]);
+  }
+});
+
+test('A01 ranks a workstation instruction first with no question in all search orders', async () => {
+  const quote = `Au pupitre Nord, valider les feuilles de sortie sur ${newRoute} avant le contrôle.`;
+  const guide = { id: 'north-console', title: 'Consignes du pupitre', version: 5,
+    body: `<p>Service: waybill-edge</p><p>Environment: production</p><h2>Routine</h2><p>${quote}</p>` };
+  const past = { ...guide, id: 'past-console', body: guide.body.replace('<h2>Routine</h2>', '<h2>Historique</h2>') };
+  for (const row of await compare({ ticket: dispatch, pages: [metrics, past, guide], target: guide.id,
+    requests: [{ kind: 'production' }] })) {
+    const [view] = row.applicability;
+    assert.equal(view.documents[0].page, guide.id);
+    assert.ok(view.documents[0].priority > 0);
+    assert.equal(view.documents[0].passage.quote, quote);
+    assert.equal(view.documents.find(doc => doc.page === past.id).priority, 0);
+    assert.equal(view.question, null);
+  }
+});
+
+for (const [label, section, permission] of [
+  ['test bench', 'Banc d’essai', `Le jeudi, seuls les plis du banc peuvent encore passer par ${oldRoute} pendant le contrôle des lecteurs.`],
+  ['school mode', 'Circuit d’exercice', 'Le mode-école garde une entrée locale pour les retraits fictifs. Aucun retrait client ne doit y passer.'],
+]) {
+  test(`A01 keeps the entire ${label} permission and restrictions even at zero nominal priority`, async () => {
+    const guide = { id: 'counter-exercise', title: 'Consignes du guichet', version: 8, body:
+      `<p>Service: waybill-edge</p><h2>${section}</h2><p>${permission}</p><h2>Historique</h2><p>${permission}</p>` };
+    for (const row of await compare({ ticket: dispatch, pages: [guide], target: guide.id, requests: [{ kind: 'production' }] })) {
+      const [doc] = row.applicability[0].documents;
+      assert.equal(doc.priority, 0);
+      assert.equal(doc.pageVersion, 8);
+      assert.deepEqual(doc.exceptions.map(item => [item.quote, item.section, item.role]), [[permission, [section], 'exception']]);
+    }
+  });
+}
+
+test('A01 asks for authoritative delivery proof for every deliverable per expected agency and the exact wave', async () => {
+  const ticket = { id: 'alder-delivery', summary: 'Livraison des journaux', description: [
+    'Service: alder-delivery', 'Environment: production',
+    'La vague nominale AM-7 doit livrer le fichier des totaux et le rapport de ventilation pour chaque agence attendue.',
+  ] };
+  const guide = { id: 'delivery-overview', title: 'Calendrier de livraison', body:
+    '<p>Service: alder-delivery</p><p>Le portail montre un aperçu de la diffusion.</p>' };
+  for (const row of await compare({ ticket, pages: [guide], target: guide.id,
+    requests: [{ kind: 'batch_completion', text: 'Vérifier les journaux livrés.' }] })) {
+    const question = row.applicability[0].question;
+    assert.match(question, /authoritative.*delivery (?:record|register)/i);
+    assert.match(question, /each expected deliverable.*every expected agency/i);
+    assert.match(question, /exact.*wave/i);
+  }
+});
+
+test('A01 asks B for the same authorized versioned excerpt for both withdrawal classes when a page is denied or absent', async () => {
+  const ticket = { ...dispatch, description: [...dispatch.description,
+    'Les retraits clients suivent le circuit nominal. Les retraits d’essai restent sur un circuit séparé.'] };
+  const context = { id: 'withdrawal-context', title: 'Contexte des retraits', body:
+    '<p>Service: waybill-edge</p><p>Le tableau recense les pics de volume.</p>' };
+  const unavailable = { ...productionGuide(newRoute), readProfiles: ['A'] };
+  const run = pages => compare({ ticket, pages, target: context.id, requests: [{ kind: 'production' }] });
+  const denied = await run([context, unavailable]);
+  const absent = await run([context]);
+  for (const order of orders) {
+    const at = runs => runs.find(row => row.searchOrder === order && row.profile === 'B');
+    assert.deepEqual(at(denied), at(absent));
+    const view = at(denied).applicability[0];
+    assert.match(view.question, /authorized.*excerpt.*published version.*customer withdrawals.*exercise withdrawals/i);
+    assert.doesNotMatch(JSON.stringify(view), /dispatch-active|61002/);
+  }
+});
+
 test('A01 follows a catalogue check with a before-action boundary and cites the matching guide', async () => {
   const request = { kind: 'batch_check', text: 'Verify the parcel counts.' };
   const statement = 'The supervisor verifies the parcel counts before releasing the ledger.';

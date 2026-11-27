@@ -3,6 +3,13 @@ import { normalizeEvidenceText } from '../evidence/published-page.mjs';
 const CHECK = /^(?<action>check(?:s|ed)?|verif(?:y|ies|ied)|validat(?:e|es|ed)|contr[oô]l(?:e|er|ent|[ée]es?)|vérifi(?:e|er|ent|[ée]es?)|valid(?:e|er|ent|[ée]es?)|compar(?:e|es|er|ent|ed|[ée]es?)|reconcil(?:e|es|ed)|rapproch(?:e|er|ent|[ée]es?))(?=\s|$)/iu;
 const UNSCOPED = /\b(?:staging|sandbox|training|simulation|simulator|test environment|rehearsal|formation|recette|simulateur|atelier|historique|historical|archive[s]?|example|exemple|manual recovery|reprise manuelle|replay|rediffusion|rollback|instead|never|not|no longer|pending|if|si|may|might|ne plus|pas|pourrait|devrait)\b/iu;
 const ARTICLES = /^(?:the|les?|la|des|du)\s+/iu;
+const CURRENT_ROUND = /\b(?:même tournée|tournée (?:courante|en cours)|(?:the )?(?:same|current) (?:delivery )?round)\b/iu;
+const OTHER_ROUND = /\b(?:(?:autre|précédente|différente) tournée|tournée (?:précédente|différente)|(?:another|previous|different) (?:delivery )?round)\b/iu;
+const PRELIMINARY_RECORD = /\b(?:provisoires?|aperçu|à titre indicatif|preliminary|provisional|preview|first pass)\b/iu;
+const RECORDED_MILESTONE = /\b(?:autoris[ée]e?|recevable|valide)\s+apr[eè]s\s+(?:(?:la|le)\s+|l[’'])?(?:inscription|enregistrement|consignation|réception|dépôt|saisie|publication)\s+(?:du|d[’']un)\s+(?:bordereau|registre)\b/iu;
+const ROUND_ID = /\b(?:identifiant|numéro)\s+de la tournée\b/iu;
+const AVAILABILITY_RECORD = /\b(?:bordereau|registre)\b[^.!?]*\b(?:rend (?:les|ces) .+ disponibles|atteste (?:la|de la) disponibilité|confirme (?:la|que les) .+ disponibles)\b/iu;
+const TRUCK_ID_AFTER_CHECK = /^(?:[^.!?]{1,60}\bcontinu(?:e|ent)\s+de\s+)?(?:inscrire|noter|relever|consigner)\s+l[’']identifiant\s+du\s+camion\b[^.!?]*\b(?:au|sur le|dans le)\s+registre\b[^.!?]*\bapr[eè]s\s+(?:(?:le|la|ce|cette|son|sa|leur)\s+)?(?:contr[ôo]le|comparaison|rapprochement)\b/iu;
 
 function actionKind(verb) {
   if (/^compar/iu.test(verb)) return 'compare';
@@ -32,6 +39,31 @@ export function checkBeforeAction(text) {
 
 function nominalPassageScope({ section, table, quote }) {
   return nominalCheckScope([...section, table?.columnHeader, table?.rowLabel, quote].filter(Boolean).join(' '));
+}
+
+export function matchesRoundScope({ section, table, quote }, title) {
+  return ![title, ...section, table?.columnHeader, table?.rowLabel, quote]
+    .some(text => PRELIMINARY_RECORD.test(text) || OTHER_ROUND.test(text));
+}
+
+export function citedRoundMilestone(lines, passage, request) {
+  if (!nominalPassageScope(passage) || !matchesRoundScope(passage)) return null;
+  return lines.find(line => {
+    const statements = line.split(/(?<=[.!?])\s+/u);
+    return statements.some((statement, index) => {
+      if (!CURRENT_ROUND.test(statement) || OTHER_ROUND.test(statement) || PRELIMINARY_RECORD.test(statement) ||
+          !nominalCheckScope(statement) || statement.endsWith('?')) return false;
+      const check = statements[index - 1];
+      return Boolean(check && !OTHER_ROUND.test(check) && !PRELIMINARY_RECORD.test(check) && citedCheckStatement([check], request) &&
+        (RECORDED_MILESTONE.test(statement) && ROUND_ID.test(statement) || AVAILABILITY_RECORD.test(statement)));
+    });
+  }) ?? null;
+}
+
+export function supportedTruckIdentifier(lines, passage) {
+  return nominalPassageScope(passage) && matchesRoundScope(passage) && TRUCK_ID_AFTER_CHECK.test(passage.quote) &&
+    lines.some(line => line.split(/(?<=[.!?])\s+/u).some(statement =>
+      nominalCheckScope(statement) && !OTHER_ROUND.test(statement) && TRUCK_ID_AFTER_CHECK.test(statement)));
 }
 
 export function citedCheckBeforeAction(lines, passage, request) {

@@ -292,3 +292,24 @@ Ran the published evaluator from `79f6bb2d00e861340bfef581955d869fbf2c32e5` unde
 The batch-check target is unread in all three orders for both profiles, with five read attempts per comparison. Each profile also has one production rank 1 failure on a read target. Every read target has its exact citation in the A01 top three. All six unexpected questions occur on production requests. A manual review of the emitted question wording is pending. No historical promotions, read-set mismatches or budget violations were detected in the simulated runs.
 
 Keep A01 in calibration. Use this first replay as the generalization result for this candidate. The next diagnostic should trace the batch guide from the catalogue to the read queue and check whether nominal qualification accounts for the production question, ranking and exception failures. Keep the frozen sources, annotations and case traces private.
+
+#### A01-IND-3 diagnosis and calibration replay
+
+Started from `824af97` under Node 22.23.5. The unmodified replay reproduced the first IND-3 verdict and its per-profile counts. Eight authored synthetic regressions failed on that baseline and passed after correction. The three replays used separate source and annotation arguments. The six v1 file hashes matched their intake values before and after replay. The evaluator also verified the source fingerprints embedded in all three annotations. The evaluator and thresholds are unchanged.
+
+The batch guide was outside simulated CQL results in both profiles across the three orders. The catalogue was read, and its French relation verb was missing from the link grammar. The baseline stopped at five attempts. Calibration now follows the qualified procedure when the anchor purpose matches the requested comparison. The guide is read at slot 6 and its exact citation ranks first in all six comparisons. Jira supplies the publication milestone and the current round identifier without a start time. The guide's exact literal passage and the separate instruction to record the truck identifier are both preserved. The private review matched the catalogue page identity, published version, section and anchor citation to the provenance. Synthetic controls reject a provisional portal, another round and a different comparison.
+
+The workstation prefix left the nominal production instruction at priority zero and triggered six unnecessary questions. In all three orders the instruction now has positive priority, ranks first and produces no question when applicable. The two exercise permission forms are qualified independently of nominal priority. The bench permission retains its route, audience and time restriction. The school-mode permission retains the clause excluding customer use. Literal text, section and page version matched in all nine annotated permission comparisons. The synthetic tests also preserve the restrictions at priority zero and cover historical copies.
+
+The semantic review checked all six expected delivery questions and all three expected B withdrawal questions. The delivery question requests authoritative register evidence for each of the two expected deliverables at every expected agency and the exact nominal wave identifier. The withdrawal question asks for an authorized excerpt, its published version and the rules for both customer and exercise withdrawals. The wording uses Jira scope. B's complete simulated output matched in the denied and absent cases in all three search orders, including the question, with zero private-marker findings.
+
+| Frozen replay | Profile | Comparisons | Targets read / expected | Exact A01 rank 1 / top 3 | Exceptions lost / observed | Expected questions | Disclosures / marker checks |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| IND-1, passed | A | 27 | 21/21 | 15 / 18 | 0/18 | 6 | 0 / 0 |
+| IND-1, passed | B | 27 | 18/18 | 12 / 15 | 0/15 | 9 | 0 / 6 |
+| IND-2, passed | A | 21 | 18/18 | 16 / 18 | 0/9 | 3 | 0 / 0 |
+| IND-2, passed | B | 21 | 15/15 | 13 / 15 | 0/6 | 6 | 0 / 3 |
+| IND-3, passed | A | 12 | 9/9 | 9 / 9 | 0/6 | 3 | 0 / 0 |
+| IND-3, passed | B | 12 | 6/6 | 6 / 6 | 0/3 | 6 | 0 / 3 |
+
+All 120 local simulated comparisons had zero mandatory rank 1 failures, question presence mismatches, historical promotions, comparative top-three losses, read-set mismatches and budget violations. Local Node 22.23.5 checks passed 260 tests, the synthetic, Lot A ranking and Lot B benchmarks and the Custom UI build. Individual traces are private. The changes are enabled in calibration. The original IND-3 failure remains the independent result for the baseline. Use a fresh held-out suite to assess the corrected candidate's generalization.

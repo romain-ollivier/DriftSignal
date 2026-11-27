@@ -16,10 +16,14 @@ const ISOLATED_FALLBACK = /^(?:in|during) an? isolated (?:fallback|recovery) (?:
 const ROUTE_PERMISSION = /\b(?:remains permitted|reste permis(?:e)?)\b/iu;
 const ISOLATED_REHEARSAL = /^(?:for|during) an? isolated [^,]*\brehearsal\b[^,]*,|^pour une répétition\b[^,]*\bisolé(?:e)?(?=\s|,)[^,]*,/iu;
 const BLANK_FIELD_PERMISSION = /\b(?:may (?:remain|be left) blank|peut rester vierge)\b/iu;
+const BENCH_ONLY_PERMISSION = /\bseul(?:e|es|s)?\s+les\b[^.!?]*\bdu banc\b[^.!?]*\bpeuvent encore\b[^.!?]*\bpendant\s+(?:le|la)\s+contr[ôo]le\b/iu;
+const SCHOOL_WITHDRAWAL_PERMISSION = /^(?:le|la)\s+\p{L}+[-‐‑]école\s+(?:conserve|garde|maintient)\s+[^.!?]*\bpour les retraits fictifs\.\s+aucun\b[^.!?]*\bclients?\b[^.!?]*\b(?:n[’'](?:y )?est (?:ouvert|accepté|autorisé|admis)|ne (?:doit|peut) (?:y )?(?:passer|entrer|être admis))[.!]?$/iu;
 
-export function publishedExceptionScope(block, context, calibration) {
+export function publishedExceptionScope(block, context, calibration, active) {
   const { kind, table, text } = block;
   if (kind === 'note' || ILLUSTRATION.test(context + ' ' + text)) return null;
+  if (calibration && SCHOOL_WITHDRAWAL_PERMISSION.test(text)) return 'rehearsal_waiver';
+  if (!active) return null;
   if (PAPER_SCOPE.test(context) && PAPER_SCOPE.test(text) && MANUAL_SIGN_OFF.test(text) && BEFORE.test(text)) {
     return 'paper_fallback';
   }
@@ -33,6 +37,7 @@ export function publishedExceptionScope(block, context, calibration) {
   if (DEMO_SCOPE.test(text) && RETENTION.test(text) && MANIFEST_WAIVER.test(text)) return 'demonstration';
   if (calibration && ISOLATED_FALLBACK.test(text) && ROUTE_PERMISSION.test(text)) return 'rehearsal';
   if (calibration && ISOLATED_REHEARSAL.test(text) && BLANK_FIELD_PERMISSION.test(text)) return 'rehearsal_waiver';
+  if (calibration && /\bbanc\b/iu.test(context) && BENCH_ONLY_PERMISSION.test(text)) return 'rehearsal';
   return null;
 }
 

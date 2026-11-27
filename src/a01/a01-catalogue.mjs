@@ -8,6 +8,7 @@ import { checkBeforeAction, nominalCheckScope, requestedCheckTask } from './a01-
 const CONTAINERS = new Set(['div', 'section', 'article', 'ac:layout', 'ac:layout-section', 'ac:layout-cell']);
 const INLINE = new Set(['b', 'strong', 'em', 'i', 'span', 'u', 'br']);
 const RELATION = /\b(?:use|follow|consult|maintains?|tient|consulte[rz]?|utilise[rz]?|suivre|renvoie vers|s.appuie sur)\s+(?:(?:the|le|la|ce|cette)\s+)?(?:(?:guide|runbook|proc[ée]dure)\s+)?$/iu;
+const FOLLOWS_PROCEDURE = /\b(?:suit|suivent)\s+la\s+proc[ée]dure\s+$/iu;
 const SCOPED_ENVIRONMENT = /\b(?:(?<staging>pr[ée][- ]?prod(?:uction)?|staging|recette)|(?<development>development|dev|d[ée]veloppement|sandbox)|(?<test>qa|quality assurance|test environment|(?:in|for|en|pour)\s+(?:the\s+)?test)|(?<production>prod(?:uction)?))\b/giu;
 
 function compatibleEnvironment(text, environment) {
@@ -102,7 +103,8 @@ export function findRequestedCatalogueLinks(page, { siteId, pageId }, { service,
         const scope = scopes.join(' ');
         if (!label.trim() || quote.length > 260 || !nominalCheckScope(scope) ||
             !scopes.every(text => compatibleEnvironment(text, environment)) ||
-            containsUnverifiedPageReference(scope) || !RELATION.test(before.trimStart())) continue;
+            containsUnverifiedPageReference(scope) ||
+            !(RELATION.test(before.trimStart()) || calibration && FOLLOWS_PROCEDURE.test(before))) continue;
         const check = linkedCheck(after, calibration);
         if (check?.action !== task.action || check.target !== task.target) continue;
         const target = internalGuide(parts.anchor, siteId);
