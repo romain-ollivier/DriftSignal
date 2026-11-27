@@ -60,6 +60,136 @@ async function compare({ ticket, pages, target, requests, links = [], catalogue 
   return runs;
 }
 
+test('A01 follows a catalogue check with a before-action boundary and cites the matching guide', async () => {
+  const request = { kind: 'batch_check', text: 'Verify the parcel counts.' };
+  const statement = 'The supervisor verifies the parcel counts before releasing the ledger.';
+  const ticket = { id: 'sycamore-counts', summary: 'Parcel count audit', description: [
+    'Service: sycamore-ledger', 'Environment: production', statement,
+  ] };
+  const quote = 'Verify the parcel counts against the tally sheet before releasing the ledger.';
+  const guide = { id: 'counting-guide', title: 'Counting desk handbook', body: `<h2>Routine</h2><p>${quote}</p>` };
+  const label = 'Desk handbook';
+  const catalogue = { id: 'counting-catalogue', title: 'Desk references', body:
+    `<p>Service: sycamore-ledger</p><p>For production, consult the ${label} to verify the parcel counts before releasing the ledger.</p>` };
+  const links = [{ from: catalogue.id, to: guide.id, label }];
+  const run = (source = ticket, index = catalogue) => compare({ ticket: source, pages: [index, guide],
+    target: guide.id, requests: [request], links });
+  for (const row of await run()) {
+    assert.equal(row.outcome, 'target-read');
+    assert.equal(row.readsAttempted, 2);
+    const doc = row.applicability[0].documents[0];
+    assert.equal(doc.passage.quote, quote);
+    assert.equal(doc.priority, 1);
+    assert.ok(doc.jiraQuotes.includes(statement));
+  }
+  const unrelated = { ...catalogue, body: catalogue.body.replace('parcel counts', 'parcel prices') };
+  for (const row of await run(ticket, unrelated)) {
+    assert.equal(row.outcome, 'target-missed');
+    assert.deepEqual(row.applicability[0].documents.map(doc => doc.page), [catalogue.id]);
+  }
+  for (const otherStatement of [statement.replace('releasing', 'printing'), statement.replace('before', 'against the manifest before')]) {
+    const source = { ...ticket, description: [...ticket.description.slice(0, 2), otherStatement] };
+    for (const row of await run(source)) {
+      assert.equal(row.outcome, 'target-read');
+      assert.ok(row.applicability[0].documents.every(doc => doc.priority === 0));
+    }
+  }
+});
+
+for (const [kind, quote] of [
+  ['passive handoff', `Les reçus sont remis à ${newRoute} depuis le guichet.`],
+  ['routing attachment', `Attacher le bon de remise à la fiche au guichet à ${newRoute} avant la clôture.`],
+]) {
+  test(`A01 qualifies a published ${kind} to the Jira route and excludes an illustrative copy`, async () => {
+    const guide = { id: 'counter-handoff', title: 'Consignes du guichet', body:
+      `<p>Service: waybill-edge</p><p>Environment: production</p><p>${quote}</p>` };
+    const example = { ...guide, id: 'counter-example', body: guide.body.replace(`<p>${quote}`, `<h2>Exemple</h2><p>${quote}`) };
+    const rehearsal = { ...guide, id: 'counter-rehearsal', body: guide.body.replace(`<p>${quote}`, `<h2>Isolated rehearsal</h2><p>${quote}`) };
+    for (const row of await compare({ ticket: dispatch, pages: [example, rehearsal, guide], target: guide.id,
+      requests: [{ kind: 'production' }] })) {
+      const [view] = row.applicability;
+      assert.equal(view.documents[0].page, guide.id);
+      assert.equal(view.documents[0].passage.quote, quote);
+      assert.equal(view.documents[0].priority, 2);
+      assert.deepEqual(view.documents.slice(1).map(doc => doc.priority), [0, 0]);
+      assert.equal(view.question, null);
+    }
+  });
+}
+
+for (const [kind, allowed, controls] of [
+  ['fallback route',
+    `Dans un exercice de repli isolé, ${oldRoute} reste permis pour les bons du dépôt.`,
+    ['Dans un exercice de repli isolé, /other/v1/labels reste permis pour le quai.',
+      `${oldRoute} reste permis pour les bons du dépôt.`]],
+  ['rehearsal waiver',
+    'Pour une répétition de remise sur le lot isolé, la case du témoin peut rester vierge.',
+    ['Pour une répétition de remise, la case du témoin peut rester vierge.',
+      'Pour une répétition de remise sur le lot isolé, la case du visa ne peut pas rester vierge.']],
+]) {
+  test(`A01 retains only the qualified isolated ${kind} as a production exception`, async () => {
+    const page = { id: 'counter-exception', title: 'Consignes du guichet', body:
+      `<p>Service: waybill-edge</p>${[allowed, ...controls].map(quote => `<p>${quote}</p>`).join('')}` };
+    for (const row of await compare({ ticket: dispatch, pages: [page], target: page.id,
+      requests: [{ kind: 'production' }] })) {
+      const [doc] = row.applicability[0].documents;
+      assert.equal(doc.priority, 0);
+      assert.deepEqual(doc.exceptions.map(item => item.quote), [allowed]);
+    }
+  });
+}
+
+test('A01 asks for authority and production scope when a reserved exception is unresolved', async () => {
+  const ticket = { id: 'ash-operator-handoff', summary: 'Ash operator handoff', description: [
+    'Service: ash-handoff', 'Environment: production', 'The exception is reserved for the overnight desk.',
+  ] };
+  const page = { id: 'ash-overview', title: 'Ash handoff overview', body:
+    '<p>Service: ash-handoff</p><p>The handbook lists coverage windows.</p>' };
+  for (const row of await compare({ ticket, pages: [page], target: page.id, requests: [{ kind: 'production' }] })) {
+    assert.match(row.applicability[0].question, /Who may perform.*which scope in production.*published version/);
+  }
+  const unrelated = { ...ticket, description: [...ticket.description.slice(0, 2), 'A desk is reserved for the overnight briefing.'] };
+  for (const row of await compare({ ticket: unrelated, pages: [page], target: page.id, requests: [{ kind: 'production' }] })) {
+    assert.match(row.applicability[0].question, /^What is the applicable authorized excerpt/);
+  }
+});
+
+test('A01 uses an agreed final checkpoint stated before an actor performs the batch check', async () => {
+  const request = { kind: 'batch_completion', text: 'Verify the payout counts. Which published checkpoint applies?' };
+  const statement = 'The payout crew waits for Ledger Closed before the reviewer verifies the payout counts. The checkpoint is for the nominal run.';
+  const ticket = { id: 'yew-payout', summary: 'Yew batch payout counts', description: [
+    'Service: yew-payout', 'Environment: production', statement,
+  ] };
+  const quote = 'Verify the payout counts only after Ledger Closed for the same production run.';
+  const guide = { id: 'yew-guide', title: 'Payout proof', body: `<p>Service: yew-payout</p><p>${quote}</p>` };
+  const run = source => compare({ ticket: source, pages: [guide], target: guide.id, requests: [request] });
+  for (const row of await run(ticket)) {
+    const [view] = row.applicability;
+    assert.equal(view.question, null);
+    assert.equal(view.documents[0].passage.quote, quote);
+    assert.ok(view.documents[0].jiraQuotes.includes(statement));
+  }
+  for (const conflict of [statement.replace('Ledger Closed', 'Review Closed'), `${statement} Ledger closed is unconfirmed.`]) {
+    for (const row of await run({ ...ticket, description: [...ticket.description.slice(0, 2), conflict] })) {
+      assert.ok(row.applicability[0].question);
+      assert.equal(row.applicability[0].documents[0].priority, 0);
+    }
+  }
+});
+
+test('A01 asks for the exact execution identifier when final batch proof is missing', async () => {
+  const ticket = { id: 'hazel-counts', summary: 'Hazel counts', description: [
+    'Service: hazel-counts', 'Environment: production', 'The batch starts at 07:10 UTC.',
+  ] };
+  const page = { id: 'hazel-guide', title: 'Hazel delivery board', body:
+    '<p>Service: hazel-counts</p><p>Verify the shipment counts after the first pass.</p>' };
+  for (const row of await compare({ ticket, pages: [page], target: page.id,
+    requests: [{ kind: 'batch_completion', text: 'Verify the shipment counts.' }] })) {
+    assert.match(row.applicability[0].question,
+      /final completion milestone.*exact identifier of the nominal batch execution.*every expected deliverable.*that execution/);
+  }
+});
+
 test('A01 ranks a declarative French production instruction above a recently published incident quotation', async () => {
   const guide = productionGuide(oldRoute);
   const rows = await compare({ ticket: dispatch, pages: [archive, metrics, rehearsal, guide], target: guide.id,
@@ -158,8 +288,8 @@ const batchRequests = text => [{ kind: 'batch_start' }, { kind: 'batch_check', t
 
 function assertCompletionQuestion(question) {
   assert.match(question, /^Which log or register records the final completion milestone\b/);
-  assert.match(question, /what evidence there confirms/);
-  assert.match(question, /covers every expected deliverable from the same nominal batch execution\?$/);
+  assert.match(question, /exact identifier of the nominal batch execution/);
+  assert.match(question, /what evidence confirms that every expected deliverable belongs to that execution\?$/);
 }
 
 test('A01 follows independent requests for batch start, downstream control and completion on two services', async () => {

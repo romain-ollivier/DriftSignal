@@ -6,7 +6,8 @@ import { literalPattern, passageRole } from '../evidence/investigation-passages.
 import { readPublishedBlocks } from '../evidence/published-page.mjs';
 import { jiraDescriptionForEvidence } from '../investigation/adf-source-guards.mjs';
 import {
-  citedCheckStatement, nominalCheckScope, passiveCheckMatches, passiveCheckTask, preliminaryCheckCondition,
+  checkBeforeAction, citedCheckBeforeAction, citedCheckStatement, citedFinalMilestone, nominalCheckScope,
+  passiveCheckMatches, passiveCheckTask, preliminaryCheckCondition,
 } from './a01-batch-control.mjs';
 import { publishedExceptionScope, scopedExceptionRole } from './a01-exceptions.mjs';
 
@@ -14,6 +15,7 @@ const HISTORICAL = /\b(?:archive of old|past operations windows|before the cutov
 const ROUTE_ACTION = /^(?:(?:for|in|pour|en)\b[^,.]{1,100},\s*)?(?:send|post|call|use|route|forward|submit|open|envoyer|utiliser|appeler|acheminer|ouvrir)\b/iu;
 const DECLARATIVE_SEND = /\b(?:(?:are|is|must be) (?:sent|routed|submitted|addressed) (?:to|via)|(?:sont|est|doit être|doivent être) (?:envoy[ée]e?s?|achemin[ée]e?s?|adress[ée]e?s?|transmis(?:e?s?)?) (?:à|au|aux|vers|sur|par))\s/iu;
 const MANIFEST_REQUIREMENT = /(?:^(?:attach|joindre)\s+(?:(?:the|le|un)\s+)?(?:manifest|bordereau)\b|\b(?:manifest|bordereau)\b[^.!?]*\b(?:accompagne(?:nt)?|accompanies|must be attached|doit être joint)\b)/iu;
+const ROUTE_HANDOFF = /\b(?:are|is) handed (?:over )?to\s+\/|\b(?:est|sont) remis(?:e?s?) à\s+\/|^(?:attach|attacher)\s+[^.!?]{1,120}\s+(?:at|à)\s+\//iu;
 const START = /\b(?:(?:starts?|begins?|d[ée]marre|commence)\s+(?:at|à)|(?:start time|d[ée]marrage)\s*:)\s*$/iu;
 const OWNERSHIP = /\b(?:owns|is responsible for|est responsable de)\b/iu;
 const ENVIRONMENT = /\b(?:pre[- ]?prod(?:uction)?|staging|recette|sandbox|development|dev|qa|test environment|production|prod)\b/giu;
@@ -24,6 +26,7 @@ const SCOPED_BYPASS = /^(?:during|pendant)\s+[^.!?]+?\b(?:may|peut)\s+(?!not\b)[
 const REDIFFUSION = /\b(?:rediffusion|replay)\b/iu;
 const SCOPED_PREFIX = /^(?:for|during|in|when|pour|pendant|en|lors de)\b/iu;
 const PENDING_PRODUCTION_DECISION = /\b(?:approver|signatory|decision[- ]maker|signataire|pilote)\s+(?:still needs to be|has yet to be|doit encore être)\s+(?:confirmed|identified|recorded|confirm[ée]e?|identifi[ée]e?|inscrit(?:e)?)\b/iu;
+const RESERVED_PRODUCTION_SCOPE = /\b(?:exception|waiver|dérogation|dispense)\b[^.!?]*\b(?:reserved\s+(?:for|on)|réservé(?:e|es|s)?\s+(?:à|au|aux|sur))\s+\S/iu;
 const EXCEPTIONS = new Set(['recovery', 'rollback']);
 const ENDPOINT_ROLES = new Map([
   ['production', ['nominal']], ['recovery', ['recovery', 'rollback']], ['history', ['historical']],
@@ -54,11 +57,12 @@ function rediffusionScope(block) {
   return REDIFFUSION.test(operationalScope(block)) || SCOPED_PREFIX.test(block.quote) && REDIFFUSION.test(block.quote);
 }
 
-function routeInstruction(quote) {
-  return DECLARATIVE_SEND.test(quote) || ROUTE_ACTION.test(quote) || MANIFEST_REQUIREMENT.test(quote);
+function routeInstruction(quote, calibration) {
+  return DECLARATIVE_SEND.test(quote) || ROUTE_ACTION.test(quote) || MANIFEST_REQUIREMENT.test(quote) ||
+    calibration && ROUTE_HANDOFF.test(quote);
 }
 
-function roleFor(block, contextQuote) {
+function roleFor(block, contextQuote, calibration) {
   const base = passageRole(block);
   if (base === 'historical' || HISTORICAL.test(block.text) || contextQuote) return 'historical';
   if (EXCEPTIONS.has(base)) return base;
@@ -67,12 +71,12 @@ function roleFor(block, contextQuote) {
   if (EXAMPLE_SCOPE.test(scope + ' ' + block.text)) return 'unknown';
   if (rediffusionScope({ ...block, quote: block.text })) return 'recovery';
   if (clockValues(block.text).some(clock => clock.utc && START.test(block.text.slice(0, clock.offset)))) return 'schedule';
-  if (routeInstruction(block.text)) return 'nominal';
-  if (nominalCheckScope(scope) && passiveCheckTask(block.text)) return 'control';
+  if (routeInstruction(block.text, calibration && nominalCheckScope(`${scope} ${block.text}`))) return 'nominal';
+  if (nominalCheckScope(scope) && (passiveCheckTask(block.text) || calibration && checkBeforeAction(block.text))) return 'control';
   return OWNERSHIP.test(block.text) ? 'ownership' : base;
 }
 
-function readBlocks(document) {
+function readBlocks(document, calibration) {
   const { page } = document;
   const { blocks } = readPublishedBlocks(page.body.storage.value, { includeContext: true });
   const metadata = profileJiraChange({ fields: { description: blocks
@@ -91,11 +95,11 @@ function readBlocks(document) {
       const contextQuote = historicalPrelude(block, previous);
       const scope = [quote, ...section, table?.columnHeader, table?.rowLabel].filter(Boolean).join(' ');
       const scopedEnvironments = [...scope.matchAll(ENVIRONMENT)].map(match => environmentOf(match[0]));
-      const role = roleFor(block, contextQuote);
+      const role = roleFor(block, contextQuote, calibration);
       const passage = { quote, section, table, path, role, ...(contextQuote ? { contextQuote } : {}),
         environments: [...new Set([...pageEnvironments, ...scopedEnvironments])] };
       if (role !== 'historical' && !NOT_ACTIVE.test(quote)) {
-        const exceptionScope = publishedExceptionScope(block, operationalScope(block));
+        const exceptionScope = publishedExceptionScope(block, operationalScope(block), calibration);
         if (exceptionScope) exceptionScopes.set(passage, exceptionScope);
       }
       return [passage];
@@ -135,7 +139,7 @@ function applicable(passage, services, sameService, source, request) {
       source.environment !== environment)) return null;
   const endpointRoles = ENDPOINT_ROLES.get(kind);
   if (endpointRoles) {
-    if (!endpointRoles.includes(role) || kind !== 'history' && (!sameService || !routeInstruction(quote))) return null;
+    if (!endpointRoles.includes(role) || kind !== 'history' && (!sameService || !routeInstruction(quote, source.calibration))) return null;
     const route = source.routes.find(candidate => candidate.pattern.test(quote));
     if (!route) return null;
     const statement = source.lines.find(line => line === quote) ?? source.lines.find(line => route.pattern.test(line) &&
@@ -151,10 +155,12 @@ function applicable(passage, services, sameService, source, request) {
   let jiraQuote = null;
   if (kind === 'batch_completion' && !preliminaryCheckCondition(quote)) {
     jiraQuote = citedBatchCondition(source.description, passage, text, { requireAgreement: true });
+    if (!jiraQuote && source.calibration) jiraQuote = citedFinalMilestone(source.lines, passage, text);
   }
   if (kind === 'batch_check') {
     if (matchesBatchCheckRequest(passage, text)) jiraQuote = source.start ?? citedBatchCondition(source.description, passage, text);
     if (!jiraQuote && passiveCheckMatches(quote, text)) jiraQuote = citedCheckStatement(source.lines, text);
+    if (!jiraQuote && source.calibration) jiraQuote = citedCheckBeforeAction(source.lines, passage, text);
   }
   return jiraQuote ? { priority: 1, jiraQuote, environment } : null;
 }
@@ -216,14 +222,18 @@ function rankForRequest(source, request, documents) {
   const distinctInstructions = new Set(plausible.map(({ passage, match }) => `${match.environment ?? ''}\n${passage.quote}`));
   let question = null;
   if (request.kind === 'batch_completion' && !priority) {
-    question = 'Which log or register records the final completion milestone, and what evidence there confirms that it covers every expected deliverable from the same nominal batch execution?';
+    question = source.calibration
+      ? 'Which log or register records the final completion milestone, what is the exact identifier of the nominal batch execution, and what evidence confirms that every expected deliverable belongs to that execution?'
+      : 'Which log or register records the final completion milestone, and what evidence there confirms that it covers every expected deliverable from the same nominal batch execution?';
   }
   if (request.kind === 'production' && distinctInstructions.size > 1) {
     question = source.environment ? `Which published instruction applies to this Jira change in ${source.environment}?`
       : 'Which environment and published instruction apply to this Jira change?';
   }
   if (request.kind === 'production' && !priority) {
-    question = source.environment === 'production' && source.lines.some(line => PENDING_PRODUCTION_DECISION.test(line))
+    const authority = source.environment === 'production' && source.lines.some(line =>
+      PENDING_PRODUCTION_DECISION.test(line) || source.calibration && RESERVED_PRODUCTION_SCOPE.test(line));
+    question = authority
       ? 'Who may perform this step, and for which scope in production? Please provide the applicable excerpt and its published version.'
       : 'What is the applicable authorized excerpt for this step, and what is its published version?';
   }
@@ -231,9 +241,9 @@ function rankForRequest(source, request, documents) {
 }
 
 // Post-read comparison. The caller supplies the already verified snapshot in the previous variant's order.
-export function rankA01({ issue, profile, requests, documents }) {
+export function rankA01({ issue, profile, requests, documents, calibration = false }) {
   if (!requests.length) return [];
-  const source = jiraEvidence(issue, profile);
-  const prepared = documents.map(document => ({ ...document, ...readBlocks(document) }));
+  const source = { ...jiraEvidence(issue, profile), calibration };
+  const prepared = documents.map(document => ({ ...document, ...readBlocks(document, calibration) }));
   return requests.map(request => rankForRequest(source, request, prepared));
 }

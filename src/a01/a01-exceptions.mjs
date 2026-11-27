@@ -12,8 +12,12 @@ const REHEARSAL_ACTION = /\b(?:encore|still|utilise|uses?|lance|runs?|continue\w
 const DEMO_SCOPE = /\b(?:(?:circuit|canal|voie) de d[ée]monstration|(?:demonstration|demo) (?:flow|lane|channel|circuit))\b/iu;
 const MANIFEST_WAIVER = /\b(?:sans|without)\s+(?:(?:le|un|the|a)\s+)?(?:bordereau|manifest)\b/iu;
 const ILLUSTRATION = /\b(?:examples?|exemples?|illustration|formation|training)\b/iu;
+const ISOLATED_FALLBACK = /^(?:in|during) an? isolated (?:fallback|recovery) (?:drill|exercise),|^dans un exercice de repli isolé,/iu;
+const ROUTE_PERMISSION = /\b(?:remains permitted|reste permis(?:e)?)\b/iu;
+const ISOLATED_REHEARSAL = /^(?:for|during) an? isolated [^,]*\brehearsal\b[^,]*,|^pour une répétition\b[^,]*\bisolé(?:e)?(?=\s|,)[^,]*,/iu;
+const BLANK_FIELD_PERMISSION = /\b(?:may (?:remain|be left) blank|peut rester vierge)\b/iu;
 
-export function publishedExceptionScope(block, context) {
+export function publishedExceptionScope(block, context, calibration) {
   const { kind, table, text } = block;
   if (kind === 'note' || ILLUSTRATION.test(context + ' ' + text)) return null;
   if (PAPER_SCOPE.test(context) && PAPER_SCOPE.test(text) && MANUAL_SIGN_OFF.test(text) && BEFORE.test(text)) {
@@ -27,6 +31,8 @@ export function publishedExceptionScope(block, context) {
     return 'rehearsal';
   }
   if (DEMO_SCOPE.test(text) && RETENTION.test(text) && MANIFEST_WAIVER.test(text)) return 'demonstration';
+  if (calibration && ISOLATED_FALLBACK.test(text) && ROUTE_PERMISSION.test(text)) return 'rehearsal';
+  if (calibration && ISOLATED_REHEARSAL.test(text) && BLANK_FIELD_PERMISSION.test(text)) return 'rehearsal_waiver';
   return null;
 }
 
@@ -34,7 +40,7 @@ export function scopedExceptionRole(scope, passage, source, kind) {
   if (kind.startsWith('batch_') && scope === 'paper_fallback' &&
       source.lines.some(line => PAPER_SCOPE.test(line) && MANUAL_SIGN_OFF.test(line))) return 'recovery';
   if (kind !== 'production') return null;
-  if (scope === 'demonstration') return 'exception';
+  if (scope === 'demonstration' || scope === 'rehearsal_waiver') return 'exception';
   if (scope === 'first_dispatch' || scope === 'rehearsal') {
     return source.routes.some(route => route.pattern.test(passage.quote)) ? 'exception' : null;
   }

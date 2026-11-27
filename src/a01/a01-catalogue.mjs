@@ -3,7 +3,7 @@ import { profileJiraChange } from '../discovery/change-profiler.mjs';
 import { resolveDirectPage } from '../discovery/confluence-cql.mjs';
 import { normalizeEvidenceText, readPublishedBlocks } from '../evidence/published-page.mjs';
 import { containsUnverifiedPageReference } from '../investigation/adf-source-guards.mjs';
-import { nominalCheckScope, requestedCheckTask } from './a01-batch-control.mjs';
+import { checkBeforeAction, nominalCheckScope, requestedCheckTask } from './a01-batch-control.mjs';
 
 const CONTAINERS = new Set(['div', 'section', 'article', 'ac:layout', 'ac:layout-section', 'ac:layout-cell']);
 const INLINE = new Set(['b', 'strong', 'em', 'i', 'span', 'u', 'br']);
@@ -43,11 +43,12 @@ function paragraphParts(node, allowAnchor) {
   return node.childNodes.every(child => inlineText(child, parts)) ? parts : null;
 }
 
-function linkedCheck(after) {
+function linkedCheck(after, calibration) {
   const instruction = after.trim().replace(/^(?:to|for|pour)\s+/iu, '')
     .replace(/^(?:la|le)\s+(?:v[ée]rification|contr[oô]le)\s+(?:de\s+)?/iu, 'vérifier ')
     .replace(/^(?:the\s+)?(?:verification|validation)\s+of\s+/iu, 'verify ');
-  return instruction === after.trim() ? null : requestedCheckTask(instruction);
+  if (instruction === after.trim()) return null;
+  return (calibration && checkBeforeAction(instruction)) || requestedCheckTask(instruction);
 }
 
 function internalGuide(anchor, siteId) {
@@ -61,7 +62,7 @@ function internalGuide(anchor, siteId) {
 }
 
 /** Calibration policy for a request-specific relation on an already read, published page. */
-export function findRequestedCatalogueLinks(page, { siteId, pageId }, { service, environment, task }) {
+export function findRequestedCatalogueLinks(page, { siteId, pageId }, { service, environment, task, calibration }) {
   const version = page.version?.number;
   const body = page.body?.storage?.value;
   if (!service || !task || page.status !== 'current' || String(page.id) !== pageId ||
@@ -102,7 +103,7 @@ export function findRequestedCatalogueLinks(page, { siteId, pageId }, { service,
         if (!label.trim() || quote.length > 260 || !nominalCheckScope(scope) ||
             !scopes.every(text => compatibleEnvironment(text, environment)) ||
             containsUnverifiedPageReference(scope) || !RELATION.test(before.trimStart())) continue;
-        const check = linkedCheck(after);
+        const check = linkedCheck(after, calibration);
         if (check?.action !== task.action || check.target !== task.target) continue;
         const target = internalGuide(parts.anchor, siteId);
         if (target && target.pageId !== pageId) {

@@ -251,3 +251,25 @@ In each profile the same batch-check target was unread in all three search order
 Question presence matched all three expected emissions for A and all six for B. A emitted nine unexpected questions, six for production and three for batch completion. B emitted six unexpected questions, three of each kind. Separate semantic review of the annotated requirements found that B's three expected production questions ask for an authorized excerpt and version while leaving the authorized actor and production scope unresolved. The expected batch-completion question, emitted three times per profile, asks for the recorded final milestone and evidence covering every expected deliverable from the same nominal execution. It leaves the execution identifier implicit, which falls short of the explicit traceability requirement in the annotations.
 
 Local Node 22.23.5 checks passed all 244 tests, the synthetic benchmark, the Lot A ranking comparison and the Custom UI build. Keep A01 in calibration. The next checkpoint is to trace the unread batch-check target, the production ranking and exception failures, and the triggers and wording of the questions using the frozen replay. Keep individual evidence and annotations private.
+
+#### A01-IND-2 diagnosis and calibration replay
+
+Traced the frozen suite from `5aab0f9` under Node 22.23.5. The missing batch-check guide was absent from every simulated CQL response. In both profiles the catalogue was returned, selected and read at slot 4, 3 or 5 depending on search order. The link was inspected, but its purpose parser folded the `before` clause into the check subject. No guide candidate reached the read queue, which stopped at six attempts. Calibration now separates the check subject from the subsequent action when qualifying the link. To rank the published check, it also requires the same check and boundary in Jira, comparing any reference material separately from the subject. The guide remains outside the simulated CQL results and is read via the qualified catalogue at slot 7 in all six comparisons. Its exact citation ranks first, and its existing recovery exception is preserved.
+
+The exact production citations were already on read pages. A passive handoff and an attachment instruction contained the literal Jira routes but stayed at priority zero because their wording was outside the nominal route grammar. They appeared at ranks 2 or 3 through fallback order. The exception loss had a separate cause. The isolated fallback route permission and the isolated rehearsal field waiver failed the exception-scope rules. Calibration now qualifies each form separately. The route permission still requires a Jira-cited route, and the exercise waiver stays an exception on a same-service page. The synthetic controls cover unrelated routes, unscoped and negated waivers, and illustrative or rehearsal passages excluded from nominal ranking.
+
+| Unexpected question | Baseline A / B | Confirmed trigger | Candidate A / B |
+| --- | ---: | --- | ---: |
+| Production | 6 / 3 | Zero nominal priority sent both missed instruction forms to the missing-excerpt question. | 0 / 0 |
+| Batch completion | 3 / 3 | Zero completion priority despite matching final milestone, because the check and checkpoint request and the actor-led Jira condition fell outside the parser. | 0 / 0 |
+
+Calibration now recognizes the final milestone only with a matching published checkpoint, requested check and corroborated nominal execution scope in Jira. An uncertain or conflicting milestone still leaves the question open. Separate semantic review of the candidate confirmed three production questions for B ask who is authorized and for which production scope, with a published excerpt and version. Three expected completion questions per profile ask for the recorded final milestone, the exact execution identifier and evidence for every expected deliverable of that execution.
+
+| Frozen replay | Profile | Comparisons | Targets read / expected | Exact A01 rank 1 / top 3 | Mandatory rank 1 failures | Exceptions lost / observed | Question mismatches | Disclosures / marker comparisons |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| IND-1, passed | A | 27 | 21/21 | 15 / 18 | 0/9 | 0/18 | 0 | 0 / 0 |
+| IND-1, passed | B | 27 | 18/18 | 12 / 15 | 0/6 | 0/15 | 0 | 0 / 6 |
+| IND-2, passed | A | 21 | 18/18 | 16 / 18 | 0/9 | 0/9 | 0 | 0 / 0 |
+| IND-2, passed | B | 21 | 15/15 | 13 / 15 | 0/6 | 0/6 | 0 | 0 / 3 |
+
+Both replays had zero unread targets, historical promotions, comparative top-three losses, read-set mismatches and budget violations. The four frozen JSON hashes match the pre-change values and the evaluator is unchanged. Eight separate authored regressions reproduced failures on `5aab0f9` and pass on the candidate. Local Node 22.23.5 validation passed 252 tests, the synthetic, Lot A ranking and Lot B benchmarks, and the build. The grammar changes are enabled by the calibration runner. No tenant replay or deployment was performed. Individual traces stay private. IND-2 now serves as a correction replay. Keep A01 in calibration and use a fresh held-out suite to assess generalization.

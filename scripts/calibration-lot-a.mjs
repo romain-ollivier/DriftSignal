@@ -189,7 +189,7 @@ export async function runCalibration(corpus, annotations, {
       const report = await runB1Retrieval(plan, calibrationGateway, {
         ...budget, now: () => 0, ...(service ? {
           findRelatedPages: (page, candidate) => findRequestedCatalogueLinks(page, candidate, {
-            service, environment: change.context.environment, task,
+            service, environment: change.context.environment, task, calibration: true,
           }),
         } : {}),
       });
@@ -203,7 +203,7 @@ export async function runCalibration(corpus, annotations, {
       const byRequest = ranked?.toSorted((a, b) =>
         Number(Boolean(b.requestedCheck)) - Number(Boolean(a.requestedCheck)));
       const applicability = byRequest ? rankA01({
-        issue, profile: change, requests: ticketRequests,
+        issue, profile: change, requests: ticketRequests, calibration: true,
         documents: byRequest.map(({ pageId, lead }) => ({ ...snapshot.get(pageId), lead })),
       }) : [];
 
