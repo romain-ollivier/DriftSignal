@@ -225,4 +225,29 @@ Prepared and froze `A01-IND-2-v1` before engine replay, using the published code
 | `DriftSignal_A01-IND-2_Sources_v1.json` | `e43b8632f3122758e4a6422c815a3dab612e590ef340384243653586016d8c4a` |
 | `DriftSignal_A01-IND-2_Annotations_v1.json` | `e8db1628ce362fe6b72662e4d5459bbd039f076590bfa12642d3fa705f5d3b4d` |
 
-The input preflight used the published parser and evaluator schema under Node 24. It verified 30 literal citation references with their section, published version and profile access, plus the simulated link and both file hashes. The first `benchmark:a01` replay under Node 22.23.5 is pending. Run it using the [independent A01 procedure](docs/lot-a-calibration.md#independent-a01-evaluation). Review question content against the separate manual checks for production authority, the final milestone and all expected deliverables for the same execution. The evaluator scores question presence. Keep the suite private and retain the frozen files with the first aggregate results. Treat Forge staging evidence as a separate checkpoint.
+The input preflight used the published parser and evaluator schema under Node 24. It verified 30 literal citation references with their section, published version and profile access, plus the simulated link and both file hashes. [Independent A01 procedure](docs/lot-a-calibration.md#independent-a01-evaluation)
+
+#### First A01-IND-2 replay
+
+The first replay on `feature/lot-b-sync-4ea3c8d` at `c760288eca3f50dbd15e3fa47e06a93ecf533162` returned **failed**, exit 1, under Node 22.23.5. The CLI used separate source and annotation arguments. Both frozen v1 SHA-256 values matched the published values before and after the run. The evaluator verified the source fingerprint embedded in the annotations. These are local results from simulated search and permissions.
+
+| Measure | Profile A | Profile B |
+| --- | ---: | ---: |
+| Comparisons across three search orders | 21 | 21 |
+| Targets read / annotated target comparisons | 15/18 | 12/15 |
+| Unread targets | 3 | 3 |
+| B1 merge exact citation, rank 1 / top 3 | 0 / 7 | 0 / 7 |
+| Evidence exact citation, rank 1 / top 3 | 1 / 9 | 1 / 9 |
+| Request exact citation, rank 1 / top 3 | 1 / 9 | 1 / 9 |
+| A01 exact citation, rank 1 / top 3 | 6 / 15 | 4 / 12 |
+| Mandatory first-place failures | 7/9 | 6/6 |
+| Observed exceptions lost | 6/6 | 3/3 |
+| Historical passages promoted | 0/12 | 0/12 |
+| Question presence mismatches | 9 | 6 |
+| Disclosure findings / explicit marker comparisons | 0 / 0 | 0 / 3 |
+
+In each profile the same batch-check target was unread in all three search orders, each at six read attempts. Among mandatory first-place checks on read targets, A had one exact citation at rank 2 and three at rank 3. B had one at rank 2 and two at rank 3. A01 placed the exact citation in the top three for every read target, with zero top-three losses relative to the other variants. The observed exception losses were all on read production pages. Both profiles had zero read-set mismatches, budget violations and cases with insufficient credible candidates. Both reached at most three queries, six hits per query and six read attempts. The evaluator also checked output access, source versions and provenance for both profiles.
+
+Question presence matched all three expected emissions for A and all six for B. A emitted nine unexpected questions, six for production and three for batch completion. B emitted six unexpected questions, three of each kind. Separate semantic review of the annotated requirements found that B's three expected production questions ask for an authorized excerpt and version while leaving the authorized actor and production scope unresolved. The expected batch-completion question, emitted three times per profile, asks for the recorded final milestone and evidence covering every expected deliverable from the same nominal execution. It leaves the execution identifier implicit, which falls short of the explicit traceability requirement in the annotations.
+
+Local Node 22.23.5 checks passed all 244 tests, the synthetic benchmark, the Lot A ranking comparison and the Custom UI build. Keep A01 in calibration. The next checkpoint is to trace the unread batch-check target, the production ranking and exception failures, and the triggers and wording of the questions using the frozen replay. Keep individual evidence and annotations private.
