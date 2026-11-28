@@ -134,7 +134,9 @@ export function needsBatchCompletion(jira, storage) {
 export function isModelBatchReplacement(draft, jira) {
   const current = draft.before.match(/^(.+?) (?:at|à) (?:[01]?\d|2[0-3])[:h][0-5]\d (?:UTC|Z)[.!]?$/iu);
   if (!current || current[1].match(RESULT_CHECK)?.index !== 0) return false;
-  const proposed = draft.after.match(/^(?:(?:in|for) production ([\p{L}-]+), )?(.+?) (?:after|après) (.+)$/iu);
+  const leading = draft.after.match(/^(?:after|après) ([^,]+), (.+?)[.!]?$/iu);
+  const wording = leading ? leading[2] + ' after ' + leading[1] : draft.after;
+  const proposed = wording.match(/^(?:(?:in|for) production ([\p{L}-]+), )?(.+?) (?:after|après) (.+)$/iu);
   if (!proposed || proposed[2].toLowerCase() !== current[1].toLowerCase() || !NAMED_CONDITION.test(proposed[3])) return false;
   const result = timedResultCheck(draft.before);
   const proofs = result && proofsForResult(batchCompletionProofs(jira) ?? [], result);
@@ -143,9 +145,28 @@ export function isModelBatchReplacement(draft, jira) {
     if (scope?.toLowerCase() !== proposed[1]?.toLowerCase()) return false;
     // Recognize the full source statement so unknown prefixes and qualifiers cannot disappear.
     const instruction = scope ? statement.slice(statement.indexOf(', ') + 2) : statement;
+    const leadingProof = instruction.match(/^(?:after|après) ([^,]+), (.+)$/iu);
     return instruction.match(RESULT_CHECK)?.index === 0 ||
+      (leadingProof && NAMED_CONDITION.test(leadingProof[1]) && leadingProof[2].match(RESULT_CHECK)?.index === 0) ||
       /^(?:(?:the [\p{L}-]+ team must (?:now )?)?wait for) /iu.test(instruction);
   }));
+}
+
+// A regional calendar can qualify a table cell only when the row, section,
+// Jira business calendar and exact proposed cadence agree on the same region.
+export function isCalendarBatchReplacement(draft, jira, block) {
+  const region = block.section[0];
+  if (block.kind !== 'table_cell' || block.section.length !== 1 || block.table?.isHeader !== false ||
+      block.table.columnHeader !== 'Check' || block.table.rowLabel !== region + ' production') return false;
+  const context = /^For ([\p{L}-]+) billing, the invoice export begins at (?:[01]?\d|2[0-3]):[0-5]\d [A-Za-z_]+\/([\p{L}-]+) on local business days\.$/u;
+  const proof = statementsByLine(jira).find(statements => {
+    const calendar = statements[0].match(context);
+    return statements.length === 2 && calendar && calendar[1] === region && calendar[2] === region &&
+      /^The repeatable operator check is after .+\.$/u.test(statements[1]) && draft.jiraQuote.includes(statements[1]);
+  });
+  if (!proof || !/^Check the export at (?:[01]?\d|2[0-3]):[0-5]\d UTC every day\.$/u.test(draft.before)) return false;
+  const trigger = proof[1].slice('The repeatable operator check is '.length);
+  return draft.after === 'For each export on a ' + region + ' local business day, check the export ' + trigger;
 }
 
 export function batchReplacementStatus(draft, jira, storage) {

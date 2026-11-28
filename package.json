@@ -12,7 +12,8 @@
     "benchmark:synthetic": "node scripts/benchmark-v1.mjs",
     "benchmark:calibration": "node scripts/calibration-lot-a.mjs",
     "benchmark:a01": "node scripts/evaluate-a01.mjs",
-    "benchmark:lot-b": "node scripts/calibration-lot-b.mjs"
+    "benchmark:lot-b": "node scripts/calibration-lot-b.mjs",
+    "test:e2e:ai": "node --experimental-test-module-mocks --test test/e2e/ai-loop.mjs"
   },
   "dependencies": {
     "@forge/api": "^5.1.1",
@@ -24,5 +25,8 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "devDependencies": {
+    "playwright-core": "1.62.1"
   }
 }

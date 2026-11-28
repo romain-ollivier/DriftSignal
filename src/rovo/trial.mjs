@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { adfToText, htmlToPlainText, validIssueKey, validPageId } from '../core.mjs';
-import { batchReplacementStatus, hasDeclaredBatchStart, isModelBatchReplacement, needsBatchCompletion } from '../evidence/batch-completion.mjs';
+import { adfToText, validIssueKey, validPageId } from '../core.mjs';
+import { batchReplacementStatus, hasDeclaredBatchStart, isCalendarBatchReplacement, isModelBatchReplacement, needsBatchCompletion } from '../evidence/batch-completion.mjs';
 import { procedureReplacementStatus } from '../evidence/procedure-replacement.mjs';
 import { createPublicationBaseline, endpointReplacementStatus, reviewPublishedReplacement } from '../evidence/publication-review.mjs';
 import { readPublishedBlocks } from '../evidence/published-page.mjs';
@@ -144,15 +144,27 @@ function evidence(config, { issue, page, source, catalogueProof }) {
   const body = page.body.storage.value;
   const jira = jiraDescriptionForEvidence(issue);
   const needsCompletion = mode === 'draft' && needsBatchCompletion(jira, body);
-  const text = catalogueProof || config.projectKey
-    ? readPublishedBlocks(body, { includeContext: Boolean(config.projectKey) }).blocks.map(block => block.text).join('\n')
-    : htmlToPlainText(body);
+  const description = issue.fields?.description;
+  const published = readPublishedBlocks(body, { includeContext: true });
+  const wholeText = text => text.split(/\r?\n/).map(line => line.trim()).filter(Boolean).join('\n');
+  const guide = wholeText(published.blocks.map(block => block.text).join('\n'));
+  const ticket = wholeText(jira);
+  const ticketService = declaredModelService(ticket);
+  const guideService = declaredModelService(guide);
+  let question;
+  if (needsCompletion) question = batchCompletionQuestion;
+  else if (published.gaps.length || !ticket || !guide || boundedEvidence(ticket) !== ticket ||
+      boundedEvidence(guide) !== guide || linkedAdfBlocks(issue).size ||
+      containsUnverifiedPageReference(typeof description === 'string' ? description : adfToText(description))) {
+    question = replacementQuestions.baseline_unavailable;
+  } else if (!catalogueProof && (config.projectKey || ticketService !== undefined || guideService !== undefined) &&
+      (!ticketService || ticketService !== guideService)) {
+    question = 'Which published evidence connects this guide to the service changed in Jira?';
+  }
   return {
-    mode: needsCompletion ? 'question' : mode,
-    ...(needsCompletion ? { question: batchCompletionQuestion } : {}),
-    source,
-    jira: boundedEvidence(jira),
-    confluence: boundedEvidence(text),
+    mode: question ? 'question' : mode,
+    ...(question ? { question } : {}),
+    source, jira: boundedEvidence(ticket), confluence: boundedEvidence(guide),
     ...(catalogueProof ? { catalogue: {
       service: catalogueProof.service,
       section: catalogueProof.section,
@@ -191,24 +203,26 @@ function replacementProof(draft, jira, body) {
   };
 }
 
-function evaluateDraft(draft, sources, modelGenerated = false) {
+function evaluateDraft(draft, sources) {
   const jira = jiraDescriptionForEvidence(sources.issue);
   const body = sources.page.body.storage.value;
   const proof = replacementProof(draft, jira, body);
   if (proof.reason) return { question: replacementQuestions[proof.reason] };
-  if (modelGenerated) {
-    const matches = readPublishedBlocks(body, { includeContext: true }).blocks.filter(block => block.text === draft.before);
-    const block = matches.length === 1 && matches[0];
-    const nominal = /^(?:normal (?:operations|recovery|restarts?)|standard (?:operations|recovery)|(?:ledger|batch) operator checks|reprise (?:normale|standard))$/iu;
-    if (!block || !['paragraph', 'list_item'].includes(block.kind) || block.table || !block.section.length ||
-        !block.section.every(heading => nominal.test(heading)) || !proof.family ||
-        (proof.family === 'batch' && !isModelBatchReplacement(draft, jira)) ||
-        (proof.family === 'endpoint' && !/^(?:send|call|use|request|invoke|route)\b/iu.test(draft.before))) {
-      return { question: replacementQuestions[proof.baselineReason] };
-    }
+  const blocks = readPublishedBlocks(body, { includeContext: true }).blocks;
+  const matches = blocks.filter(block => block.text === draft.before);
+  const block = matches.length === 1 && matches[0];
+  const nominal = /^(?:normal (?:operations|recovery|restarts?)|standard (?:operations|recovery)|(?:ledger|batch) operator checks|operator checks?|reprise (?:normale|standard))$/iu;
+  const normalInstruction = block && ['paragraph', 'list_item'].includes(block.kind) && !block.table &&
+    block.section.length && block.section.every(heading => nominal.test(heading));
+  const calendarInstruction = block && proof.family === 'batch' && isCalendarBatchReplacement(draft, jira, block);
+  if (!calendarInstruction && (!normalInstruction || !proof.family ||
+      (proof.family === 'batch' && !isModelBatchReplacement(draft, jira)) ||
+      (proof.family === 'endpoint' && !/^(?:send|call|use|request|invoke|route)\b/iu.test(draft.before)))) {
+    return { question: replacementQuestions[proof.baselineReason] };
   }
   const verification = createPublicationBaseline(body, draft, jira, proof);
-  return verification ? { verification } : { question: replacementQuestions[proof.baselineReason] };
+  return verification ? { verification: { ...verification, reviewedScopeVersion: 1 } }
+    : { question: replacementQuestions[proof.baselineReason] };
 }
 
 function digest(value) {
@@ -357,7 +371,8 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
     }
     const proof = replacementProof(saved.draft, publication.jira);
     if (proof.reason) return { status: 'insufficient_evidence', reasons: [proof.reason], findings: [] };
-    if ((proof.preserveRemainingInstructions && !Array.isArray(saved.verification?.remainingInstructions)) ||
+    if (saved.verification?.reviewedScopeVersion !== 1 ||
+        (proof.preserveRemainingInstructions && !Array.isArray(saved.verification?.remainingInstructions)) ||
         (proof.orderedInstruction && typeof saved.verification?.procedureSequence !== 'string')) {
       return { status: 'insufficient_evidence', reasons: ['baseline_unavailable'], findings: [] };
     }
@@ -392,27 +407,7 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       const fallback = { question: replacementQuestions.baseline_unavailable };
       if (initial.mode === 'question') return { question: initial.question ?? fallback.question };
 
-      // A redacted Jira line could qualify or contradict a visible instruction.
-      const description = sources.issue.fields?.description;
-      if (linkedAdfBlocks(sources.issue).size ||
-          containsUnverifiedPageReference(typeof description === 'string' ? description : adfToText(description))) {
-        return fallback;
-      }
-      const published = readPublishedBlocks(sources.page.body.storage.value, { includeContext: true });
-      const wholeText = text => text.split(/\r?\n/).map(line => line.trim()).filter(Boolean).join('\n');
-      const jira = wholeText(jiraDescriptionForEvidence(sources.issue));
-      const confluence = wholeText(published.blocks.map(block => block.text).join('\n'));
-      if (published.gaps.length || !jira || !confluence ||
-          boundedEvidence(jira) !== jira || boundedEvidence(confluence) !== confluence) return fallback;
-      if (!initial.catalogue) {
-        const ticketService = declaredModelService(jira);
-        const guideService = declaredModelService(confluence);
-        if (config.projectKey || ticketService !== undefined || guideService !== undefined) {
-          if (!ticketService || ticketService !== guideService) {
-            return { question: 'Which published evidence connects this guide to the service changed in Jira?' };
-          }
-        }
-      }
+      const { jira, confluence } = initial;
       // Only verified excerpt text crosses the model boundary. Never send selection or confirmation tokens.
       let proposal;
       let unavailable = false;
@@ -430,11 +425,11 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
           !current.jira.includes(proposal.jiraQuote) || !current.confluence.includes(proposal.before) ||
           proposal.before.trim() === proposal.after.trim()) return fallback;
       const draft = draftFrom(proposal, current);
-      const { question } = evaluateDraft(draft, latest, true);
+      const { question } = evaluateDraft(draft, latest);
       if (question) return { question };
       return draftPreview(config, {
         ...tokenIdentity(config, actor), id: randomUUID(), source: current.source,
-        expiresAt: now() + SESSION_MS, modelGenerated: true, draft,
+        expiresAt: now() + SESSION_MS, draft,
       }, draft);
     },
     async start(config, actor, viewed) {
@@ -482,7 +477,7 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
     async amend(config, actor, viewed, confirmation, after) {
       const { incoming, current, sources } = await authorizedProposal(config, actor, viewed, confirmation);
       const draft = draftFrom({ ...incoming.draft, after }, current);
-      const { question } = evaluateDraft(draft, sources, incoming.modelGenerated);
+      const { question } = evaluateDraft(draft, sources);
       if (question) throw new TrialQuestionOnly(question);
       return draftPreview(config, incoming, draft);
     },
@@ -491,7 +486,7 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       const draft = draftFrom(incoming.draft, current);
       if (!isDeepStrictEqual(displayedDraft, draft)) throw new Error('Review the exact proposed text first.');
 
-      const { verification, question } = evaluateDraft(draft, sources, incoming.modelGenerated);
+      const { verification, question } = evaluateDraft(draft, sources);
       if (question) throw new TrialQuestionOnly(question);
       const amended = Boolean(incoming.originalAfterDigest && incoming.originalAfterDigest !== digest(draft.after));
       const record = { source: current.source, proposalId: incoming.id, draft, amended, verification, expiresAt: now() + DRAFT_MS };

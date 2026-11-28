@@ -129,7 +129,8 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
       <p className="note">
         {report.scope === 'CONTROLLED_DSBMK_CORPUS'
           ? 'Controlled DSBMK descendant scope (benchmark issue); this is not an unscoped discovery claim.'
-          : 'Standard search with the invoking user permissions.'}
+          : report.searchSpace ? 'Confluence search space: ' + report.searchSpace + '. Linked pages are checked with your permissions.'
+            : 'Standard search with the invoking user permissions.'}
       </p>
       {assisted && ['unavailable', 'invalid_response'].includes(report.narrativeStatus) &&
         <p className="note">Model suggestions unavailable. Search used the structured Jira signals.</p>}

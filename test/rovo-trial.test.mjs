@@ -205,14 +205,15 @@ test('One project can approve and reload two isolated drafts and verify a later 
     after: 'Verify the export totals after Ledger Closure.',
     jiraQuote: 'After Ledger Closure, verify the export totals.',
   };
-  const body = '<h2>Normal operations</h2><p>' + input.before + '</p>';
+  const body = '<p>Service: settlement</p><h2>Normal operations</h2><p>' + input.before + '</p>';
   const fixture = setup({
+    description: 'Service: settlement\n' + input.jiraQuote,
     pageBody: body,
     additionalSource: {
       source: other,
-      issue: { fields: { description: recommendation.jiraQuote } },
+      issue: { fields: { description: 'Service: export-ledger\n' + recommendation.jiraQuote } },
       page: { id: other.pageId, status: 'current', version: { number: other.pageVersion }, body: { storage: {
-        value: '<h2>Normal operations</h2><p>' + recommendation.before + '</p>',
+        value: '<p>Service: export-ledger</p><h2>Normal operations</h2><p>' + recommendation.before + '</p>',
       } } },
     },
   });
@@ -606,8 +607,8 @@ test('Rovo withholds unverified Jira page references and their labels from evide
     assert.equal(evidence.jira, [input.jiraQuote, recovery].join('\n'));
     await assert.rejects(trial.prepare(config, 'account-a', { ...input, reference, jiraQuote: label }));
     await assert.rejects(trial.prepare(config, 'account-a', { ...input, reference, jiraQuote: rawLink }));
-    await trial.prepare(config, 'account-a', { ...input, reference });
-    assert.equal(calls.events.length, 1);
+    await assert.rejects(trial.prepare(config, 'account-a', { ...input, reference }), TrialQuestionOnly);
+    assert.equal(calls.events.length, 0);
   }
 });
 
@@ -968,6 +969,13 @@ test('A recovery exception and an unresolved preflight cannot produce an approva
     const description = calibration.tickets.find(item => item.id === ticketId).description.join('\n');
     const pageBody = calibration.pages.find(item => item.id === pageId).body;
     const fixture = setup({ description, pageBody });
+    if (ticketId === 'recovery-consumer') {
+      const session = await fixture.trial.start(config, 'account-a', viewed);
+      assert.match(session.question, /connects this guide to the service/);
+      assert.equal(fixture.records.size, 0);
+      // Once the service is corroborated, verify the separate snapshot-age decision.
+      fixture.setPageBody('<p>Service: refund-ledger</p>' + pageBody);
+    }
     const result = await prepare(fixture, proposal);
     assert.match(result.question, question);
     assert.equal(result.confirmation, undefined);
@@ -1370,4 +1378,37 @@ test('The model can propose a complete ordered restart and cannot reclassify his
   const historical = dispatchFixture();
   historical.setPageBody(historical.guide.replace('Normal operations', 'Historical instructions'));
   assert.ok((await historical.trial.suggest(config, 'account-a', viewed, () => historical.recommendation)).question);
+});
+
+test('Both AI channels block an unrelated service and an invented region before human consent', async () => {
+  const f = agateFixture();
+  const displayed = f.displayed();
+  const unsafe = { ...f.recommendation, after: 'For production APAC, compare the exported totals after Snapshot Finalized.' };
+  assert.ok((await f.trial.suggest(f.settings, 'account-a', displayed, () => unsafe)).question);
+  const rovo = await prepare(f, unsafe, f.settings, displayed);
+  assert.ok(rovo.question);
+  assert.equal(rovo.confirmation, undefined);
+  const standalone = setup({ description: 'Service: agate-sweep\n' + f.recommendation.jiraQuote,
+    pageBody: '<p>Service: unrelated-job</p>' + f.guide });
+  const selected = { ...viewed, trialSelection: standalone.trial.issueSelection(project, 'account-a', viewed) };
+  const settings = standalone.trial.configForPanel(project, 'account-a', selected);
+  const session = await standalone.trial.start(settings, 'account-a', selected);
+  assert.equal(session.mode, 'question');
+  assert.match(session.question, /connects this guide/);
+  assert.equal((await standalone.trial.readEvidence(project, 'account-a', session.reference)).mode, 'question');
+  await assert.rejects(standalone.trial.prepare(project, 'account-a', { ...unsafe, reference: session.reference }), TrialQuestionOnly);
+  assert.equal(standalone.records.size + f.records.size, 0);
+});
+
+test('A saved baseline from before the shared AI scope check cannot authorize a new closure', async () => {
+  const f = agateFixture();
+  const viewed = f.displayed();
+  const preview = await prepare(f, f.recommendation, f.settings, viewed);
+  await f.trial.save(f.settings, 'account-a', viewed, preview.confirmation, preview.draft);
+  const record = f.records.get(f.calls.creates[0]);
+  delete record.verification.reviewedScopeVersion;
+  f.publish(f.guide.replace(f.recommendation.before, f.recommendation.after));
+  const report = await f.trial.recheck(f.settings, 'account-a', viewed);
+  assert.deepEqual(report.reasons, ['baseline_unavailable']);
+  assert.equal(report.verificationToken, undefined);
 });

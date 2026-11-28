@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { investigationScope } from '../src/investigation/scope.mjs';
+import { investigationScope, trialSearchSpace } from '../src/investigation/scope.mjs';
 import { toPublicInvestigation } from '../src/investigation/public-investigation.mjs';
 import { authorizeInvestigationPage } from '../src/investigation/authorize-investigation-page.mjs';
 import { profileJiraChange } from '../src/discovery/change-profiler.mjs';
@@ -122,4 +122,19 @@ test('Projection requires a verified GET map and never trusts a foreign tenant c
   assert.equal(v.documents[0].title,'Confirmed GET title');
   assert.equal(v.documents[0].url,'https://acme.atlassian.net/wiki/pages/viewpage.action?pageId=204');
   assert.equal(JSON.stringify(v).includes('foreign.atlassian.net'),false);
+});
+
+test('Only the selected assisted trial gets a configured CQL space', () => {
+  const env = { DRIFTSIGNAL_TRIAL_PROJECT: 'TRIAL', DRIFTSIGNAL_TRIAL_SEARCH_SPACE: 'DEMO2' };
+  const select = (issueKey, options = env, assisted = true) => trialSearchSpace({ assisted, issueKey, env: options });
+  assert.equal(select('TRIAL-7'), 'DEMO2');
+  assert.equal(select('TRIAL-7', { DRIFTSIGNAL_TRIAL_PROJECT: 'TRIAL' }), null);
+  assert.equal(select('TRIAL-7', env, false), null);
+  assert.equal(select('TRIALX-7'), null);
+  const pair = { DRIFTSIGNAL_TRIAL_ISSUE: 'TRIAL-7', DRIFTSIGNAL_TRIAL_SEARCH_SPACE: 'DEMO' };
+  assert.equal(select('TRIAL-7', pair), 'DEMO');
+  assert.equal(select('TRIAL-8', pair), null);
+  for (const value of ['', 'DEMO OR space=OTHER', 'DEMO"']) {
+    assert.throws(() => select('TRIAL-7', { ...env, DRIFTSIGNAL_TRIAL_SEARCH_SPACE: value }), /Invalid/);
+  }
 });

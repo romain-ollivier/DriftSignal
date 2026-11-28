@@ -1,0 +1,134 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+import { createTenant, after, origin, preserved, title } from './tenant.mjs';
+
+const ui = fileURLToPath(new URL('../../static/app/', import.meta.url));
+const { build } = createRequire(join(ui, 'package.json'))('vite');
+
+test('Jira panel, assisted discovery, human consent and published-page verification', { timeout: 120_000 }, async t => {
+  const tenant = await createTenant();
+  const dist = await mkdtemp(join(tmpdir(), 'driftsignal-browser-'));
+  t.after(() => rm(dist, { recursive: true, force: true }));
+  await build({ root: ui, configFile: false, base: './', logLevel: 'error',
+    resolve: { alias: { '@forge/bridge': fileURLToPath(new URL('./bridge.mjs', import.meta.url)) } },
+    build: { outDir: dist, emptyOutDir: true } });
+  const assets = new Map();
+  for (const path of ['index.html', ...(await readdir(join(dist, 'assets'))).map(name => 'assets/' + name)]) {
+    assets.set('/' + path, await readFile(join(dist, path)));
+  }
+  const executablePath = process.env.DRIFTSIGNAL_BROWSER ||
+    ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(path => existsSync(path));
+  const browser = await chromium.launch({ executablePath });
+  t.after(() => browser.close());
+  const browserErrors = [];
+  const openedSources = [];
+  async function openPanel(actor) {
+    const context = await browser.newContext();
+    const tab = await context.newPage();
+    tab.setDefaultTimeout(5000);
+    tab.on('pageerror', err => browserErrors.push(err.message));
+    await tab.exposeFunction('testInvoke', (name, payload) => tenant.invoke(actor, name, payload));
+    await tab.exposeFunction('testOpenSource', url => { openedSources.push({ actor, url }); });
+    await tab.exposeFunction('testRovo', agent => tenant.rovo(actor, agent));
+    await tab.route('**/*', route => {
+      const url = new URL(route.request().url());
+      const path = url.pathname === '/' ? '/index.html' : url.pathname;
+      if (url.origin !== 'http://driftsignal.test' || !assets.has(path)) return route.abort();
+      return route.fulfill({ body: assets.get(path), contentType: path.endsWith('.html') ? 'text/html'
+        : path.endsWith('.js') ? 'application/javascript' : 'text/css' });
+    });
+    await tab.goto('http://driftsignal.test/');
+    return tab;
+  }
+
+  const a = await openPanel('A');
+  const button = (tab, name) => tab.getByRole('button', { name, exact: true });
+  const start = tab => button(tab, 'Start investigation →').click();
+  const text = (tab, value) => tab.getByText(value, { exact: true }).first().waitFor();
+  const doc = tab => tab.locator('.investigationDoc').filter({ has: tab.getByText(title, { exact: true }) });
+  const inspect = tab => doc(tab).getByRole('button', { name: 'Inspect passages' }).click();
+  // Both catalogue copies are readable. A site-wide query must surface the conflict.
+  delete process.env.DRIFTSIGNAL_TRIAL_SEARCH_SPACE;
+  await start(a);
+  await a.getByText('The catalogue links leave the applicable guide unclear.', { exact: false }).waitFor();
+  assert.equal(await doc(a).count(), 0);
+
+  process.env.DRIFTSIGNAL_TRIAL_SEARCH_SPACE = 'DEMO';
+  await start(a);
+  await inspect(a);
+  assert.ok(tenant.searches.includes('type=page AND text ~ "ledger handoff" AND space = "DEMO"'));
+  await a.getByText('Confluence search space: DEMO.', { exact: false }).waitFor();
+
+  // The same Jira change under B's permissions cannot disclose the unread guide.
+  const b = await openPanel('B');
+  await start(b);
+  await b.getByText('Confluence search space: DEMO.', { exact: false }).waitFor();
+  assert.equal(await doc(b).count(), 0);
+  assert.equal(await b.getByText(preserved, { exact: true }).count(), 0);
+
+  const suggest = () => button(a, 'Suggest a correction with AI').click();
+  const save = () => button(a, 'Confirm and save this draft');
+  tenant.setDecision('abstain');
+  await suggest();
+  await a.getByText('Which exact published instruction should change', { exact: false }).waitFor();
+  assert.equal(await save().count(), 0);
+  tenant.setDecision('replace');
+
+  // Exercise the alternative agent channel up to review and cancellation.
+  await button(a, 'Review with Rovo').click();
+  await save().waitFor();
+  await button(a, 'Cancel Rovo trial').click();
+  assert.equal(tenant.records.size, 0);
+
+  await suggest();
+  await save().waitFor();
+  await text(a, after);
+  assert.equal(tenant.records.size, 0);
+  await save().click();
+  await text(a, 'Private draft saved.');
+  assert.equal(tenant.records.size, 1);
+
+  await a.reload();
+  await start(a);
+  await inspect(a);
+  await button(a, 'Load saved draft').click();
+  await text(a, 'Saved draft loaded.');
+  const reviewedText = await doc(a).locator('blockquote').filter({ hasText: after }).last().innerText();
+  assert.equal(reviewedText, after);
+  const verify = () => button(a, 'Verify published page').click();
+  const confirm = () => button(a, 'Confirm verified correction');
+  await verify();
+  await text(a, 'Publish a newer version in Confluence, then check again.');
+  assert.equal(await confirm().count(), 0);
+  await doc(a).getByRole('button', { name: 'Open in Confluence ↗' }).click();
+  assert.deepEqual(openedSources, [{ actor: 'A', url: origin + '/wiki/pages/viewpage.action?pageId=52' }]);
+  tenant.publish(reviewedText, false);
+  await verify();
+  await text(a, 'The publication needs further review.');
+  assert.equal(await confirm().count(), 0);
+  tenant.publish(reviewedText, true);
+  await verify();
+  await confirm().waitFor();
+  await text(a, preserved);
+  assert.equal(tenant.records.size, 1);
+  await confirm().click();
+  await text(a, 'Your account confirmed the published correction.');
+  assert.equal(tenant.records.size, 2);
+
+  await a.reload();
+  await start(a);
+  await inspect(a);
+  await a.getByRole('spinbutton').fill('1');
+  await verify();
+  await text(a, 'Your account confirmed the published correction.');
+  assert.equal(await confirm().count(), 0);
+  assert.ok(tenant.models.includes('propose_discovery') && tenant.models.includes('review_instruction'));
+  assert.deepEqual(browserErrors, []);
+});

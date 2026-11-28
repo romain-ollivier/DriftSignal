@@ -21,3 +21,15 @@ export function investigationScope(requestedKey, issue) {
   }
   return false;
 }
+
+/** Optional search-space filter for the configured assisted staging trial. */
+export function trialSearchSpace({ assisted, issueKey, env }) {
+  if (!assisted || env.DRIFTSIGNAL_TRIAL_SEARCH_SPACE === undefined) return null;
+  const project = env.DRIFTSIGNAL_TRIAL_PROJECT;
+  const matches = project === undefined ? issueKey === env.DRIFTSIGNAL_TRIAL_ISSUE
+    : issueKey.slice(0, issueKey.lastIndexOf('-')) === project;
+  if (!matches) return null;
+  const space = env.DRIFTSIGNAL_TRIAL_SEARCH_SPACE;
+  if (!/^[A-Z][A-Z0-9]{0,254}$/u.test(space)) throw new Error('Invalid trial search space.');
+  return space;
+}

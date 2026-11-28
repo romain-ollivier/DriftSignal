@@ -38,6 +38,33 @@ With a staging trial model configured, **Suggest a correction with AI** sends th
 
 Exercise the path on the Agate completion signal, the dispatch endpoint retirement and the ordered restart fixtures. Check the exact before/after text and preserved recovery instructions. Try a start-only batch, a conflicting service, a changed source, and an account that loses access during inference. Inspect the question or invalidated investigation in each case. This staging path accepts complete authorized excerpts up to 12 lines and 1,400 characters per source. Longer or structurally incomplete evidence requires manual review. Project-wide direct hits need matching service declarations. A verified catalogue can establish a downstream relationship.
 
+## Run the complete AI loop
+
+From the repository root with Node 22.23.5, install the dependencies and run the browser test.
+
+```sh
+npm ci
+npm ci --prefix static/app
+npm run test:e2e:ai
+```
+
+The test launches headless Chrome or Chromium, builds the actual React panel and dispatches its clicks to the actual Forge resolver definitions. On Linux it uses an installed Chrome or Chromium binary. On Windows, set `$env:DRIFTSIGNAL_BROWSER = "$env:ProgramFiles/Google/Chrome/Application/chrome.exe"` in PowerShell if using desktop Chrome. Alternatively install the matching browser with `npx playwright-core install chromium`. Use `DRIFTSIGNAL_BROWSER` for a non-default executable. The isolated fixture supplies the Atlassian APIs, permissions, discovery and draft model responses, agent delivery, publication and KVS. The command needs no tenant credentials and creates no tenant records.
+
+### Installed Agate acceptance
+
+Use the existing app registration on the authorized staging installation. Record the candidate SHA, installation version, configured model IDs, and the initial published Jira/Confluence versions. Use a disposable source version for the approval and publishing steps. A previously approved draft whose baseline predates the shared scope checks needs a new reviewed source version before it can authorize a new closure.
+
+| Step | Action and observable result |
+| --- | --- |
+| Configure | Set `DRIFTSIGNAL_TRIAL_PROJECT=DSSTG`, `DRIFTSIGNAL_TRIAL_MODE=draft` and the existing encrypted trial secret. Set both `DRIFTSIGNAL_DISCOVERY_MODEL` and `DRIFTSIGNAL_TRIAL_MODEL` to model IDs available on this installation. To use the staging copy of the Agate corpus, opt into `DRIFTSIGNAL_TRIAL_SEARCH_SPACE=DSSTG`. Ensure the separate A01 receipt is not targeted at this ticket, e.g. unset its `DRIFTSIGNAL_CATALOGUE_RECEIPT_ISSUE` in this environment. Deploy the authorized staging candidate after configuration. |
+| Discover | In DSSTG-7 as A, select **Start investigation**. Check **Assisted discovery**, the displayed search space and the catalogue citation for the downstream guide. With the space unset, two disagreeing catalogues should yield the ambiguity notice when both appear in the results. The space limits CQL hits. Linked documents still receive their own permission-checked reads. |
+| Exercise both AI channels | Inspect the guide. Select **Review with Rovo**, compare the cited Jira change and guide passage and cancel the proposed draft. Then select **Suggest a correction with AI**. Record the model’s actual wording or question. The replacement must retain the totals check and condition it on Snapshot Finalized. A missing or incompatible proposal is an observed model outcome and does not pass this positive case. |
+| Consent | Confirm the exact suggested text in Jira. Reload, reopen the investigation and **Load saved draft**. Verify the saved wording and reviewed version. With B use the access profile appropriate to the fixture. An unreadable guide must stay absent. A readable guide must never reveal A’s private draft. |
+| Publish and verify | Before publishing, **Verify published page** must ask for a newer version. Follow **Open in Confluence** on the guide. As its operator, publish the approved edit on the disposable page. A version missing the exported file ID instruction must require further review. Restore the instruction in the next published version and recheck. Only then should **Confirm verified correction** become available. |
+| Close and reopen | Click **Confirm verified correction**. Reload the investigation, enter the original reviewed page version, and verify again. Expect the previously confirmed resolution for this account. Record source versions, expected and observed outcome; keep tenant captures private. |
+
+Use the same draft and verification controls on the Dispatch endpoint and ordered restart cases in the [Lot B scenarios](lot-b-assisted-discovery.md). For a batch ticket that declares only a start, record the completion question and absence of a save control. Browser and CI success are recorded separately from the installed acceptance results.
+
 ## Proof and consent
 
 1. Open the Jira investigation, expand the configured page and click **Review with Rovo**. Forge rereads both sources as the current user, compares the displayed versions and issues a ten-minute reference bound to the account, installation and mode.

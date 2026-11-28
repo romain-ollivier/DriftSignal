@@ -110,7 +110,7 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
       if (trial.mode === 'question') {
         await rovo.open({
           ...agent,
-          prompt: 'Read the authorized evidence. Ask the returned completion question in this chat. Reference: ' + trial.reference,
+          prompt: 'Read the authorized evidence. Ask the returned evidence question in this chat. Reference: ' + trial.reference,
         });
         if (isCurrent()) setStatus(trial.question ?? 'Continue with the evidence question in the Rovo chat.');
         return;
@@ -235,6 +235,8 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
       <p className="note">{activeDraft.amended ? 'Amended instruction' : 'Proposed instruction'}</p>
       <blockquote className="investigationQuote" style={{ whiteSpace: 'pre-wrap' }}>{draft.after}</blockquote>
     </>}
+    {saved && !preview && !publication && showVerification &&
+      <p className="note">Publish the approved wording using Open in Confluence, then verify the published page here.</p>}
     {editing && <label className="note">Edit the proposed instruction
       <textarea value={editedAfter} disabled={busy} onChange={event => setEditedAfter(event.target.value)} />
       {editTooLong && <span role="status">Use up to 700 bytes of text.</span>}

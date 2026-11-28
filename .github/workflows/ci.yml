@@ -38,3 +38,6 @@ jobs:
 
       - name: Build Forge Custom UI
         run: npm run build
+
+      - name: Exercise the AI review loop in Chrome
+        run: npm run test:e2e:ai

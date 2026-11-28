@@ -17,7 +17,7 @@ import { createB1Gateway } from './discovery/confluence-gateway.mjs';
 import { LIVE_BENCHMARK, isBenchmarkIssueKey, scopedBenchmarkCql } from './benchmark/live-scope.mjs';
 import { toPublicLiveBenchmark } from './benchmark/public-live-report.mjs';
 import { runInvestigation } from './investigation/run-investigation.mjs';
-import { investigationScope } from './investigation/scope.mjs';
+import { investigationScope, trialSearchSpace } from './investigation/scope.mjs';
 import { authorizeReviewSource, readAuthorizedReviewSources } from './investigation/authorize-review-source.mjs';
 import { createPrivateReviewJournal } from './investigation/review-journal.mjs';
 import { privateReviewStorage } from './investigation/forge-kvs-storage.mjs';
@@ -71,11 +71,12 @@ const gateway = {
  * Forge-only adapter: Confluence operations run as the invoking user.
  * Every resolver invocation creates its own verified-tenant scope.
  */
-function createForgeB1Gateway({ issue, scoped = false, searchTrace } = {}) {
+function createForgeB1Gateway({ issue, scoped = false, searchTrace, searchSpace } = {}) {
   return createB1Gateway({
     issue: scoped ? undefined : issue,
     async search(baseCql, { limit }) {
-      const cql = scoped ? scopedBenchmarkCql(baseCql) : baseCql;
+      const cql = scoped ? scopedBenchmarkCql(baseCql)
+        : searchSpace ? baseCql + ' AND space = "' + searchSpace + '"' : baseCql;
       const probe = searchTrace && { cql, limit, httpStatus: null, received: null };
       if (probe) searchTrace.push(probe);
       const response = await api.asUser().requestConfluence(
@@ -152,6 +153,7 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
     const searchTrace = process.env.DRIFTSIGNAL_CATALOGUE_RECEIPT_TRACE === 'true' &&
       isCatalogueReceiptTarget(target) ? [] : null;
     const assisted = Boolean(!receipt && model && !scoped && environmentType === 'STAGING');
+    const searchSpace = trialSearchSpace({ assisted, issueKey: issue.key, env: process.env });
     const basePlan = planDiscoveryQueries(profile, {
       maxCqlQueries: scoped ? LIVE_BENCHMARK.maxCqlCalls : 4,
       maxDirectLinks: scoped || receipt ? 0 : assisted ? 2 : 5,
@@ -166,7 +168,7 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
     const plan = narrative ? addNarrativeQueries(basePlan, narrative) : basePlan;
     const { report, retrieval } = await runInvestigation({
       issue, profile, plan, scoped, narrative, receipt,
-      gateway: createForgeB1Gateway({ issue, scoped, searchTrace }),
+      gateway: createForgeB1Gateway({ issue, scoped, searchTrace, searchSpace }),
       readAncestors: reviewSourceGateway.readAncestors,
       options: {
         maxCqlCalls: scoped ? LIVE_BENCHMARK.maxCqlCalls : 4,
@@ -185,6 +187,7 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
       ok: true,
       data: {
         ...report,
+        ...(searchSpace ? { searchSpace } : {}),
         documents: report.documents.map(document => ({
           ...document,
           ...(!receipt ? rovoTrial.flags({
