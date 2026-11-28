@@ -7,7 +7,7 @@ import { profileJiraChange } from '../src/discovery/change-profiler.mjs';
 import { planDiscoveryQueries } from '../src/discovery/query-planner.mjs';
 import { addNarrativeQueries, profileNarrative } from '../src/discovery/narrative-profile.mjs';
 import { createNarrativeProposer } from '../src/discovery/narrative-forge.mjs';
-import { findCatalogueLink } from '../src/discovery/catalogue-link.mjs';
+import { inspectCatalogue } from '../src/discovery/catalogue-link.mjs';
 import { runInvestigation } from '../src/investigation/run-investigation.mjs';
 
 const corpus = JSON.parse(readFileSync(new URL('../fixtures/lot-a/corpus.json', import.meta.url)));
@@ -62,7 +62,7 @@ async function investigate(issue, gateway, propose, budget = {}) {
   const plan = narrative ? addNarrativeQueries(base, narrative) : base;
   const { report } = await runInvestigation({
     issue, profile, plan, gateway, narrative,
-    options: { now: () => 0, ...budget, ...(narrative ? { findRelatedPage: findCatalogueLink } : {}) },
+    options: { now: () => 0, ...budget, ...(narrative ? { inspectCatalogue } : {}) },
   });
   return report;
 }
@@ -276,6 +276,99 @@ test('The catalogue uses one reserved read and its own links cannot trigger a se
   catalogue.body.storage.value = catalogue.body.storage.value.replace('/wiki/spaces/FIX/pages/', '/wiki/x/');
   await investigate(issue, tenant, emptyProposal, { readBudget: 2 });
   assert.deepEqual(tenant.calls.reads, [catalogue.id, ordinary.id]);
+});
+
+test('competing catalogue destinations leave the reserved read ordinary in either search order', async () => {
+  const issue = fixtureIssue('batch-indirect');
+  for (const reverse of [false, true]) {
+    const tenant = stagingFixtures();
+    const first = tenant.pages.get('agate-catalogue');
+    const guide = tenant.pages.get('agate-dependent-guide');
+    const second = { ...first, id: '97144', body: { storage: { value:
+      first.body.storage.value.replace('/pages/' + guide.id, '/pages/97145').replace(guide.title, 'Private guide legend') } } };
+    tenant.pages.set('other-catalogue', second);
+    const witness = tenant.pages.get('settlement-archive-guide');
+    const hits = reverse ? [second, first, witness] : [first, second, witness];
+    tenant.searchConfluence = async () => ({ siteId, results: hits });
+    const report = await investigate(issue, tenant, emptyProposal, { readBudget: 3 });
+    assert.deepEqual(tenant.calls.reads, hits.map(page => page.id));
+    assert.equal(report.coverage.catalogueAmbiguous, true);
+    assert.ok(report.documents.every(doc => !doc.via));
+    assert.doesNotMatch(JSON.stringify(report), /97145|Private guide legend/);
+  }
+});
+
+test('distinct destinations on one catalogue require clarification and duplicate links agree', async () => {
+  const issue = fixtureIssue('batch-indirect');
+  for (const different of [true, false]) {
+    const tenant = stagingFixtures();
+    const catalogue = tenant.pages.get('agate-catalogue');
+    const guide = tenant.pages.get('agate-dependent-guide');
+    const dest = different ? '97146' : guide.id;
+    catalogue.body.storage.value += `<p>Second source <a href="/wiki/pages/${dest}">Other entry</a>.</p>`;
+    tenant.searchConfluence = async () => ({ siteId, results: [catalogue] });
+    const report = await investigate(issue, tenant, emptyProposal);
+    assert.deepEqual(tenant.calls.reads, different ? [catalogue.id] : [catalogue.id, guide.id]);
+    assert.equal(Boolean(report.coverage.catalogueAmbiguous), different);
+    assert.equal(report.documents.some(doc => doc.via?.pageId === catalogue.id), !different);
+    assert.doesNotMatch(JSON.stringify(report), /97146|Other entry/);
+  }
+});
+
+test('the last ordinary read participates in deciding the guide and its provenance', async () => {
+  for (const fullCap of [false, true]) {
+    for (const reverse of [false, true]) {
+      const tenant = stagingFixtures();
+      const first = tenant.pages.get('agate-catalogue');
+      const guide = tenant.pages.get('agate-dependent-guide');
+      const second = { ...first, id: '98234', body: { storage: { value:
+        first.body.storage.value.replace('/pages/' + guide.id, '/pages/98235') } } };
+      tenant.pages.set('second', second);
+      const [a, b] = reverse ? [second, first] : [first, second];
+      const ordinary = [...tenant.pages.values()].filter(p => ![a, b, guide].includes(p) && !p.title.includes('catalogue')).slice(0, 8);
+      const hits = fullCap ? [...ordinary, a, b] : [a, guide, b];
+      tenant.searchConfluence = async () => ({ siteId, results: hits });
+      const report = await investigate(fixtureIssue('batch-indirect'), tenant, emptyProposal, { readBudget: hits.length });
+      assert.deepEqual(tenant.calls.reads, hits.map(page => page.id));
+      assert.ok(report.coverage.catalogueAmbiguous);
+      assert.ok(report.documents.every(doc => !doc.via));
+    }
+  }
+});
+
+test('agreement on a guide uses the catalogue that corroborates the Jira service', async () => {
+  const tenant = stagingFixtures();
+  const first = tenant.pages.get('agate-catalogue');
+  const guide = tenant.pages.get('agate-dependent-guide');
+  const copy = { ...first, id: '98236', body: structuredClone(first.body) };
+  first.body.storage.value = first.body.storage.value.replace('Service: agate-sweep', 'Service: other-queue');
+  tenant.pages.set('current-copy', copy);
+  tenant.searchConfluence = async () => ({ siteId, results: [first, copy] });
+  const report = await investigate(fixtureIssue('batch-indirect'), tenant, emptyProposal);
+  assert.equal(report.documents.find(d => d.pageId === guide.id).via.pageId, copy.id);
+});
+
+test('a catalogue cycle stays unresolved while two catalogues that agree give stable provenance', async () => {
+  const issue = fixtureIssue('batch-indirect');
+  for (const cycle of [false, true]) {
+    for (const reverse of [false, true]) {
+      const tenant = stagingFixtures();
+      const first = tenant.pages.get('agate-catalogue');
+      const guide = tenant.pages.get('agate-dependent-guide');
+      const second = { ...first, id: '99832', body: { storage: { value: first.body.storage.value } } };
+      if (cycle) {
+        first.body.storage.value = first.body.storage.value.replace('/pages/' + guide.id, '/pages/' + second.id);
+        second.body.storage.value = second.body.storage.value.replace('/pages/' + guide.id, '/pages/' + first.id);
+      }
+      tenant.pages.set('second-source', second);
+      tenant.searchConfluence = async () => ({ siteId, results: reverse ? [second, first] : [first, second] });
+      const report = await investigate(issue, tenant, emptyProposal);
+      assert.equal(Boolean(report.coverage.catalogueAmbiguous), cycle);
+      assert.equal(tenant.calls.reads.length, cycle ? 2 : 3);
+      const indirect = report.documents.filter(doc => doc.via);
+      assert.deepEqual(indirect.map(doc => [doc.pageId, doc.via.pageId]), cycle ? [] : [[guide.id, first.id]]);
+    }
+  }
 });
 
 test('Unverified model citations are discarded and Jira links are withheld from the prompt', async () => {

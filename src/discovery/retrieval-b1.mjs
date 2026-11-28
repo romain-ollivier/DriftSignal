@@ -1,4 +1,5 @@
 import { validPageId } from '../core.mjs';
+import { isCatalogueTitle } from './catalogue-link.mjs';
 
 /**
  * B1 retrieval and candidate fusion, independent of Forge.
@@ -88,6 +89,26 @@ function selectForRead(candidates, queries, readBudget) {
   return selection;
 }
 
+function chooseCatalogueHop(links, assisted, serviceId) {
+  if (!links.length) return {};
+  let origins = links;
+  if (assisted) {
+    // A guide found independently by CQL can itself link onward. Only the
+    // incoming hop is eligible. Cycles and competing catalogues need context.
+    const targets = new Set(links.map(link => link.siteId + ':' + link.pageId));
+    origins = links.filter(link => !targets.has(link.siteId + ':' + link.sourcePageId));
+  }
+  const [first] = origins;
+  if (!first || links.some(link => link.siteId !== first.siteId ||
+      (link.pageId !== first.pageId && !(assisted && link.sourcePageId === first.pageId)))) {
+    return { ambiguous: true };
+  }
+  const matched = serviceId ? origins.filter(link => link.serviceId === serviceId) : [];
+  const sources = matched.length ? matched : origins;
+  const link = sources.reduce((prior, next) => next.sourcePageId < prior.sourcePageId ? next : prior);
+  return { link };
+}
+
 export async function runB1Retrieval(plan, gateway, options = {}) {
   if (!plan || !Array.isArray(plan.queries) || !Array.isArray(plan.directLinks)) {
     throw new TypeError('A B1 discovery query plan is required.');
@@ -153,7 +174,8 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
       });
     }
     const candidate = candidates.get(key);
-    candidate.paths.push(path);
+    if (path) candidate.paths.push(path);
+    return candidate;
   };
 
   const queries = plan.queries.slice(0, maxCqlCalls);
@@ -269,55 +291,74 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
     return null;
   }
 
-  // Calibration can require a unique destination across all readable primary pages.
-  const requireUniqueDestination = typeof options.findRelatedPages === 'function';
-  const reserveForCatalogue = readBudget > 1 && (requireUniqueDestination || typeof options.findRelatedPage === 'function');
+  const assisted = !options.findRelatedPages;
+  const reserveForCatalogue = readBudget > 1 &&
+    Boolean(options.findRelatedPages || options.inspectCatalogue || options.findRelatedPage);
   const primary = reserveForCatalogue ? selected.slice(0, readBudget - 1) : selected;
-  const destinations = new Map();
-  let link = null;
-  for (const candidate of primary) {
-    const page = await readCandidate(candidate);
-    if (!reserveForCatalogue || !page) continue;
-    if (requireUniqueDestination) {
-      for (const related of options.findRelatedPages(page, candidate)) {
-        if (related?.sourcePageId !== candidate.pageId || related.siteId !== candidate.siteId ||
-            !validPageId(related.pageId) || String(related.pageId) === candidate.pageId) continue;
-        const key = related.siteId + ':' + related.pageId;
-        const prior = destinations.get(key);
-        if (!prior || related.sourcePageId < prior.sourcePageId) destinations.set(key, related);
-      }
-    } else if (!link) {
-      const related = options.findRelatedPage(page, candidate);
-      if (related?.sourcePageId === candidate.pageId && related.siteId === candidate.siteId) link = related;
+  const links = [];
+  const catalogueTitles = new Set();
+  const ambiguousSources = new Set();
+  const incompleteSources = new Set();
+  function observe(page, candidate) {
+    if (!page || !reserveForCatalogue) return;
+    const inspected = assisted ? options.inspectCatalogue?.(page, candidate) : null;
+    if (inspected?.ambiguous) ambiguousSources.add(candidate.key);
+    if (inspected?.incomplete) incompleteSources.add(candidate.key);
+    const relatedPages = inspected?.links ?? options.findRelatedPages?.(page, candidate) ??
+      [options.findRelatedPage?.(page, candidate)];
+    for (const related of relatedPages) {
+      if (related?.sourcePageId !== candidate.pageId || related.siteId !== candidate.siteId ||
+          !validPageId(related.pageId) || String(related.pageId) === candidate.pageId) continue;
+      links.push(related);
+      if (typeof candidate.title === 'string') catalogueTitles.add(candidate.title.trim().toLowerCase());
     }
   }
+  function decision() {
+    const choice = chooseCatalogueHop(links, assisted, options.catalogueService);
+    const destination = choice.link && choice.link.siteId + ':' + choice.link.pageId;
+    if ([...ambiguousSources].some(key => key !== destination)) return { ambiguous: true };
+    if ([...incompleteSources].some(key => key !== destination)) return { incomplete: true };
+    return choice;
+  }
+  // Search metadata can reserve an ordinary read. It cannot establish a
+  // relation or identify a destination in the public report.
+  function pendingCatalogue(link) {
+    if (!assisted || !link) return false;
+    return all.some(candidate => candidate.readStatus === 'not_attempted' &&
+      (candidate.siteId !== link.siteId || candidate.pageId !== link.pageId) &&
+      (isCatalogueTitle(candidate.title) || typeof candidate.title === 'string' && catalogueTitles.has(candidate.title.trim().toLowerCase())));
+  }
+  for (const candidate of primary) observe(await readCandidate(candidate), candidate);
   if (reserveForCatalogue) {
-    if (requireUniqueDestination && destinations.size === 1) link = destinations.values().next().value;
-    // One remaining slot can follow a link from a readable catalogue. With
-    // no eligible relation, it goes to the next ordinary search candidate.
-    const nextSearchHit = selected[readBudget - 1];
-    let finalCandidate = nextSearchHit;
-    if (link && validPageId(link.pageId) && link.pageId !== link.sourcePageId) {
-      const relatedKey = link.siteId + ':' + link.pageId;
-      const existing = candidates.get(relatedKey);
-      if (!existing || existing.readStatus === 'not_attempted' || existing.bodyStatus === 'usable') {
-        add(link.siteId, link.pageId, null, null, {
-          kind: 'catalogue_link',
-          families: ['catalogue_link'],
-          sourcePageId: link.sourcePageId,
-          sourceVersion: link.sourceVersion,
-          section: link.section,
-          quote: link.quote,
-        });
-        const related = candidates.get(relatedKey);
-        if (related.readStatus === 'not_attempted') finalCandidate = related;
+    let choice = decision();
+    const nextOrdinary = selected[readBudget - 1];
+    let hop;
+    if (choice.link && !pendingCatalogue(choice.link)) {
+      const { siteId, pageId } = choice.link;
+      const target = candidates.get(siteId + ':' + pageId) ?? add(siteId, pageId, null, null);
+      if (target.readStatus === 'not_attempted') hop = target;
+    }
+    const finalCandidate = hop ?? nextOrdinary;
+    if (finalCandidate) {
+      if (nextOrdinary) nextOrdinary.selectionRank = null;
+      finalCandidate.selectionRank = primary.length + 1;
+      const page = await readCandidate(finalCandidate);
+      if (!hop && assisted) {
+        observe(page, finalCandidate);
+        choice = decision();
       }
     }
-    if (finalCandidate) {
-      if (nextSearchHit) nextSearchHit.selectionRank = null;
-      finalCandidate.selectionRank = primary.length + 1;
-      await readCandidate(finalCandidate);
+    const { link } = choice;
+    const target = link && candidates.get(link.siteId + ':' + link.pageId);
+    if (link && !pendingCatalogue(link) && target && (target === hop || target.bodyStatus === 'usable')) {
+      add(link.siteId, link.pageId, null, null, {
+        kind: 'catalogue_link', families: ['catalogue_link'], sourcePageId: link.sourcePageId,
+        sourceVersion: link.sourceVersion, section: link.section, quote: link.quote,
+      });
+    } else if (assisted && (choice.incomplete || link && !hop)) {
+      report.coverage.catalogueIncomplete = true;
     }
+    if (assisted && choice.ambiguous) report.coverage.catalogueAmbiguous = true;
     report.coverage.uniqueCandidates = candidates.size;
     report.coverage.selectedForRead = primary.length + Number(Boolean(finalCandidate));
     report.coverage.readBudgetTruncated = candidates.size > report.coverage.selectedForRead;

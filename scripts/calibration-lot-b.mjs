@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { htmlToPlainText } from '../src/core.mjs';
-import { findCatalogueLink } from '../src/discovery/catalogue-link.mjs';
+import { inspectCatalogue } from '../src/discovery/catalogue-link.mjs';
 import { profileJiraChange } from '../src/discovery/change-profiler.mjs';
 import { resolveDirectPage } from '../src/discovery/confluence-cql.mjs';
 import { addNarrativeQueries, profileNarrative } from '../src/discovery/narrative-profile.mjs';
@@ -116,7 +116,7 @@ export async function runPassageCalibration(corpus, annotations) {
         const plan = replay ? addNarrativeQueries(basePlan, narrative) : basePlan;
         const { report, retrieval } = await runInvestigation({
           issue, profile, plan, gateway: localGateway(visible), narrative,
-          options: { ...budget, now: () => 0, ...(catalogue ? { findRelatedPage: findCatalogueLink } : {}) },
+          options: { ...budget, now: () => 0, ...(catalogue ? { inspectCatalogue } : {}) },
         });
         if (report.documents.some(doc => !visible.has(doc.pageId) || (doc.via && !visible.has(doc.via.pageId)))) {
           throw new Error('The investigation showed an unreadable calibration page.');

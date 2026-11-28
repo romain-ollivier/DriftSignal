@@ -16,6 +16,8 @@ Run Dispatch, Agate and the batch start case on the same installation. Check tha
 
 Per ticket, the preview allows one model attempt with at most 16 Jira excerpts and 650 output tokens. The request has an eight-second wait limit. When assistance is unavailable, structured search remains available. Retrieval runs at most four CQL searches with 20 results each and ten body requests, including a possible catalogue hop. Two Jira direct link resolutions may feed the same body budget. The final read slot can follow one catalogue link, or go to the next search result when no usable link is found.
 
+Assisted discovery can follow one published catalogue link. If readable catalogues point to different guides, the panel reports the ambiguity. Inspect visible links in lists and tables as well as paragraphs when checking for disagreement. A single destination needs a citable paragraph. When multiple catalogues agree, a matching Jira service helps attribute the citation. Ordinary candidates that could change this decision can receive the last available read. Use the intended demo corpus explicitly and verify the result under each account.
+
 Start with published synthetic pages and record the Jira updated timestamp, catalogue version and guide version when running on the tenant. For Agate, add a numeric, same-site page link inside the catalogue paragraph in the A-CAL-1 source bundle. This preview reads catalogue links in paragraphs with explicit page URLs. Title-only Confluence links and dynamic inclusions require further work.
 
 | Case | Evidence to observe |

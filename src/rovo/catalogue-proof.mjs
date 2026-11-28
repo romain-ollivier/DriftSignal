@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto';
-import { parseChange, parseRunbook, validPageId } from '../core.mjs';
+import { parseChange, validPageId } from '../core.mjs';
 import { findCatalogueLink } from '../discovery/catalogue-link.mjs';
 import { trustedConfluenceOrigin } from '../discovery/confluence-cql.mjs';
-import { readPublishedBlocks } from '../evidence/published-page.mjs';
 import { jiraDescriptionForEvidence } from '../investigation/adf-source-guards.mjs';
 
 /** Build a precondition from a relation already read with the operator's permissions. */
@@ -26,8 +25,7 @@ export function verifiedCatalogueProof(current, catalogue, catalogueId) {
   const link = findCatalogueLink(catalogue, { siteId, pageId: catalogueId });
   if (link?.pageId !== current.source.pageId) return null;
   const jiraService = parseChange(jiraDescriptionForEvidence(current.issue)).serviceId;
-  const catalogueText = readPublishedBlocks(catalogue.body.storage.value).blocks.map(block => block.text).join('\n');
-  if (!jiraService || jiraService !== parseRunbook(catalogueText).serviceId) return null;
+  if (!jiraService || jiraService !== link.serviceId) return null;
   const snapshot = catalogueSnapshot({
     pageId: catalogueId, pageVersion: link.sourceVersion, section: link.section, quote: link.quote, url: siteId,
   });

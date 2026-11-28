@@ -1,3 +1,5 @@
+import { parseChange } from '../core.mjs';
+import { jiraDescriptionForEvidence } from './adf-source-guards.mjs';
 import { runB1Retrieval } from '../discovery/retrieval-b1.mjs';
 import { createPassageReader } from '../evidence/investigation-passages.mjs';
 import { authorizeInvestigationPage } from './authorize-investigation-page.mjs';
@@ -22,7 +24,9 @@ export async function runInvestigation({ issue, profile, plan, gateway, scoped =
       authorizedPageEvidence.set(String(pageId), { ...readEvidence(page), ...verified });
       return page;
     },
-  }, options);
+  }, options?.inspectCatalogue ? {
+    ...options, catalogueService: parseChange(jiraDescriptionForEvidence(issue)).serviceId,
+  } : options);
 
   const report = toPublicInvestigation({ profile, issue, plan, retrieval, authorizedPageEvidence, scoped, narrative, receipt });
   // Only report is safe to send to the browser. Retrieval contains internal search diagnostics.

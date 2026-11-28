@@ -1,6 +1,6 @@
 # DriftSignal project state
 
-Snapshot on 2026-11-26. Continue from `feature/lot-b-sync-4ea3c8d`. The current A01 calibration extends the published baseline `15f5b01`. The direct-link implementation was previously reviewed at `e56726b7664040b8c0a385fa5d7909b6c7cfe758`, which extends `4ea3c8d`. The remote `main` reference at handoff is `9e3e383`. Check Git before each task.
+Snapshot updated on 2026-11-28. Continue from `feature/lot-b-sync-4ea3c8d`. The latest checkpoints cover the IND-4 calibration correction and Agate catalogue attribution. The direct-link implementation was previously reviewed at `e56726b7664040b8c0a385fa5d7909b6c7cfe758`, which extends `4ea3c8d`. The remote `main` reference at handoff is `9e3e383`. Check Git before each task.
 
 ## Implemented and verified
 
@@ -350,3 +350,9 @@ All target documents were read on the first pass. An imperative under a singular
 The calibration ranker now recognizes the archive heading, preserves an explicit exercise grant on the cited route with its literal restrictions, and keeps a corroborated follow-up record with the selected batch control. Three independent regression tests failed on the baseline and passed on the correction. Private manual checks matched the full exception and the additional record with their published versions and sections in all six applicable comparisons each.
 
 Node 22.23.5 passed 268 tests, the Custom UI build, the synthetic benchmark, the Lot A ranking comparison and the Lot B benchmark. The four frozen suites passed all 138 simulated comparisons on the correction. The eight input file hashes matched before and after evaluation. The original IND-4 result remains the generalization measure for `420f252`. A01 remains in calibration.
+
+## Agate catalogue attribution
+
+Read-only inspection of DSSTG-7 found two published Agate catalogues with distinct guide IDs. The site-wide query for `agate-sweep` found the QA page and both catalogues. The DSSTG catalogue links to guide `7208961`; the DSBMK catalogue links to `6717441`. On the previous assisted resolver, reversing just the order of those CQL results changed the selected guide. The resolver now reports uncertainty when visible sources disagree. When the last ordinary read can reveal another catalogue or a same-title candidate, it spends the read before assigning provenance. Multiple catalogues pointing to one guide can retain a citation corroborated by the Jira service.
+
+With a DSSTG-scoped search, a local replay of the published sources reached the expected guide and exercised draft review, separate saving, rechecking the publication and explicit confirmation. Removing the file ID instruction prevented closure. The replay supplied the model output and simulated Forge transport and persistence. Actual Agate acceptance still requires the intended demo search scope and a staging run with the real model and both accounts. A01 remains calibration-only.

@@ -152,6 +152,10 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
           </div>)}
 
       <h3 className="investigationHeading">2. Confluence candidate documents</h3>
+      {assisted && report.coverage?.catalogueAmbiguous &&
+        <p className="note">The catalogue links leave the applicable guide unclear. Open the catalogue sources to check which guide governs this change.</p>}
+      {assisted && report.coverage?.catalogueIncomplete &&
+        <p className="note">The investigation could only verify part of the catalogue evidence. Check the source before selecting a guide.</p>}
       {report.documents.length === 0 && <p className="note">No authorized readable documents returned. This does not establish absence of relevant documentation.</p>}
       <div className="investigationDocuments">
         {report.documents.map((doc, index) =>

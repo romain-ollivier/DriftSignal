@@ -138,6 +138,8 @@ export function toPublicInvestigation({ profile, issue, plan, retrieval, authori
     coverage: {
       ...safe.coverage,
       usableDocuments: readableDocs.length,
+      ...(narrative && !scoped && retrieval.coverage?.catalogueAmbiguous ? { catalogueAmbiguous: true } : {}),
+      ...(narrative && !scoped && retrieval.coverage?.catalogueIncomplete ? { catalogueIncomplete: true } : {}),
     },
     jiraEvidence,
     jiraUncertainties: profile?.context?.uncertainties ?? [],

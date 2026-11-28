@@ -994,6 +994,17 @@ test('A catalogue proof needs current permissions, the same service and the exac
     ...[
       body.replace('/wiki/pages/42', '/wiki/pages/95'),
       body.replace('/wiki/pages/42', 'https://other.atlassian.net/wiki/pages/42'),
+      body + '<p>Other handoff <a href="/wiki/pages/95">Second procedure</a>.</p>',
+      body + '<p>See <a href="/wiki/pages/42">first</a> and <a href="/wiki/pages/95">second</a>.</p>',
+      ...['<ul><li>LINK</li></ul>', '<table><tbody><tr><td>LINK</td></tr></tbody></table>',
+        '<article><aside>LINK</aside></article>'].map(wrapper =>
+        body + wrapper.replace('LINK', '<p>Also consult <a href="/wiki/pages/95">Other guide</a>.</p>')),
+      body + '<p>' + 'Background detail. '.repeat(20) + '<a href="/wiki/pages/95">Other guide</a>.</p>',
+      body + '<ul><li>Also consult <a href="/wiki/pages/95">Other guide</a>.</li></ul>',
+      '<div hidden>' + body + '</div>',
+      '<div aria-hidden="true">' + body + '</div>',
+      '<div style="visibility: hidden">' + body + '</div>',
+      body.replace('>Rapprochement de fin de journée</a>', '><span hidden>Hidden label</span></a>'),
       body.replace('validates totals', 'checks totals'),
       body.replace('Service: agate-sweep', 'Service: other-service'),
     ].map(value => ({ ...catalogue, body: { storage: { value } } })),

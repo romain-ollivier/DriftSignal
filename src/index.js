@@ -11,7 +11,7 @@ import { planDiscoveryQueries } from './discovery/query-planner.mjs';
 import { runB1Retrieval } from './discovery/retrieval-b1.mjs';
 import { addNarrativeQueries, profileNarrative } from './discovery/narrative-profile.mjs';
 import { createNarrativeProposer } from './discovery/narrative-forge.mjs';
-import { findCatalogueLink } from './discovery/catalogue-link.mjs';
+import { inspectCatalogue } from './discovery/catalogue-link.mjs';
 import { toPublicB1Retrieval } from './discovery/public-retrieval-b1.mjs';
 import { createB1Gateway } from './discovery/confluence-gateway.mjs';
 import { LIVE_BENCHMARK, isBenchmarkIssueKey, scopedBenchmarkCql } from './benchmark/live-scope.mjs';
@@ -172,7 +172,7 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
         maxCqlCalls: scoped ? LIVE_BENCHMARK.maxCqlCalls : 4,
         readBudget: scoped ? LIVE_BENCHMARK.readBudget : 10,
         searchLimit: scoped ? LIVE_BENCHMARK.searchLimit : 20,
-        ...(assisted ? { findRelatedPage: findCatalogueLink } : {}),
+        ...(assisted ? { inspectCatalogue } : {}),
         ...(receipt ? { findRelatedPages: receipt.findRelatedPages } : {}),
       },
     });
