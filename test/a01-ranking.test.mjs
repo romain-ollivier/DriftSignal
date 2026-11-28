@@ -191,6 +191,78 @@ test('A01 keeps exercise routing at priority zero and retains its exact permissi
   }
 });
 
+test('A01 qualifies archive headings at every depth without treating an archive operation as history', async () => {
+  const page = (id, content) => ({ id, title: id, body: '<p>Service: waybill-edge</p>' + content });
+  const archive = page('commissioning', '<h2>Archive du lancement</h2><h3>Transmission</h3>' +
+    `<p>Utiliser ${oldRoute} pour expédier les avis.</p>`);
+  const active = page('current-retention', `<h2>Archive the reports</h2><p>Send the signed reports to ${newRoute}.</p>`);
+  for (const row of await compare({ ticket: dispatch, pages: [archive, active], target: active.id,
+    requests: [{ kind: 'production' }, { kind: 'history' }] })) {
+    const [production, historyView] = row.applicability;
+    assert.equal(production.question, null);
+    assert.ok(production.documents[0].priority > 0);
+    assert.equal(production.documents[0].page, active.id);
+    const archived = production.documents.find(doc => doc.page === archive.id);
+    assert.equal(archived.priority, 0);
+    assert.equal(archived.passage.role, 'historical');
+    assert.equal(historyView.documents[0].page, archive.id);
+    assert.ok(historyView.documents[0].priority > 0);
+  }
+});
+
+test('A01 carries an isolated exercise grant with its actor, route and full restrictions', async () => {
+  const grant = `Pendant un exercice sur un terminal isolé, le superviseur peut appeler ${oldRoute} avant la relève.`;
+  const ban = 'Aucun dossier signé ne doit y entrer.';
+  const english = `During an exercise on an isolated terminal, the shift lead may call ${oldRoute} before handover. No live requests may enter.`;
+  const exclusive = `During this isolated exercise, only designated reviewers may forward signed reports to ${oldRoute}.`;
+  const rejected = [
+    grant.replace('peut appeler', 'ne peut pas appeler'),
+    grant.replace('terminal isolé', 'terminal partagé'),
+    grant.replace(oldRoute, '/unused/v1/labels') + ' ' + ban,
+    grant + ' Cette autorisation est suspendue.',
+    grant.replace('peut appeler', 'pourrait appeler'),
+    grant.replace('peut appeler', 'peut éviter'),
+    grant.replace('terminal isolé', 'terminal non isolé'),
+    english.replace('may enter.', 'may enter, but production may use this terminal.'),
+    exclusive.replace('may forward', 'may not forward'),
+  ];
+  const guide = { id: 'training-terminal', title: 'Terminaux', version: 3,
+    body: '<p>Service: waybill-edge</p><h2>Répétition</h2>' +
+      [grant + ' ' + ban, english, exclusive, ...rejected].map(q => `<p>${q}</p>`).join('') +
+      `<h2>Archive de répétition</h2><p>${grant} ${ban}</p>` };
+  for (const row of await compare({ ticket: dispatch, pages: [guide], target: guide.id, requests: [{ kind: 'production' }] })) {
+    const [view] = row.applicability;
+    const [doc] = view.documents;
+    assert.equal(doc.priority, 0);
+    assert.ok(view.question);
+    assert.deepEqual(doc.exceptions.map(item => [item.quote, item.role, item.section]), [
+      [grant + ' ' + ban, 'exception', ['Répétition']], [english, 'exception', ['Répétition']],
+      [exclusive, 'exception', ['Répétition']],
+    ]);
+  }
+});
+
+test('A01 preserves a corroborated follow-up record only within the selected control scope', async () => {
+  const instruction = 'Consigner les écarts de température dans le journal du dépôt après la comparaison.';
+  const preserved = 'Le poste maintient la consignation des écarts de température.';
+  const page = { ...genericRoundCheck, body: genericRoundCheck.body +
+    `<h3>Traçabilité</h3><p>${instruction}</p><p>${instruction.replace('température', 'pression')}</p>` +
+    `<h3>Traçabilité RT-412</h3><p>${instruction}</p><h2>Archive du dépôt</h2><p>${instruction}</p>` +
+    `<h2>Contrôle indépendant</h2><p>${instruction}</p>` };
+  for (const [statement, retained] of [[preserved, true],
+    ['Le poste ne maintient pas la consignation des écarts de température.', false],
+    [preserved.replace('température', 'pression atmosphérique'), false],
+    [preserved.replace('température.', 'température pour RT-412.'), false]]) {
+    const ticket = { ...expectedRoundTicket, description: [...expectedRoundTicket.description, statement] };
+    for (const row of await compare({ ticket, pages: [page], target: page.id, requests: [expectedRoundRequest] })) {
+      const [doc] = row.applicability[0].documents;
+      assert.equal(doc.priority, 1);
+      assert.deepEqual(doc.exceptions.map(item => [item.quote, item.role, item.section]),
+        retained ? [[instruction, 'control', ['Mode opératoire', 'Traçabilité']]] : []);
+    }
+  }
+});
+
 test('A01 qualifies a French catalogue procedure for the exact requested comparison', async () => {
   const label = 'Manuel de bascule';
   const relation = `La cellule suit la procédure ${label} pour comparer les relevés de pesée.`;

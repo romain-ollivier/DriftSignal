@@ -332,3 +332,21 @@ Withdrawn instructions in headings, inline text and adjacent explanatory paragra
 | IND-3, passed | B | 12 | 6/6 | 6 / 6 | 0/3 | 0 | 0 / 3 |
 
 All 120 local comparisons passed the mandatory first-place, historical, top-three loss, read-set and budget checks. All six frozen JSON hashes matched before and after replay, and the evaluator and thresholds are unchanged. Node 22.23.5 local validation passed 265 tests, the synthetic, Lot A ranking and Lot B benchmarks and the build. The synthetic coverage exercises A and B in fixture, reversed and rotated order. These corrections are enabled only in calibration. Keep A01 there pending a fresh held-out generalization check.
+## A01-IND-4 first replay and calibration correction
+
+The frozen candidate was `420f2520d8cfcc12abd8650b259d09fe146c0524`. The first run of the published evaluator under Node 22.23.5 returned **failed**, exit 1. Both files matched the independently published SHA-256 values before and after the run. The evaluator loaded the annotations after the simulations. IND-4 contains 22 pages, three requests, two access profiles and three search orders.
+
+| IND-4 measure | First replay A | First replay B | Correction replay A | Correction replay B |
+| --- | ---: | ---: | ---: | ---: |
+| Comparisons | 9 | 9 | 9 | 9 |
+| Exact mandatory citation at rank one | 5/6 | 5/6 | 6/6 | 6/6 |
+| Historical promotions | 3 | 3 | 0 | 0 |
+| Exercise exceptions lost | 3/3 | 3/3 | 0/3 | 0/3 |
+| Question-presence mismatches | 3 | 3 | 0 | 0 |
+| Unread targets, budget violations, top-three losses | 0 | 0 | 0 | 0 |
+
+All target documents were read on the first pass. An imperative under a singular archive heading competed with the current production instruction and caused an unnecessary question in all six production comparisons. The isolated exercise grant was on a readable page. The ranker omitted its actor, route and restrictions from the retained exceptions. Separate observation of calls to the simulated page reader confirmed the expected tenth ordinary candidate in all six catalogue comparisons. In the no-proof case the question sought a published control or evidence for the expected round in all six comparisons.
+
+The calibration ranker now recognizes the archive heading, preserves an explicit exercise grant on the cited route with its literal restrictions, and keeps a corroborated follow-up record with the selected batch control. Three independent regression tests failed on the baseline and passed on the correction. Private manual checks matched the full exception and the additional record with their published versions and sections in all six applicable comparisons each.
+
+Node 22.23.5 passed 268 tests, the Custom UI build, the synthetic benchmark, the Lot A ranking comparison and the Lot B benchmark. The four frozen suites passed all 138 simulated comparisons on the correction. The eight input file hashes matched before and after evaluation. The original IND-4 result remains the generalization measure for `420f252`. A01 remains in calibration.

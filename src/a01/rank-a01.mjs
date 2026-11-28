@@ -8,11 +8,12 @@ import { jiraDescriptionForEvidence } from '../investigation/adf-source-guards.m
 import {
   batchRoundDeclarations, checkBeforeAction, citedCheckBeforeAction, citedCheckStatement, citedFinalMilestone, citedRoundMilestone,
   conflictsWithBatchRound, expectedBatchRound, matchesRoundScope, nominalCheckScope, passiveCheckMatches, passiveCheckTask,
-  preliminaryCheckCondition, supportedTruckIdentifier,
+  preliminaryCheckCondition, supportedFollowUpRecord,
 } from './a01-batch-control.mjs';
 import { publishedExceptionScope, scopedExceptionRole } from './a01-exceptions.mjs';
 
 const HISTORICAL = /\b(?:archive of old|past operations windows|before the cutover|(?:evidence|recorded|quoted)\b[^.!?]{0,140}\b(?:19|20)\d{2}\s+(?:incident|outage)|(?:preuve|citation)\b[^.!?]{0,140}\bincident de (?:19|20)\d{2})\b/iu;
+const ARCHIVE_HEADING = /^archive(?:$|\s+(?:du\b|des\b|de\b|d[’']|of\b))/iu;
 const RETIRED_INSTRUCTION = /\b(?:(?:consigne|instruction|procédure|directive)s?\s+(?:(?:a|ont) été\s+|(?:est|sont)(?: désormais)?\s+)?(?:retir[ée]e?s?|abrog[ée]e?s?|révoqu[ée]e?s?|annul[ée]e?s?)|(?:withdrawn|retired) (?:instruction|procedure)s?|(?:instruction|procedure)s? (?:has been |was |is )?(?:withdrawn|retired))(?=$|[^\p{L}])/iu;
 const ROUTE_ACTION = /^(?:(?:for|in|pour|en)\b[^,.]{1,100},\s*)?(?:send|post|call|use|route|forward|submit|open|envoyer|utiliser|appeler|acheminer|ouvrir)\b/iu;
 const DECLARATIVE_SEND = /\b(?:(?:are|is|must be) (?:sent|routed|submitted|addressed) (?:to|via)|(?:sont|est|doit être|doivent être) (?:envoy[ée]e?s?|achemin[ée]e?s?|adress[ée]e?s?|transmis(?:e?s?)?) (?:à|au|aux|vers|sur|par))\s/iu;
@@ -26,7 +27,7 @@ const ENVIRONMENT = /\b(?:pre[- ]?prod(?:uction)?|staging|recette|sandbox|develo
 const RECOVERY = /\b(?:rollback|reversal drill|recovery|reprise|retour arri[eè]re)\b/iu;
 const NOT_ACTIVE = /\b(?:do not|does not|must not|never|no longer|ne plus|example only|planned|proposed)\b|\b(?:ne\s|n['’])[^.!?]{0,80}\b(?:pas|jamais)\b/iu;
 const EXAMPLE_SCOPE = /\b(?:training|formation|simulation|simulator|simulateur|example|exemple)\b/iu;
-const EXERCISE_SCOPE = /\b(?:essais?|exercices?|exercise|rehearsal|dry run)\b|[-‐‑]école/iu;
+const EXERCISE_SCOPE = /\b(?:essais?|exercices?|exercises?|rehearsals?|répétitions?|dry run)\b|[-‐‑]école/iu;
 const EXERCISE_INSTRUCTION = /^(?:pour|pendant|lors de|for|during)\s+[^,.!?]{0,70}\b(?:essais?|exercices?|exercise|rehearsal|dry run)\b|\b(?:d[’']essai|d[’']exercice|for testing only|pendant l[’']exercice|during the exercise)\b/iu;
 const SCOPED_BYPASS = /^(?:during|pendant)\s+[^.!?]+?\b(?:may|peut)\s+(?!not\b)[^.!?]+?\b(?:without|sans)\s+\S/iu;
 const REDIFFUSION = /\b(?:rediffusion|replay)\b/iu;
@@ -86,7 +87,8 @@ function roleFor(block, contextQuote, calibration) {
   const base = passageRole(block);
   const scope = operationalScope(block);
   if (base === 'historical' || HISTORICAL.test(block.text) || contextQuote ||
-      calibration && (RETIRED_INSTRUCTION.test(scope) || RETIRED_INSTRUCTION.test(block.text))) return 'historical';
+      calibration && ([...block.section, block.table?.columnHeader, block.table?.rowLabel].some(label => label && ARCHIVE_HEADING.test(label)) ||
+        RETIRED_INSTRUCTION.test(scope) || RETIRED_INSTRUCTION.test(block.text))) return 'historical';
   if (EXCEPTIONS.has(base)) return base;
   if (block.kind === 'note' || NOT_ACTIVE.test(block.text)) return 'unknown';
   if (EXAMPLE_SCOPE.test(scope + ' ' + block.text)) return 'unknown';
@@ -98,7 +100,7 @@ function roleFor(block, contextQuote, calibration) {
   return OWNERSHIP.test(block.text) ? 'ownership' : base;
 }
 
-function readBlocks(document, calibration) {
+function readBlocks(document, { calibration, routes }) {
   const { page } = document;
   const { blocks } = readPublishedBlocks(page.body.storage.value, { includeContext: true });
   const metadata = profileJiraChange({ fields: { description: blocks
@@ -124,7 +126,7 @@ function readBlocks(document, calibration) {
       const passage = { quote, section, table, path, role, ...(contextQuote ? { contextQuote } : {}),
         environments: [...new Set([...pageEnvironments, ...scopedEnvironments])] };
       if (role !== 'historical') {
-        const exceptionScope = publishedExceptionScope(block, operationalScope(block), calibration, !NOT_ACTIVE.test(quote));
+        const exceptionScope = publishedExceptionScope(block, operationalScope(block), calibration, !NOT_ACTIVE.test(quote), routes);
         if (exceptionScope) exceptionScopes.set(passage, exceptionScope);
       }
       return [passage];
@@ -227,7 +229,8 @@ function evaluateDocument(document, source, request) {
     if (scoped) return [scoped];
     const compatible = sameService && compatibleEnvironment(item, source.environment);
     if (source.calibration && request.kind === 'batch_check' && selected && compatible && item.role !== 'historical' &&
-        supportedTruckIdentifier(source.lines, item)) return [{ ...item, role: 'control' }];
+        !EXERCISE_SCOPE.test(operationalScope(item)) &&
+        supportedFollowUpRecord(source, item, selected.passage, document)) return [{ ...item, role: 'control' }];
     if (batch && item.role === 'recovery' && rediffusionScope(item)) return compatible ? [item] : [];
     if (compatible && request.kind === 'recovery' && item.role === 'unknown' &&
         !NOT_ACTIVE.test(item.quote) && SCOPED_BYPASS.test(item.quote)) {
@@ -287,6 +290,6 @@ export function rankA01({ issue, profile, requests, documents, calibration = fal
   if (!requests.length) return [];
   const source = { ...jiraEvidence(issue, profile), calibration };
   if (calibration) source.batchRound = expectedBatchRound(source.description);
-  const prepared = documents.map(document => ({ ...document, ...readBlocks(document, calibration) }));
+  const prepared = documents.map(document => ({ ...document, ...readBlocks(document, source) }));
   return requests.map(request => rankForRequest(source, request, prepared));
 }

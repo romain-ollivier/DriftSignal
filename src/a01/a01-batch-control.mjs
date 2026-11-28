@@ -12,7 +12,9 @@ const PRELIMINARY_RECORD = /\b(?:provisoires?|aperçu|à titre indicatif|prelimi
 const RECORDED_MILESTONE = /\b(?:autoris[ée]e?|recevable|valide)\s+apr[eè]s\s+(?:(?:la|le)\s+|l[’'])?(?:inscription|enregistrement|consignation|réception|dépôt|saisie|publication)\s+(?:du|d[’']un)\s+(?:bordereau|registre)\b/iu;
 const ROUND_ID = /\b(?:identifiant|numéro)\s+de la tournée\b/iu;
 const AVAILABILITY_RECORD = /\b(?:bordereau|registre)\b[^.!?]*\b(?:rend (?:les|ces) .+ disponibles|atteste (?:la|de la) disponibilité|confirme (?:la|que les) .+ disponibles)\b/iu;
-const TRUCK_ID_AFTER_CHECK = /^(?:[^.!?]{1,60}\bcontinu(?:e|ent)\s+de\s+)?(?:inscrire|noter|relever|consigner)\s+l[’']identifiant\s+du\s+camion\b[^.!?]*\b(?:au|sur le|dans le)\s+registre\b[^.!?]*\bapr[eè]s\s+(?:(?:le|la|ce|cette|son|sa|leur)\s+)?(?:contr[ôo]le|comparaison|rapprochement)\b/iu;
+const FOLLOW_UP_RECORD = /^(?:inscrire|noter|relever|consigner|record|log)\s+(?<object>[^.!?]+?)\s+(?:au|sur le|dans le|dans la|in the|on the)\s+(?<destination>[^.!?]+?)\s+(?:après|after)\s+(?:(?:le|la|ce|cette|son|sa|leur|the)\s+)?(?:contrôle|comparaison|rapprochement|check|comparison|reconciliation)[.!]?$/iu;
+const RETAINS_RECORD = /\b(?:conserve(?:nt)?|maintien(?:t|nent)|garde(?:nt)?)\s+la consignation\s+(?<object>[^.!?]+)[.!]?$/iu;
+const CONTINUES_RECORDING = /^[^,;.!?]{1,60}\s+(?:continue(?:nt)? de|continues? to)\s+/iu;
 
 function actionKind(verb) {
   if (/^compar/iu.test(verb)) return 'compare';
@@ -85,10 +87,21 @@ export function citedRoundMilestone(lines, passage, request) {
   }) ?? null;
 }
 
-export function supportedTruckIdentifier(lines, passage) {
-  return nominalPassageScope(passage) && matchesRoundScope(passage) && TRUCK_ID_AFTER_CHECK.test(passage.quote) &&
-    lines.some(line => line.split(/(?<=[.!?])\s+/u).some(statement =>
-      nominalCheckScope(statement) && !OTHER_ROUND.test(statement) && TRUCK_ID_AFTER_CHECK.test(statement)));
+export function supportedFollowUpRecord(source, passage, primary, { page, declaredRounds }) {
+  const record = passage.quote.match(FOLLOW_UP_RECORD)?.groups;
+  if (!record || !nominalPassageScope(passage) ||
+      (primary.section.length === 0 && passage.section.length !== 0) ||
+      !primary.section.every((heading, index) => passage.section[index] === heading) ||
+      !matchesRoundScope(passage, { title: page.title, declaredRounds, expectedRound: source.batchRound })) return false;
+  const object = subject(record.object);
+  return source.lines.some(line => line.split(/(?<=[.!?])\s+/u).some(statement => {
+    if (!nominalCheckScope(statement) || statement.endsWith('?') || OTHER_ROUND.test(statement) ||
+        conflictsWithBatchRound(source.batchRound, [statement])) return false;
+    const retained = statement.match(RETAINS_RECORD)?.groups;
+    if (retained) return subject(retained.object) === object;
+    const direct = statement.replace(CONTINUES_RECORDING, '').match(FOLLOW_UP_RECORD)?.groups;
+    return Boolean(direct && subject(direct.object) === object && subject(direct.destination) === subject(record.destination));
+  }));
 }
 
 export function citedCheckBeforeAction(lines, passage, request) {
