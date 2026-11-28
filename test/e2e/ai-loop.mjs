@@ -1,4 +1,3 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
@@ -7,13 +6,15 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
-import { createTenant, after, origin, preserved, title } from './tenant.mjs';
+import { createTenant, origin } from './tenant.mjs';
 
 const ui = fileURLToPath(new URL('../../static/app/', import.meta.url));
 const { build } = createRequire(join(ui, 'package.json'))('vite');
 
-test('Jira panel, assisted discovery, human consent and published-page verification', { timeout: 120_000 }, async t => {
-  const tenant = await createTenant();
+export async function exerciseAiLoop(t, caseName) {
+  const tenant = await createTenant(caseName);
+  const { title, scenario } = tenant;
+  const { after, preserved, alias, viaCatalogue } = scenario;
   const dist = await mkdtemp(join(tmpdir(), 'driftsignal-browser-'));
   t.after(() => rm(dist, { recursive: true, force: true }));
   await build({ root: ui, configFile: false, base: './', logLevel: 'error',
@@ -34,6 +35,7 @@ test('Jira panel, assisted discovery, human consent and published-page verificat
     const tab = await context.newPage();
     tab.setDefaultTimeout(5000);
     tab.on('pageerror', err => browserErrors.push(err.message));
+    await tab.exposeFunction('testIssueKey', () => scenario.key);
     await tab.exposeFunction('testInvoke', (name, payload) => tenant.invoke(actor, name, payload));
     await tab.exposeFunction('testOpenSource', url => { openedSources.push({ actor, url }); });
     await tab.exposeFunction('testRovo', agent => tenant.rovo(actor, agent));
@@ -54,16 +56,17 @@ test('Jira panel, assisted discovery, human consent and published-page verificat
   const text = (tab, value) => tab.getByText(value, { exact: true }).first().waitFor();
   const doc = tab => tab.locator('.investigationDoc').filter({ has: tab.getByText(title, { exact: true }) });
   const inspect = tab => doc(tab).getByRole('button', { name: 'Inspect passages' }).click();
-  // Both catalogue copies are readable. A site-wide query must surface the conflict.
-  delete process.env.DRIFTSIGNAL_TRIAL_SEARCH_SPACE;
-  await start(a);
-  await a.getByText('The catalogue links leave the applicable guide unclear.', { exact: false }).waitFor();
-  assert.equal(await doc(a).count(), 0);
-
-  process.env.DRIFTSIGNAL_TRIAL_SEARCH_SPACE = 'DEMO';
+  if (viaCatalogue) {
+    // Both catalogue copies are readable. A site-wide query must surface the conflict.
+    delete process.env.DRIFTSIGNAL_TRIAL_SEARCH_SPACE;
+    await start(a);
+    await a.getByText('The catalogue links leave the applicable guide unclear.', { exact: false }).waitFor();
+    assert.equal(await doc(a).count(), 0);
+    process.env.DRIFTSIGNAL_TRIAL_SEARCH_SPACE = 'DEMO';
+  }
   await start(a);
   await inspect(a);
-  assert.ok(tenant.searches.includes('type=page AND text ~ "ledger handoff" AND space = "DEMO"'));
+  assert.ok(tenant.searches.includes('type=page AND text ~ "' + alias + '" AND space = "DEMO"'));
   await a.getByText('Confluence search space: DEMO.', { exact: false }).waitFor();
 
   // The same Jira change under B's permissions cannot disclose the unread guide.
@@ -131,4 +134,4 @@ test('Jira panel, assisted discovery, human consent and published-page verificat
   assert.equal(await confirm().count(), 0);
   assert.ok(tenant.models.includes('propose_discovery') && tenant.models.includes('review_instruction'));
   assert.deepEqual(browserErrors, []);
-});
+}

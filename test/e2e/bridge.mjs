@@ -1,6 +1,6 @@
 // Host-side bindings exist only in the isolated Playwright context.
 export const invoke = (name, payload) => window.testInvoke(name, payload);
-export const view = { getContext: async () => ({ extension: { issue: { key: 'TRIAL-7' } } }) };
+export const view = { getContext: async () => ({ extension: { issue: { key: await window.testIssueKey() } } }) };
 export const router = { open: url => window.testOpenSource(url) };
 const subscriptions = new Map();
 export const realtime = {
