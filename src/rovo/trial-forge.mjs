@@ -1,6 +1,7 @@
 import { getAppContext } from '@forge/api';
 import { kvs } from '@forge/kvs';
 import { publishGlobal, signRealtimeToken } from '@forge/realtime';
+import { proposeModelDraft } from './model-draft.mjs';
 import { catalogueSnapshot } from './catalogue-proof.mjs';
 import {
   createRovoTrial, isTrialTarget, trialActor, trialConfig,
@@ -87,6 +88,14 @@ export function createForgeRovoTrial({ readSources, readCatalogue }) {
       });
     }
 
+    define('suggestRovoTrialDraft', async (config, actor, { viewed }) => {
+      const model = process.env.DRIFTSIGNAL_TRIAL_MODEL?.trim();
+      if (!model) return { unavailable: true };
+      return trial.suggest(config, actor, viewed, async excerpts => {
+        const { chat } = await import('@forge/llm');
+        return proposeModelDraft(excerpts, { model, chat });
+      });
+    });
     define('startRovoTrial', (config, actor, { viewed }) => trial.start(config, actor, viewed));
     define('previewRovoTrialDraft', (config, actor, { viewed, proposal }) => trial.preview(config, actor, viewed, proposal));
     define('amendRovoTrialDraft', (config, actor, { viewed, confirmation, after }) =>

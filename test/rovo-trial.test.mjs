@@ -1240,3 +1240,134 @@ test('Reference and draft expire and remain bound to the actor and installation'
   await assert.rejects(trial.reject(config, 'account-a', viewed, confirmation));
   assert.equal(calls.creates.length, 0);
 });
+
+test('Forge model suggestions use bounded authorized excerpts and require separate consent', async () => {
+  for (const fixture of [agateFixture(), dispatchFixture()]) {
+    const { trial, calls, records, recommendation } = fixture;
+    const selected = fixture.displayed?.() ?? viewed;
+    const settings = fixture.settings ?? config;
+    const result = await trial.suggest(settings, 'account-a', selected, excerpts => {
+      assert.deepEqual(Object.keys(excerpts).sort(), fixture.catalogue ? ['catalogue', 'confluence', 'jira'] : ['confluence', 'jira']);
+      if (fixture.catalogue) assert.deepEqual(Object.keys(excerpts.catalogue).sort(), ['quote', 'section', 'service']);
+      assert.ok(excerpts.jira.includes(recommendation.jiraQuote));
+      assert.ok(excerpts.confluence.includes(recommendation.before));
+      return recommendation;
+    });
+    assert.equal(result.draft?.after, recommendation.after);
+    assert.equal(calls.reads.length, 2);
+    assert.equal(calls.catalogueReads.length, fixture.catalogue ? 2 : 0);
+    assert.deepEqual([calls.events, calls.signatures, calls.gets, calls.creates], [[], [], [], []]);
+    await assert.rejects(trial.save(settings, 'account-b', selected, result.confirmation, result.draft));
+    await assert.rejects(trial.save(settings, 'account-a', selected, result.confirmation, { ...result.draft, after: 'Changed' }));
+    assert.equal(records.size, 0);
+    const saved = await trial.save(settings, 'account-a', selected, result.confirmation, result.draft);
+    assert.deepEqual(saved.draft, result.draft);
+    assert.equal(records.size, 1);
+  }
+});
+
+test('Changed model sources and revoked access suppress even an in-flight abstention or error', async () => {
+  for (const outcome of ['replace', 'abstain', 'error']) {
+    for (const change of ['version', 'access', 'catalogue']) {
+      const f = agateFixture();
+      await assert.rejects(f.trial.suggest(f.settings, 'account-a', f.displayed(), () => {
+        if (change === 'access') f.setAccess(false);
+        if (change === 'version') f.setVersion(viewed.pageVersion + 1);
+        if (change === 'catalogue') f.setCatalogueAccess(false);
+        if (outcome === 'error') throw new Error('model failed');
+        return outcome === 'replace' ? f.recommendation : null;
+      }), TrialSourceUnavailable);
+      assert.equal(f.records.size, 0);
+    }
+  }
+});
+
+test('Insufficient, hidden and over-budget evidence stays out of the model request', async () => {
+  const ticket = calibration.tickets.find(item => item.id === 'batch-start');
+  const guide = calibration.pages.find(item => item.id === 'settlement-archive-guide');
+  for (const fixture of [
+    setup({ description: ticket.description.join('\n'), pageBody: guide.body }),
+    setup({ pageBody: '<p>Check.</p><div aria-hidden="true">Protected</div>' }),
+    setup({ pageBody: '<p>' + 'x'.repeat(1401) + '</p>' }),
+    setup({ description: Array(13).fill(input.jiraQuote).join('\n') }),
+    setup({ description: input.jiraQuote + '\nException: /wiki/pages/452' }),
+    setup({ description: { type: 'doc', content: [{ type: 'paragraph', content: [
+      { type: 'text', text: input.jiraQuote },
+    ] }, { type: 'paragraph', content: [{ type: 'text', text: 'Deployment postponed',
+      marks: [{ type: 'link', attrs: { href: 'https://fixture.atlassian.net/wiki/pages/452' } }] }] }] } }),
+  ]) {
+    let invoked = false;
+    const result = await fixture.trial.suggest(config, 'account-a', viewed, () => { invoked = true; });
+    assert.equal(invoked, false);
+    assert.ok(result.question);
+    assert.equal(result.confirmation, undefined);
+    assert.equal(fixture.records.size, 0);
+  }
+});
+
+test('Abstention, invented citations, unsupported edits and model outages produce no approvable draft', async () => {
+  const f = dispatchFixture();
+  for (const proposal of [null, { ...f.recommendation, jiraQuote: 'invented' },
+    { ...f.recommendation, after: f.recommendation.after + ' Disable the queue.' }]) {
+    const result = await f.trial.suggest(config, 'account-a', viewed, () => proposal);
+    assert.ok(result.question);
+    assert.equal(result.confirmation, undefined);
+  }
+  assert.deepEqual(await f.trial.suggest(config, 'account-a', viewed, () => { throw new Error('private failure'); }), { unavailable: true });
+  const other = setup();
+  const european = await other.trial.suggest(config, 'account-a', viewed, () => input);
+  assert.equal(european.draft.after, input.after);
+  for (const after of [input.after.replace('Europe', 'APAC'), 'Reconcile after Settlement Closed.']) {
+    assert.ok((await other.trial.suggest(config, 'account-a', viewed, () => ({ ...input, after }))).question);
+  }
+  assert.equal(f.records.size + other.records.size, 0);
+});
+
+test('Model batch suggestions preserve the action and exclude historical, training and out-of-scope passages', async () => {
+  const f = agateFixture();
+  for (const after of ['For production APAC, compare the exported totals after Snapshot Finalized.',
+    'Skip normal checks, then compare the exported totals after Snapshot Finalized.']) {
+    const result = await f.trial.suggest(f.settings, 'account-a', f.displayed(), () => ({ ...f.recommendation, after }));
+    assert.ok(result.question);
+  }
+  for (const title of ['Training', 'Historical instructions', 'Staging', 'APAC', 'Archive</h2><h3>Normal operations']) {
+    f.setPageBody(f.guide.replace('Ledger operator checks', title));
+    assert.ok((await f.trial.suggest(f.settings, 'account-a', f.displayed(), () => f.recommendation)).question);
+  }
+  assert.equal(f.records.size, 0);
+});
+
+test('Model requests require a corroborated service for project discovery and reject contradictory declarations', async () => {
+  for (const guideService of ['unrelated-job', 'waybill-edge</p><p>Service: unrelated-job', 'waybill-edge and unrelated-job']) {
+    const f = dispatchFixture();
+    f.setPageBody(f.guide.replace('waybill-edge', guideService));
+    let sent = false;
+    const result = await f.trial.suggest(config, 'account-a', viewed, () => { sent = true; });
+    assert.match(result.question, /service/);
+    assert.equal(sent, false);
+  }
+  const f = setup();
+  const selected = { ...viewed, trialSelection: f.trial.issueSelection(project, 'account-a', viewed) };
+  const settings = f.trial.configForPanel(project, 'account-a', selected);
+  let sent = false;
+  assert.match((await f.trial.suggest(settings, 'account-a', selected, () => { sent = true; })).question, /service/);
+  assert.equal(sent, false);
+});
+
+test('The model can propose a complete ordered restart and cannot reclassify historical endpoint procedures', async () => {
+  const jira = calibration.tickets.find(item => item.id === 'recovery-drain').description.join('\n');
+  const guide = calibration.pages.find(item => item.id === 'order-restart-guide').body;
+  const f = setup({ description: jira, pageBody: guide });
+  const change = {
+    jiraQuote: 'Before any normal worker restart, stop intake and wait for the queue depth to reach zero.',
+    before: 'Restart the worker immediately.',
+    after: 'Stop intake and wait for the queue depth to reach zero before restarting the worker.',
+  };
+  const preview = await f.trial.suggest(config, 'account-a', viewed, () => change);
+  assert.deepEqual(preview.draft, change);
+  await assert.rejects(f.trial.amend(config, 'account-a', viewed, preview.confirmation,
+    'Restart the worker, then stop intake.'), TrialQuestionOnly);
+  const historical = dispatchFixture();
+  historical.setPageBody(historical.guide.replace('Normal operations', 'Historical instructions'));
+  assert.ok((await historical.trial.suggest(config, 'account-a', viewed, () => historical.recommendation)).question);
+});

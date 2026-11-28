@@ -26,11 +26,17 @@ Use an authenticated Forge CLI, install or upgrade the candidate in `staging` on
 | `DRIFTSIGNAL_TRIAL_CATALOGUE_PAGE` | The catalogue ID for the assisted Agate trial. Leave it unset for the direct pairs in this guide. |
 | `DRIFTSIGNAL_TRIAL_SECRET` | An encrypted Forge environment variable containing 32 random bytes encoded as unpadded base64url. |
 | `DRIFTSIGNAL_TRIAL_MODE` | `draft` (default) for both pairs. Use `question` separately to exercise the explicit question-only setting. |
-| `DRIFTSIGNAL_TRIAL_MODEL` | Optional Claude model ID available on the staging installation. Configuring it enables the explicit synthetic model check. |
+| `DRIFTSIGNAL_TRIAL_MODEL` | Optional Claude model ID available on the staging installation. Enables the synthetic model check and the operator-initiated AI suggestion in the Jira panel. |
 
 Run `npm ci`, `npm ci --prefix static/app`, `npm test`, `npm run build`, then `forge lint -e staging` with the authenticated account. Record the exact SHA, corpus and annotation revisions, Forge version, site, connected products and consent. This configuration selects a single pair. Use the [project configuration](lot-b-assisted-discovery.md#run-several-cases-on-one-staging-installation) to exercise multiple tickets with the same deployment.
 
 The model check sends a fixed JSON-format request. Record the reported model, tokens and duration. Use the configured model’s rates for Forge cost and separately record any Rovo usage visible on the tenant.
+
+## Suggest a correction in Jira
+
+With a staging trial model configured, **Suggest a correction with AI** sends the currently authorized Jira and guide excerpts to Forge LLM. For a verified catalogue link it also sends the service, section and citation. The model proposes one replacement or abstains. DriftSignal rereads the sources after inference, validates both quotes and checks the operational change. The panel can then show a question or a reviewable draft. **Confirm and save this draft** creates the private record. The existing Rovo chat and publication review remain available.
+
+Exercise the path on the Agate completion signal, the dispatch endpoint retirement and the ordered restart fixtures. Check the exact before/after text and preserved recovery instructions. Try a start-only batch, a conflicting service, a changed source, and an account that loses access during inference. Inspect the question or invalidated investigation in each case. This staging path accepts complete authorized excerpts up to 12 lines and 1,400 characters per source. Longer or structurally incomplete evidence requires manual review. Project-wide direct hits need matching service declarations. A verified catalogue can establish a downstream relationship.
 
 ## Proof and consent
 

@@ -1,11 +1,11 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { htmlToPlainText, validIssueKey, validPageId } from '../core.mjs';
-import { batchReplacementStatus, hasDeclaredBatchStart, needsBatchCompletion } from '../evidence/batch-completion.mjs';
+import { adfToText, htmlToPlainText, validIssueKey, validPageId } from '../core.mjs';
+import { batchReplacementStatus, hasDeclaredBatchStart, isModelBatchReplacement, needsBatchCompletion } from '../evidence/batch-completion.mjs';
 import { procedureReplacementStatus } from '../evidence/procedure-replacement.mjs';
 import { createPublicationBaseline, endpointReplacementStatus, reviewPublishedReplacement } from '../evidence/publication-review.mjs';
 import { readPublishedBlocks } from '../evidence/published-page.mjs';
-import { jiraDescriptionForEvidence } from '../investigation/adf-source-guards.mjs';
+import { containsUnverifiedPageReference, jiraDescriptionForEvidence, linkedAdfBlocks } from '../investigation/adf-source-guards.mjs';
 import { assertViewedSource } from '../investigation/viewed-source.mjs';
 import { verifiedCatalogueProof } from './catalogue-proof.mjs';
 
@@ -125,6 +125,14 @@ function unseal(config, actor, type, token, now) {
   return value;
 }
 
+function declaredModelService(text) {
+  const declarations = text.split('\n').filter(line => /^service(?: (?:name|id))?\s*:/iu.test(line));
+  if (!declarations.length) return undefined;
+  return declarations.length === 1
+    ? declarations[0].match(/^service(?: (?:name|id))?\s*:\s*([a-z0-9][a-z0-9._:-]{2,63})$/iu)?.[1]?.toLowerCase() ?? null
+    : null;
+}
+
 function boundedEvidence(text) {
   return text.split(/\r?\n/)
     .map(line => line.trim())
@@ -175,6 +183,7 @@ function replacementProof(draft, jira, body) {
     : endpointStatus ? 'endpoint_passage_unverified'
       : orderedInstruction ? 'procedure_prerequisite_unverified' : 'baseline_unavailable';
   return {
+    family: batchStatus ? 'batch' : endpointStatus ? 'endpoint' : procedureStatus ? 'procedure' : null,
     orderedInstruction,
     preserveRemainingInstructions: orderedInstruction || Boolean(draft.catalogueQuote) ||
       endpointStatus === 'qualified' || (batchStatus === 'qualified' && hasDeclaredBatchStart(jira)),
@@ -182,11 +191,22 @@ function replacementProof(draft, jira, body) {
   };
 }
 
-function evaluateDraft(draft, sources) {
+function evaluateDraft(draft, sources, modelGenerated = false) {
   const jira = jiraDescriptionForEvidence(sources.issue);
   const body = sources.page.body.storage.value;
   const proof = replacementProof(draft, jira, body);
   if (proof.reason) return { question: replacementQuestions[proof.reason] };
+  if (modelGenerated) {
+    const matches = readPublishedBlocks(body, { includeContext: true }).blocks.filter(block => block.text === draft.before);
+    const block = matches.length === 1 && matches[0];
+    const nominal = /^(?:normal (?:operations|recovery|restarts?)|standard (?:operations|recovery)|(?:ledger|batch) operator checks|reprise (?:normale|standard))$/iu;
+    if (!block || !['paragraph', 'list_item'].includes(block.kind) || block.table || !block.section.length ||
+        !block.section.every(heading => nominal.test(heading)) || !proof.family ||
+        (proof.family === 'batch' && !isModelBatchReplacement(draft, jira)) ||
+        (proof.family === 'endpoint' && !/^(?:send|call|use|request|invoke|route)\b/iu.test(draft.before))) {
+      return { question: replacementQuestions[proof.baselineReason] };
+    }
+  }
   const verification = createPublicationBaseline(body, draft, jira, proof);
   return verification ? { verification } : { question: replacementQuestions[proof.baselineReason] };
 }
@@ -366,6 +386,57 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
         throw new TrialSourceUnavailable();
       }
     },
+    async suggest(config, actor, viewed, propose) {
+      const sources = await currentSources(config, viewed);
+      const initial = evidence(config, sources);
+      const fallback = { question: replacementQuestions.baseline_unavailable };
+      if (initial.mode === 'question') return { question: initial.question ?? fallback.question };
+
+      // A redacted Jira line could qualify or contradict a visible instruction.
+      const description = sources.issue.fields?.description;
+      if (linkedAdfBlocks(sources.issue).size ||
+          containsUnverifiedPageReference(typeof description === 'string' ? description : adfToText(description))) {
+        return fallback;
+      }
+      const published = readPublishedBlocks(sources.page.body.storage.value, { includeContext: true });
+      const wholeText = text => text.split(/\r?\n/).map(line => line.trim()).filter(Boolean).join('\n');
+      const jira = wholeText(jiraDescriptionForEvidence(sources.issue));
+      const confluence = wholeText(published.blocks.map(block => block.text).join('\n'));
+      if (published.gaps.length || !jira || !confluence ||
+          boundedEvidence(jira) !== jira || boundedEvidence(confluence) !== confluence) return fallback;
+      if (!initial.catalogue) {
+        const ticketService = declaredModelService(jira);
+        const guideService = declaredModelService(confluence);
+        if (config.projectKey || ticketService !== undefined || guideService !== undefined) {
+          if (!ticketService || ticketService !== guideService) {
+            return { question: 'Which published evidence connects this guide to the service changed in Jira?' };
+          }
+        }
+      }
+      // Only verified excerpt text crosses the model boundary. Never send selection or confirmation tokens.
+      let proposal;
+      let unavailable = false;
+      try {
+        proposal = await propose({ jira, confluence, ...(initial.catalogue ? { catalogue: initial.catalogue } : {}) });
+      } catch {
+        unavailable = true;
+      }
+      const latest = await currentSources(config, viewed);
+      if (unavailable) return { unavailable: true };
+      if (!proposal) return fallback;
+      const current = evidence(config, latest);
+      if (current.mode === 'question') return { question: current.question ?? fallback.question };
+      if (!jira.includes(proposal.jiraQuote) || !confluence.includes(proposal.before) ||
+          !current.jira.includes(proposal.jiraQuote) || !current.confluence.includes(proposal.before) ||
+          proposal.before.trim() === proposal.after.trim()) return fallback;
+      const draft = draftFrom(proposal, current);
+      const { question } = evaluateDraft(draft, latest, true);
+      if (question) return { question };
+      return draftPreview(config, {
+        ...tokenIdentity(config, actor), id: randomUUID(), source: current.source,
+        expiresAt: now() + SESSION_MS, modelGenerated: true, draft,
+      }, draft);
+    },
     async start(config, actor, viewed) {
       const { source, mode, question } = await currentEvidence(config, viewed);
       const session = {
@@ -411,7 +482,7 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
     async amend(config, actor, viewed, confirmation, after) {
       const { incoming, current, sources } = await authorizedProposal(config, actor, viewed, confirmation);
       const draft = draftFrom({ ...incoming.draft, after }, current);
-      const { question } = evaluateDraft(draft, sources);
+      const { question } = evaluateDraft(draft, sources, incoming.modelGenerated);
       if (question) throw new TrialQuestionOnly(question);
       return draftPreview(config, incoming, draft);
     },
@@ -420,7 +491,7 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       const draft = draftFrom(incoming.draft, current);
       if (!isDeepStrictEqual(displayedDraft, draft)) throw new Error('Review the exact proposed text first.');
 
-      const { verification, question } = evaluateDraft(draft, sources);
+      const { verification, question } = evaluateDraft(draft, sources, incoming.modelGenerated);
       if (question) throw new TrialQuestionOnly(question);
       const amended = Boolean(incoming.originalAfterDigest && incoming.originalAfterDigest !== digest(draft.after));
       const record = { source: current.source, proposalId: incoming.id, draft, amended, verification, expiresAt: now() + DRAFT_MS };

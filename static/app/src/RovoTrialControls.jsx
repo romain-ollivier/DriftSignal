@@ -191,8 +191,20 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
   const locked = busy || waiting || Boolean(preview);
   return <div className="privateReview">
     <strong>Rovo staging trial</strong>
-    <p className="note">Read questions in Rovo. Review any proposed replacement here before saving a private draft.</p>
+    <p className="note">Review the Jira evidence and proposed wording before saving a private draft.</p>
     <div className="investigationActions">
+      {showModelCheck && <button type="button" className="secondary" disabled={locked}
+        onClick={() => {
+          setSaved(null);
+          run('suggestRovoTrialDraft', {}, result => {
+            if (result.unavailable) setError('The Forge model could not return a review. Try again or open Rovo.');
+            else if (result.question) setStatus(result.question);
+            else {
+              setPreview(result);
+              setStatus('AI suggestion ready. Review the evidence and exact wording before saving.');
+            }
+          });
+        }}>Suggest a correction with AI</button>}
       <button type="button" className="secondary" disabled={locked} onClick={openTrial}>Review with Rovo</button>
       <button type="button" className="secondary" disabled={locked}
         onClick={() => run('loadRovoTrialDraft', {}, result => {

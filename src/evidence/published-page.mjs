@@ -32,7 +32,8 @@ function unsupportedContent(node) {
     return 'embedded_content';
   }
   if (node.attrs?.some(attr => attr.name === 'hidden' ||
-      (attr.name === 'style' && /display\s*:\s*none|visibility\s*:\s*hidden/i.test(attr.value)))) {
+      (attr.name === 'aria-hidden' && attr.value.trim().toLowerCase() === 'true') ||
+      (attr.name === 'style' && /display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse)/i.test(attr.value)))) {
     return 'hidden_content';
   }
   return null;

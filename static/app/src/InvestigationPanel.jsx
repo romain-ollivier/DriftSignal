@@ -197,7 +197,7 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
                 jiraUpdated={report.jiraUpdated}
                 pageVersion={doc.contentEvidence?.pageVersion ?? null}
                 onAccessUnverified={() => invalidateSourceEvidence(report.clientRunId)} />}
-              {doc.rovoTrial && <RovoTrialControls
+              {doc.rovoTrial && <RovoTrialControls key={issueKey + '/' + doc.pageId + '/' + report.clientRunId}
                 viewed={{ issueKey: report.issueKey, pageId: doc.pageId,
                   jiraUpdated: report.jiraUpdated, pageVersion: doc.contentEvidence?.pageVersion,
                   ...(doc.rovoTrialCatalogue ? { catalogue: doc.rovoTrialCatalogue } : {}),

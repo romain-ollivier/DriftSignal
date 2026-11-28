@@ -129,6 +129,25 @@ export function needsBatchCompletion(jira, storage) {
   return checks.length > 0 && !checks.some(({ result }) => proofsForResult(proofs, result).length);
 }
 
+// The model may change the trigger of one imperative. Every other word of the
+// operational action stays in place, and a regional prefix must come from Jira.
+export function isModelBatchReplacement(draft, jira) {
+  const current = draft.before.match(/^(.+?) (?:at|à) (?:[01]?\d|2[0-3])[:h][0-5]\d (?:UTC|Z)[.!]?$/iu);
+  if (!current || current[1].match(RESULT_CHECK)?.index !== 0) return false;
+  const proposed = draft.after.match(/^(?:(?:in|for) production ([\p{L}-]+), )?(.+?) (?:after|après) (.+)$/iu);
+  if (!proposed || proposed[2].toLowerCase() !== current[1].toLowerCase() || !NAMED_CONDITION.test(proposed[3])) return false;
+  const result = timedResultCheck(draft.before);
+  const proofs = result && proofsForResult(batchCompletionProofs(jira) ?? [], result);
+  return Boolean(proofs?.length && proofs.every(({ statement }) => {
+    const scope = statement.match(/^(?:in|for) production ([\p{L}-]+), /iu)?.[1];
+    if (scope?.toLowerCase() !== proposed[1]?.toLowerCase()) return false;
+    // Recognize the full source statement so unknown prefixes and qualifiers cannot disappear.
+    const instruction = scope ? statement.slice(statement.indexOf(', ') + 2) : statement;
+    return instruction.match(RESULT_CHECK)?.index === 0 ||
+      /^(?:(?:the [\p{L}-]+ team must (?:now )?)?wait for) /iu.test(instruction);
+  }));
+}
+
 export function batchReplacementStatus(draft, jira, storage) {
   const proofs = batchCompletionProofs(jira);
   if (!proofs || typeof draft?.before !== 'string') return null;
