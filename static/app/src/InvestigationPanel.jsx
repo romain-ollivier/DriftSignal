@@ -108,6 +108,8 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
 
   const assisted = report?.engine === 'ASSISTED';
   const receipt = report?.catalogueReceipt;
+  const needsSource = report && (report.coverage?.catalogueAmbiguous || report.coverage?.catalogueIncomplete ||
+    report.coverage?.someReadsFailed || !report.documents.some(doc => doc.rovoTrial));
   const message = error || (sourceUnverified ? sourceFailure : '');
   return <section className="sourceCard investigation">
     <div className="sourceHead">
@@ -154,7 +156,7 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
           </div>)}
 
       <h3 className="investigationHeading">2. Confluence candidate documents</h3>
-      {!receipt && !report.documents.some(doc => doc.rovoTrial) &&
+      {!receipt && needsSource &&
         <DocumentationImpact report={report} question={report.coverage?.catalogueAmbiguous
           ? 'The catalogue links leave the applicable guide unclear. Which published guide governs this change?'
           : 'Which published instruction applies to this change, and which Jira declaration supports keeping or correcting it?'} />}
