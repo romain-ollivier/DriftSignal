@@ -55,6 +55,7 @@ export async function exerciseAiLoop(t, caseName) {
   const start = tab => button(tab, 'Start investigation →').click();
   const text = (tab, value) => tab.getByText(value, { exact: true }).first().waitFor();
   const doc = tab => tab.locator('.investigationDoc').filter({ has: tab.getByText(title, { exact: true }) });
+  const impact = tab => tab.getByRole('region', { name: 'Documentation impact' });
   const inspect = tab => doc(tab).getByRole('button', { name: 'Inspect passages' }).click();
   if (viaCatalogue) {
     // Both catalogue copies are readable. A site-wide query must surface the conflict.
@@ -74,6 +75,7 @@ export async function exerciseAiLoop(t, caseName) {
   await start(b);
   await b.getByText('Confluence search space: DEMO.', { exact: false }).waitFor();
   assert.equal(await doc(b).count(), 0);
+  await impact(b).getByText('Request evidence', { exact: true }).waitFor();
   assert.equal(await b.getByText(preserved, { exact: true }).count(), 0);
 
   const suggest = () => button(a, 'Suggest a correction with AI').click();
@@ -82,6 +84,7 @@ export async function exerciseAiLoop(t, caseName) {
   await suggest();
   await a.getByText('Which exact published instruction should change', { exact: false }).waitFor();
   assert.equal(await save().count(), 0);
+  await impact(a).getByText('Request evidence', { exact: true }).waitFor();
   tenant.setDecision('replace');
 
   // Exercise the alternative agent channel up to review and cancellation.
@@ -92,7 +95,13 @@ export async function exerciseAiLoop(t, caseName) {
 
   await suggest();
   await save().waitFor();
-  await text(a, after);
+  const card = impact(a);
+  await card.getByText('Correct instruction', { exact: true }).waitFor();
+  for (const quote of [scenario.before, after, preserved]) {
+    await card.getByText(quote, { exact: true }).waitFor();
+  }
+  assert.match(await card.innerText(), /v1/);
+  if (viaCatalogue) assert.match(await card.innerText(), /Catalogue evidence/);
   assert.equal(tenant.records.size, 0);
   await save().click();
   await text(a, 'Private draft saved.');
@@ -103,6 +112,8 @@ export async function exerciseAiLoop(t, caseName) {
   await inspect(a);
   await button(a, 'Load saved draft').click();
   await text(a, 'Saved draft loaded.');
+  await card.getByText('Approved wording', { exact: true }).waitFor();
+  await card.getByText(preserved, { exact: true }).waitFor();
   const reviewedText = await doc(a).locator('blockquote').filter({ hasText: after }).last().innerText();
   assert.equal(reviewedText, after);
   const verify = () => button(a, 'Verify published page').click();
@@ -123,6 +134,7 @@ export async function exerciseAiLoop(t, caseName) {
   assert.equal(tenant.records.size, 1);
   await confirm().click();
   await text(a, 'Your account confirmed the published correction.');
+  await card.getByText('Keep verified correction', { exact: true }).waitFor();
   assert.equal(tenant.records.size, 2);
 
   await a.reload();

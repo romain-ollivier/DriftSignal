@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { adfToText, validIssueKey, validPageId } from '../core.mjs';
 import { batchReplacementStatus, hasDeclaredBatchStart, isCalendarBatchReplacement, isModelBatchReplacement, needsBatchCompletion } from '../evidence/batch-completion.mjs';
 import { procedureReplacementStatus } from '../evidence/procedure-replacement.mjs';
-import { createPublicationBaseline, endpointReplacementStatus, reviewPublishedReplacement } from '../evidence/publication-review.mjs';
+import { preparePublicationReview, endpointReplacementStatus, reviewPublishedReplacement } from '../evidence/publication-review.mjs';
 import { readPublishedBlocks } from '../evidence/published-page.mjs';
 import { containsUnverifiedPageReference, jiraDescriptionForEvidence, linkedAdfBlocks } from '../investigation/adf-source-guards.mjs';
 import { assertViewedSource } from '../investigation/viewed-source.mjs';
@@ -220,9 +220,12 @@ function evaluateDraft(draft, sources) {
       (proof.family === 'endpoint' && !/^(?:send|call|use|request|invoke|route)\b/iu.test(draft.before)))) {
     return { question: replacementQuestions[proof.baselineReason] };
   }
-  const verification = createPublicationBaseline(body, draft, jira, proof);
-  return verification ? { verification: { ...verification, reviewedScopeVersion: 1 } }
-    : { question: replacementQuestions[proof.baselineReason] };
+  const review = preparePublicationReview(body, draft, jira, proof);
+  if (!review) return { question: replacementQuestions[proof.baselineReason] };
+  return {
+    verification: { ...review.baseline, reviewedScopeVersion: 1 },
+    impact: { family: proof.family, passage: review.passage, retained: review.retained },
+  };
 }
 
 function digest(value) {
@@ -249,8 +252,8 @@ function displayResolution(record, versions) {
   return { ...versions, status: 'resolved_verified', confirmedAt: record.confirmedAt };
 }
 
-function displayDraft({ source, draft, expiresAt, amended }) {
-  return { source, draft, expiresAt, ...(amended ? { amended } : {}) };
+function displayDraft({ source, draft, expiresAt, amended }, impact) {
+  return { source, draft, expiresAt, impact, ...(amended ? { amended } : {}) };
 }
 
 function assertTrialSource(current, expected) {
@@ -291,11 +294,11 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
     return { incoming, sources, current };
   }
 
-  function draftPreview(config, incoming, draft) {
+  function draftPreview(config, incoming, draft, impact) {
     const originalAfterDigest = incoming.originalAfterDigest ?? digest(incoming.draft.after);
     return {
       source: incoming.source,
-      draft,
+      draft, impact,
       ...(originalAfterDigest !== digest(draft.after) ? { amended: true } : {}),
       confirmation: seal(config.key, 'confirmation', { ...incoming, originalAfterDigest, draft }),
     };
@@ -425,12 +428,12 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
           !current.jira.includes(proposal.jiraQuote) || !current.confluence.includes(proposal.before) ||
           proposal.before.trim() === proposal.after.trim()) return fallback;
       const draft = draftFrom(proposal, current);
-      const { question } = evaluateDraft(draft, latest);
+      const { question, impact } = evaluateDraft(draft, latest);
       if (question) return { question };
       return draftPreview(config, {
         ...tokenIdentity(config, actor), id: randomUUID(), source: current.source,
         expiresAt: now() + SESSION_MS, draft,
-      }, draft);
+      }, draft, impact);
     },
     async start(config, actor, viewed) {
       const { source, mode, question } = await currentEvidence(config, viewed);
@@ -471,29 +474,29 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       assertTrialSource(current.source, incoming.source);
       if (current.question || incoming.question) return { question: current.question ?? incoming.question };
       const draft = draftFrom(incoming.draft, current);
-      const { question } = evaluateDraft(draft, sources);
-      return question ? { question } : draftPreview(config, incoming, draft);
+      const { question, impact } = evaluateDraft(draft, sources);
+      return question ? { question } : draftPreview(config, incoming, draft, impact);
     },
     async amend(config, actor, viewed, confirmation, after) {
       const { incoming, current, sources } = await authorizedProposal(config, actor, viewed, confirmation);
       const draft = draftFrom({ ...incoming.draft, after }, current);
-      const { question } = evaluateDraft(draft, sources);
+      const { question, impact } = evaluateDraft(draft, sources);
       if (question) throw new TrialQuestionOnly(question);
-      return draftPreview(config, incoming, draft);
+      return draftPreview(config, incoming, draft, impact);
     },
     async save(config, actor, viewed, confirmation, displayedDraft) {
       const { incoming, sources, current } = await authorizedProposal(config, actor, viewed, confirmation);
       const draft = draftFrom(incoming.draft, current);
       if (!isDeepStrictEqual(displayedDraft, draft)) throw new Error('Review the exact proposed text first.');
 
-      const { verification, question } = evaluateDraft(draft, sources);
+      const { verification, question, impact } = evaluateDraft(draft, sources);
       if (question) throw new TrialQuestionOnly(question);
       const amended = Boolean(incoming.originalAfterDigest && incoming.originalAfterDigest !== digest(draft.after));
       const record = { source: current.source, proposalId: incoming.id, draft, amended, verification, expiresAt: now() + DRAFT_MS };
       const saved = await recordDecision(config, actor, current.source, record, existing =>
         existing?.expiresAt > now() && isDeepStrictEqual(existing.source, current.source)
         && isDeepStrictEqual(existing.draft, draft) && Boolean(existing.amended) === amended);
-      return displayDraft(saved);
+      return displayDraft(saved, impact);
     },
     async reject(config, actor, viewed, confirmation) {
       const { incoming, current } = await authorizedProposal(config, actor, viewed, confirmation);
@@ -511,7 +514,8 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       const { record: saved } = await currentDecision(config, actor, source);
       if (!(saved?.expiresAt > now()) || !isDeepStrictEqual(saved.source, source)) return null;
       const draft = draftFrom(saved.draft, current);
-      return evaluateDraft(draft, sources).question ? null : displayDraft({ ...saved, draft });
+      const { question, impact } = evaluateDraft(draft, sources);
+      return question ? null : displayDraft({ ...saved, draft }, impact);
     },
     async recheck(config, actor, viewed, reviewedVersion = viewed?.pageVersion) {
       const publication = await publicationSources(config, actor, viewed, reviewedVersion);

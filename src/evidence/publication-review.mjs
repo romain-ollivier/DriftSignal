@@ -123,7 +123,7 @@ function hasOld(text, change) {
 }
 
 /** Capture the scope of a confirmed replacement while the old page is still current. */
-export function createPublicationBaseline(storage, draft, jiraDescription, {
+export function preparePublicationReview(storage, draft, jiraDescription, {
   preserveRemainingInstructions = false, orderedInstruction = false,
 } = {}) {
   const change = proposedChange(draft, orderedInstruction);
@@ -148,19 +148,31 @@ export function createPublicationBaseline(storage, draft, jiraDescription, {
   const otherValues = blocks.filter(block =>
     values(block.text, change.kind).some(item => item.value !== change.old));
   const preserve = preserveRemainingInstructions || orderedInstruction;
-  const remaining = preserve
-    ? blocks.filter(block => block.kind !== 'heading' && block !== matches[0]).map(signature)
-    : [];
+  const remaining = preserve ? blocks.filter(block => block.kind !== 'heading' && block !== matches[0]) : [];
   if (protectedBlocks.length + otherValues.length + remaining.length > MAX_BASELINE_SIGNATURES) return null;
 
-  return {
+  const baseline = {
     schemaVersion: 1,
     sectionDigest: digest(matches[0].section),
     exceptions: [...new Set(protectedBlocks.map(signature))],
     otherValues: [...new Set(otherValues.map(signature))],
-    ...(preserve ? { remainingInstructions: remaining } : {}),
+    ...(preserve ? { remainingInstructions: remaining.map(signature) } : {}),
     ...(orderedInstruction ? { procedureSequence: procedureSequence(blocks, matches[0], change.after) } : {}),
   };
+  const instruction = matches[0];
+  const retained = preserve ? remaining : protectedBlocks;
+  return {
+    baseline,
+    passage: { section: instruction.section, path: instruction.path },
+    retained: retained.map(block => ({
+      section: block.section, path: block.path, quote: block.text,
+      role: protectedBlocks.includes(block) ? blockRole(block) : 'instruction',
+    })),
+  };
+}
+
+export function createPublicationBaseline(storage, draft, jiraDescription, options) {
+  return preparePublicationReview(storage, draft, jiraDescription, options)?.baseline ?? null;
 }
 
 function finding(block, offset = 0) {

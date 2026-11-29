@@ -471,6 +471,12 @@ test('The dispatch route goes from a grounded draft to a confirmed publication w
   const { trial, calls, records, guide, recommendation } = fixture;
   const preview = await prepare(fixture, recommendation);
   assert.deepEqual(preview.draft, recommendation);
+  assert.equal(preview.impact.family, 'endpoint');
+  assert.deepEqual(preview.impact.passage.section, ['Normal operations']);
+  const rollback = preview.impact.retained.filter(item => item.role === 'rollback');
+  assert.deepEqual(rollback.map(item => [item.section, item.quote]), [
+    [['Reversal drill'], 'Use /dispatch/v1/labels only in the isolated reversal drill.'],
+  ]);
   assert.equal(records.size, 0);
   await trial.save(config, 'account-a', viewed, preview.confirmation, preview.draft);
   assert.equal((await trial.recheck(config, 'account-a', viewed)).status, 'awaiting_publication');
@@ -731,7 +737,7 @@ test('Rechecking a published batch uses the signed-off draft for the old version
   const { confirmation, draft } = await prepare(fixture, proposal);
   assert.equal((await trial.recheck(config, 'account-a', viewed)).status, 'draft_unavailable');
   const publicDraft = await trial.save(config, 'account-a', viewed, confirmation, draft);
-  assert.deepEqual(Object.keys(publicDraft), ['source', 'draft', 'expiresAt']);
+  assert.deepEqual(Object.keys(publicDraft), ['source', 'draft', 'expiresAt', 'impact']);
   assert.equal((await trial.recheck(config, 'account-a', viewed)).status, 'awaiting_publication');
   const before = structuredClone(records);
 
@@ -804,6 +810,12 @@ test('The Agate handoff binds the catalogue quote to consent and checks publicat
   }));
   const saved = await trial.save(settings, 'account-a', displayed, confirmation, draft);
   assert.deepEqual(saved.source.catalogue, displayed.catalogue);
+  assert.deepEqual(saved.impact.passage.section, ['Ledger operator checks']);
+  assert.deepEqual(saved.impact.retained.map(item => [item.section, item.role, item.quote]), [
+    [['Evidence'], 'instruction', 'Attach the exported file ID to the balancing ticket.'],
+  ]);
+  assert.ok(saved.impact.retained[0].path);
+  assert.equal(records.get(calls.creates[0]).impact, undefined);
   assert.deepEqual(await trial.load(settings, 'account-a', displayed), saved);
   const before = structuredClone(records);
 

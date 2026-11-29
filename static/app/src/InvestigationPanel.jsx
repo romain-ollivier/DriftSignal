@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { invoke, router } from '@forge/bridge';
 import PrivateReviewControls from './PrivateReviewControls.jsx';
+import DocumentationImpact from './DocumentationImpact.jsx';
 import RovoTrialControls from './RovoTrialControls.jsx';
 
 const discoveryRoutes = {
@@ -153,8 +154,10 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
           </div>)}
 
       <h3 className="investigationHeading">2. Confluence candidate documents</h3>
-      {assisted && report.coverage?.catalogueAmbiguous &&
-        <p className="note">The catalogue links leave the applicable guide unclear. Open the catalogue sources to check which guide governs this change.</p>}
+      {!receipt && !report.documents.some(doc => doc.rovoTrial) &&
+        <DocumentationImpact report={report} question={report.coverage?.catalogueAmbiguous
+          ? 'The catalogue links leave the applicable guide unclear. Which published guide governs this change?'
+          : 'Which published instruction applies to this change, and which Jira declaration supports keeping or correcting it?'} />}
       {assisted && report.coverage?.catalogueIncomplete &&
         <p className="note">The investigation could only verify part of the catalogue evidence. Check the source before selecting a guide.</p>}
       {report.documents.length === 0 && <p className="note">No authorized readable documents returned. This does not establish absence of relevant documentation.</p>}
@@ -203,6 +206,7 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
                   jiraUpdated: report.jiraUpdated, pageVersion: doc.contentEvidence?.pageVersion,
                   ...(doc.rovoTrialCatalogue ? { catalogue: doc.rovoTrialCatalogue } : {}),
                   ...(doc.rovoTrialSelection ? { trialSelection: doc.rovoTrialSelection } : {}) }}
+                report={report} doc={doc}
                 showModelCheck={doc.rovoTrialModel}
                 showVerification={doc.rovoTrialVerification}
                 onAccessUnverified={() => invalidateSourceEvidence(report.clientRunId)} />}

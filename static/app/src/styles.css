@@ -31,3 +31,14 @@
 .reviewHistory summary{cursor:pointer;font-size:12px;color:#cde9e5}
 .reviewHistory li{margin:10px 0;color:#e2ebf3;font-size:12px}
 .reviewHistory li p{margin:4px 0}
+
+.impactCard {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 16px;
+  border: 1px solid #376173;
+  border-radius: 10px;
+  background: #132536;
+}
+.impactCard p { margin: 0; }

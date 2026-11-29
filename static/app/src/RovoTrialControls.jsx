@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { invoke, realtime, rovo } from '@forge/bridge';
+import DocumentationImpact from './DocumentationImpact.jsx';
 
 const publicationStatus = {
   draft_unavailable: 'Your confirmed draft is unavailable for this version.',
@@ -52,7 +53,7 @@ function PublicationExcerpt({ evidence, label }) {
   </div>;
 }
 
-export default function RovoTrialControls({ viewed, showModelCheck, showVerification, onAccessUnverified }) {
+export default function RovoTrialControls({ viewed, report, doc, showModelCheck, showVerification, onAccessUnverified }) {
   const session = useRef(null);
   const mounted = useRef(true);
   const [busy, setBusy] = useState(false);
@@ -62,6 +63,7 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
   const [saved, setSaved] = useState(null);
   const [reviewedVersion, setReviewedVersion] = useState(String(viewed.pageVersion ?? ''));
   const [publication, setPublication] = useState(null);
+  const [question, setQuestion] = useState('');
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
 
@@ -94,6 +96,7 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
     setBusy(true);
     setError('');
     setStatus('');
+    setQuestion('');
     setSaved(null);
     setPublication(null);
     try {
@@ -112,7 +115,7 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
           ...agent,
           prompt: 'Read the authorized evidence. Ask the returned evidence question in this chat. Reference: ' + trial.reference,
         });
-        if (isCurrent()) setStatus(trial.question ?? 'Continue with the evidence question in the Rovo chat.');
+        if (isCurrent()) setQuestion(trial.question ?? 'Continue with the evidence question in the Rovo chat.');
         return;
       }
       const subscription = await realtime.subscribeGlobal(trial.channel, async event => {
@@ -121,7 +124,7 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
         try {
           const result = await call('previewRovoTrialDraft', { proposal: event.proposal }, isCurrent);
           if (isCurrent()) {
-            if (result.question) setStatus(result.question);
+            if (result.question) setQuestion(result.question);
             else {
               setPreview(result);
               setStatus('Review this draft before saving.');
@@ -165,6 +168,7 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
     setPreview(null);
     setEditedAfter(null);
     setStatus('');
+    setQuestion('');
     setError('');
   }
 
@@ -172,6 +176,7 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
     setBusy(true);
     setError('');
     setStatus('');
+    setQuestion('');
     setPublication(null);
     try {
       const result = await call(name, fields);
@@ -198,7 +203,7 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
           setSaved(null);
           run('suggestRovoTrialDraft', {}, result => {
             if (result.unavailable) setError('The Forge model could not return a review. Try again or open Rovo.');
-            else if (result.question) setStatus(result.question);
+            else if (result.question) setQuestion(result.question);
             else {
               setPreview(result);
               setStatus('AI suggestion ready. Review the evidence and exact wording before saving.');
@@ -223,18 +228,8 @@ export default function RovoTrialControls({ viewed, showModelCheck, showVerifica
         })}>Run synthetic model check</button>}
     </div>
     {waiting && <p className="note" role="status">Waiting for the Rovo draft in this panel.</p>}
-    {draft && <>
-      <p className="note">Jira evidence</p>
-      <blockquote className="investigationQuote">{draft.jiraQuote}</blockquote>
-      {draft.catalogueQuote && <>
-        <p className="note">Catalogue evidence · v{activeDraft.source.catalogue.pageVersion}</p>
-        <blockquote className="investigationQuote">{draft.catalogueQuote}</blockquote>
-      </>}
-      <p className="note">Instruction in the reviewed version</p>
-      <blockquote className="investigationQuote">{draft.before}</blockquote>
-      <p className="note">{activeDraft.amended ? 'Amended instruction' : 'Proposed instruction'}</p>
-      <blockquote className="investigationQuote" style={{ whiteSpace: 'pre-wrap' }}>{draft.after}</blockquote>
-    </>}
+    <DocumentationImpact report={report} doc={doc} review={activeDraft}
+      question={question} saved={Boolean(saved && !preview)} publication={publication} />
     {saved && !preview && !publication && showVerification &&
       <p className="note">Publish the approved wording using Open in Confluence, then verify the published page here.</p>}
     {editing && <label className="note">Edit the proposed instruction

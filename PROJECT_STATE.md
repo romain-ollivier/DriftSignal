@@ -370,3 +370,11 @@ The Chrome test in `npm run test:e2e:ai` exercises the production React panel an
 Both AI entry points now enforce the same service, evidence, region and instruction checks at preview and consent. A new closure needs a saved verification baseline created with these checks. Local verification used Node 22.23.5. The [installed acceptance procedure](docs/lot-a-rovo-staging.md#installed-agate-acceptance) covers configuration, two operators and the real model. That receipt remains outstanding.
 
 The browser suite now runs the full review and publication sequence for the direct Dispatch endpoint and ordered restart fixtures as well as the indirect Agate guide. Each isolated run checks the published Jira-panel behavior through the production resolvers using simulated Atlassian boundaries. The Dispatch run withholds confirmation when the reversal drill is removed. The restart run does the same when the follow-up queue check is missing.
+
+## Documentation impact in the Jira panel
+
+The investigation panel implements the first operator card from the [impact contract](docs/documentation-impact-contract.md). The existing Rovo and in-panel suggestion previews show the Jira declaration, the published section and version, the proposed instruction and the passages protected by publication verification. The server derives these excerpts during the authorized review and rebuilds them on draft reload. The signed consent payload and persisted baseline keep their existing formats.
+
+An ambiguous catalogue or an investigation without an eligible review asks for evidence. The card displays a correction as a proposal until approval. A confirmed publication can display “Keep verified correction” for that version. Initial assessment of an already aligned guide without a prior verified correction and cross-ticket freshness metrics are separate work items.
+
+Local Node 22.23.5 verification passed 285 tests, the three synthetic / calibration benchmarks and the Custom UI build. Browser assertions cover the card on Agate, Dispatch and the ordered restart. The local Chromium launcher lacked its executable, so the browser result is tracked by the commit's Chrome CI job. Installed staging acceptance is pending.
