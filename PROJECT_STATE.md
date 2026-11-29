@@ -378,3 +378,9 @@ The investigation panel implements the first operator card from the [impact cont
 An ambiguous catalogue or an investigation without an eligible review asks for evidence. The card displays a correction as a proposal until approval. A confirmed publication can display “Keep verified correction” for that version. Initial assessment of an already aligned guide without a prior verified correction and cross-ticket freshness metrics are separate work items.
 
 Local Node 22.23.5 verification passed 285 tests, the three synthetic / calibration benchmarks and the Custom UI build. Browser assertions cover the card on Agate, Dispatch and the ordered restart. The local Chromium launcher lacked its executable, so the browser result is tracked by the commit's Chrome CI job. Installed staging acceptance is pending.
+
+## Agate reception and operator pilot
+
+The strategic review puts [installed Agate acceptance](docs/agate-forge-acceptance.md) before implementation of the initial “Keep instruction” decision. The acceptance sheet records expected outcomes for provenance, the first response from the real model, cancellation, consent, two accounts and incomplete and complete publications. The installed acceptance remains pending.
+
+The exploratory pilot has eight frozen synthetic cases and a separate private answer key. Four operators each review four changes manually and four with DriftSignal under the same access. The pilot starts after installed Agate acceptance and delivery of the initial keep decision. Record the first decision and citations, elapsed time, substantive edits and whether the published instruction was verified. Keep candidate promotion and wider rollout decisions tied to the observed results. A01 stays in calibration.
