@@ -320,20 +320,31 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
     if ([...incompleteSources].some(key => key !== destination)) return { incomplete: true };
     return choice;
   }
-  // Search metadata can reserve an ordinary read. It cannot establish a
-  // relation or identify a destination in the public report.
+  const nextOrdinary = selected[readBudget - 1];
+  const exerciseCatalogueTitle = /\b(?:catalog(?:ue)?|registre|registry|register)(?:\s+de\s+|\s+d['’]|\s+for\s+|\s+)(?:exercices?|simulation|training|sandbox|staging|qa)\b/iu;
+
+  // Search titles help allocate the last read. The published relationship
+  // still comes exclusively from the permission-checked catalogue body.
   function pendingCatalogue(link) {
     if (!assisted || !link) return false;
-    return all.some(candidate => candidate.readStatus === 'not_attempted' &&
-      (candidate.siteId !== link.siteId || candidate.pageId !== link.pageId) &&
-      (isCatalogueTitle(candidate.title) || typeof candidate.title === 'string' && catalogueTitles.has(candidate.title.trim().toLowerCase())));
+    const corroborated = options.catalogueService && options.catalogueService === link.serviceId;
+    return all.some(candidate => {
+      if (candidate.readStatus !== 'not_attempted' ||
+          (candidate.siteId === link.siteId && candidate.pageId === link.pageId)) return false;
+      if (typeof candidate.title !== 'string') return false;
+      if (catalogueTitles.has(candidate.title.trim().toLowerCase())) return true;
+      if (!isCatalogueTitle(candidate.title)) return false;
+      if (!corroborated) return true;
+      return candidate === nextOrdinary && !exerciseCatalogueTitle.test(candidate.title);
+    });
   }
   for (const candidate of primary) observe(await readCandidate(candidate), candidate);
   if (reserveForCatalogue) {
     let choice = decision();
-    const nextOrdinary = selected[readBudget - 1];
+    const deferredForCatalogue = pendingCatalogue(choice.link);
+    let unverifiedCompetition = false;
     let hop;
-    if (choice.link && !pendingCatalogue(choice.link)) {
+    if (choice.link && !deferredForCatalogue) {
       const { siteId, pageId } = choice.link;
       const target = candidates.get(siteId + ':' + pageId) ?? add(siteId, pageId, null, null);
       if (target.readStatus === 'not_attempted') hop = target;
@@ -344,18 +355,19 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
       finalCandidate.selectionRank = primary.length + 1;
       const page = await readCandidate(finalCandidate);
       if (!hop && assisted) {
+        unverifiedCompetition = deferredForCatalogue && !page;
         observe(page, finalCandidate);
         choice = decision();
       }
     }
     const { link } = choice;
     const target = link && candidates.get(link.siteId + ':' + link.pageId);
-    if (link && !pendingCatalogue(link) && target && (target === hop || target.bodyStatus === 'usable')) {
+    if (link && !unverifiedCompetition && !pendingCatalogue(link) && target && (target === hop || target.bodyStatus === 'usable')) {
       add(link.siteId, link.pageId, null, null, {
         kind: 'catalogue_link', families: ['catalogue_link'], sourcePageId: link.sourcePageId,
         sourceVersion: link.sourceVersion, section: link.section, quote: link.quote,
       });
-    } else if (assisted && (choice.incomplete || link && !hop)) {
+    } else if (assisted && (choice.incomplete || unverifiedCompetition || link && !hop)) {
       report.coverage.catalogueIncomplete = true;
     }
     if (assisted && choice.ambiguous) report.coverage.catalogueAmbiguous = true;

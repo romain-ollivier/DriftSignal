@@ -440,3 +440,9 @@ B1 matched the previously captured results on all 144 observations and read 84 t
 All 24 relevant catalogues were found and read. Only four linked guides were read. A separate diagnostic neutralized catalogue and registry words in the returned titles of background pages. The queries and the ordered search-result IDs were identical. The diagnostic read all 24 linked guides, isolating reservation of the last read slot by unexamined catalogue-like titles in this corpus. Keep the first replay as the baseline.
 
 The private artifacts include the replay, a separate answer key, and a dry-run inventory for a dedicated Forge recipe. The inventory includes 4,992 initial pages and 8 linked catalogues. Tenant selection, ACL mapping, installed CQL and model evaluation remain open.
+
+### Catalogue allocation within the read budget
+
+The assisted path now gives a permission-checked catalogue that corroborates the Jira service priority over generic titles outside the remaining ordinary read slot. An exercise catalogue at the last slot can yield the read. An unread homonymous catalogue or a plausible operational catalogue in the remaining slot still warrants a check. If a competing read fails, provenance stays unresolved. The existing uncorroborated path retains conservative selection.
+
+Under Node 22.23.5, the frozen 5,000-page campaign retained the same sources, annotations, search queries and ordered hits. B1 stayed at 84/125. Assisted discovery with structured fallback moved from 88/125 to 102/125 exact versioned passages in the top three, with 14 gains and no previously read target lost. Indirect guides moved from 4/24 to 18/24. The six remaining cases have a plausible registry in the last ordinary slot. There were no simulated unauthorized reads or budget violations. Local validation passed 294 tests, the synthetic, Lot A and Lot B benchmarks and the build. Installed CQL and real-model evaluation remain pending.

@@ -437,3 +437,61 @@ test('A French downstream relation can identify the service and yield the same f
     assert.equal(verifiedCatalogueProof(reread, catalogue, catalogue.id), null);
   }
 });
+
+test('generic catalogue titles outside the ordinary budget do not veto a service-backed hop', async () => {
+  const tenant = stagingFixtures();
+  const catalogue = tenant.pages.get('agate-catalogue');
+  const guide = tenant.pages.get('agate-dependent-guide');
+  const ordinary = tenant.pages.get('settlement-archive-guide');
+  const registry = { ...ordinary, id: '98293', title: 'Registre de contrôle quotidien' };
+  tenant.pages.set('registry', registry);
+  tenant.searchConfluence = async () => ({ siteId, results: [catalogue, ordinary, registry] });
+  const report = await investigate(fixtureIssue('batch-indirect'), tenant, emptyProposal, { readBudget: 2 });
+  assert.deepEqual(tenant.calls.reads, [catalogue.id, guide.id]);
+  assert.equal(report.documents.find(doc => doc.pageId === guide.id)?.via?.pageId, catalogue.id);
+  assert.equal(report.coverage.readBudgetTruncated, true);
+
+  registry.title = catalogue.title;
+  tenant.calls.reads.length = 0;
+  const unresolved = await investigate(fixtureIssue('batch-indirect'), tenant, emptyProposal, { readBudget: 2 });
+  assert.deepEqual(tenant.calls.reads, [catalogue.id, ordinary.id]);
+  assert.equal(unresolved.coverage.catalogueIncomplete, true);
+  assert.ok(unresolved.documents.every(doc => !doc.via));
+});
+
+test('the last read can follow a service-backed link when the ordinary hit is an exercise catalogue', async () => {
+  const tenant = stagingFixtures();
+  const catalogue = tenant.pages.get('agate-catalogue');
+  const guide = tenant.pages.get('agate-dependent-guide');
+  const witness = tenant.pages.get('settlement-archive-guide');
+  witness.title = 'Catalogue d’exercice Agate';
+  tenant.searchConfluence = async () => ({ siteId, results: [catalogue, witness] });
+  const report = await investigate(fixtureIssue('batch-indirect'), tenant, emptyProposal, { readBudget: 2 });
+  assert.deepEqual(tenant.calls.reads, [catalogue.id, guide.id]);
+  assert.equal(report.documents.find(doc => doc.pageId === guide.id)?.via?.pageId, catalogue.id);
+
+  catalogue.body.storage.value = catalogue.body.storage.value.replace('Service: agate-sweep', 'Service: other-sweep');
+  tenant.calls.reads.length = 0;
+  await investigate(fixtureIssue('batch-indirect'), tenant, emptyProposal, { readBudget: 2 });
+  assert.deepEqual(tenant.calls.reads, [catalogue.id, witness.id]);
+});
+
+test('an active registry in the last ordinary slot can contradict a catalogue, even if its title differs', async () => {
+  for (const blocked of [false, true]) {
+    const tenant = stagingFixtures({ denied: blocked ? ['competing-catalogue'] : [] });
+    const catalogue = tenant.pages.get('agate-catalogue');
+    const guide = tenant.pages.get('agate-dependent-guide');
+    const competing = { ...catalogue, id: '98294', logicalId: 'competing-catalogue',
+      title: 'Registre de contrôle Agate', body: { storage: { value:
+        catalogue.body.storage.value.replace('/pages/' + guide.id, '/pages/98295') } } };
+    tenant.pages.set(competing.logicalId, competing);
+    tenant.searchConfluence = async () => ({ siteId, results: [catalogue, guide, competing] });
+    const report = await investigate(fixtureIssue('batch-indirect'), tenant, emptyProposal, { readBudget: 3 });
+    assert.deepEqual(tenant.calls.reads, [catalogue.id, guide.id, competing.id]);
+    assert.equal(Boolean(report.coverage.catalogueIncomplete), blocked);
+    assert.equal(Boolean(report.coverage.catalogueAmbiguous), !blocked);
+    assert.ok(report.documents.every(doc => !doc.via));
+    assert.doesNotMatch(JSON.stringify(report), /98295/);
+    if (blocked) assert.doesNotMatch(JSON.stringify(report), /98294|Registre de contrôle Agate/);
+  }
+});
