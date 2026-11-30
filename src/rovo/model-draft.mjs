@@ -1,3 +1,5 @@
+import { decodeToolArguments } from '../evidence/forge-tool-arguments.mjs';
+
 const toolName = 'review_instruction';
 const fields = ['jiraQuote', 'before', 'after'];
 const tool = {
@@ -41,9 +43,9 @@ export async function proposeModelDraft(excerpts, { chat, model, timeoutMs = 800
     const [choice] = response?.choices ?? [];
     const calls = choice?.message?.tool_calls;
     const call = calls?.[0];
-    const args = call?.function?.arguments;
+    const args = decodeToolArguments(call?.function?.arguments);
     if (response?.choices?.length === 1 && calls?.length === 1 && call.type === 'function' &&
-        call.function.name === toolName && args && typeof args === 'object' && !Array.isArray(args) &&
+        call.function.name === toolName && args &&
         ['tool_use', 'tool_calls'].includes(choice.finish_reason)) {
       if (args.decision === 'abstain' && Object.keys(args).length === 1) return null;
       if (args.decision === 'replace' && Object.keys(args).length === 4 &&

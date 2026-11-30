@@ -1,3 +1,5 @@
+import { decodeToolArguments } from '../evidence/forge-tool-arguments.mjs';
+
 const PROPOSAL_TOOL = 'propose_discovery';
 
 const tool = {
@@ -62,7 +64,7 @@ export function createNarrativeProposer({ model, chat, timeoutMs = 8000 }) {
       }), timeout]);
       const calls = response.choices?.[0]?.message?.tool_calls;
       if (calls?.length !== 1 || calls[0].function?.name !== PROPOSAL_TOOL) return null;
-      return calls[0].function.arguments;
+      return decodeToolArguments(calls[0].function.arguments);
     } finally {
       clearTimeout(timer);
     }
