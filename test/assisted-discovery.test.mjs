@@ -8,6 +8,7 @@ import { planDiscoveryQueries } from '../src/discovery/query-planner.mjs';
 import { addNarrativeQueries, profileNarrative } from '../src/discovery/narrative-profile.mjs';
 import { createNarrativeProposer } from '../src/discovery/narrative-forge.mjs';
 import { inspectCatalogue } from '../src/discovery/catalogue-link.mjs';
+import { verifiedCatalogueProof } from '../src/rovo/catalogue-proof.mjs';
 import { runInvestigation } from '../src/investigation/run-investigation.mjs';
 
 const corpus = JSON.parse(readFileSync(new URL('../fixtures/lot-a/corpus.json', import.meta.url)));
@@ -400,4 +401,39 @@ test('Duplicate model terms keep one search and distinct terms respect the remai
   assert.equal(extended.queries[1].origins.length, 2);
   assert.equal(extended.coverage.omittedNarrativeTerms, 1);
   assert.deepEqual(plan.queries[0].families, ['service_identity']);
+});
+
+test('A French downstream relation can identify the service and yield the same fresh catalogue proof', async () => {
+  const tenant = stagingFixtures();
+  const issue = {
+    ...fixtureIssue('batch-indirect'), self: siteId + '/rest/api/3/issue/100',
+    fields: { ...fixtureIssue('batch-indirect').fields, description: 'Service: atlas-cycle\nEnvironment: production' },
+  };
+  const catalogue = tenant.pages.get('agate-catalogue');
+  const guide = tenant.pages.get('agate-dependent-guide');
+  catalogue.title = 'Catalogue des traitements';
+  guide.title = 'Guide de rapprochement';
+  const paragraph = '<p>Le service atlas-cycle utilise le <a href="/wiki/pages/' + guide.id +
+    '">Guide de rapprochement</a> pour rapprocher les comptes.</p>';
+  const body = '<h2>Contrôles aval</h2>' + paragraph;
+  catalogue.body.storage.value = body;
+  tenant.searchConfluence = async () => ({ siteId, results: [catalogue] });
+  const report = await investigate(issue, tenant, emptyProposal, { readBudget: 2 });
+  assert.deepEqual(tenant.calls.reads, [catalogue.id, guide.id]);
+  const citation = report.documents.find(doc => doc.pageId === guide.id).via;
+  assert.equal(citation.quote, 'Le service atlas-cycle utilise le Guide de rapprochement pour rapprocher les comptes.');
+  assert.equal(citation.section, 'Contrôles aval');
+
+  const reread = { issue, page: guide, source: { pageId: guide.id } };
+  assert.equal(verifiedCatalogueProof(reread, catalogue, catalogue.id)?.service, 'atlas-cycle');
+  for (const variant of [
+    '<h1>Historique</h1>' + body,
+    body.replace('pour rapprocher', 'uniquement en QA pour rapprocher'),
+    body.replace('pour rapprocher', 'pour former les opérateurs à rapprocher'),
+    '<p>Service: other-cycle</p>' + body,
+    body + paragraph.replace('atlas-cycle', 'other-cycle'),
+  ]) {
+    catalogue.body.storage.value = variant;
+    assert.equal(verifiedCatalogueProof(reread, catalogue, catalogue.id), null);
+  }
 });

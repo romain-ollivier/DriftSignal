@@ -5,7 +5,11 @@ import { containsUnverifiedPageReference } from '../investigation/adf-source-gua
 import { resolveDirectPage } from './confluence-cql.mjs';
 
 const CATALOGUE_TITLE = /\b(?:catalog(?:ue)?|registry|register|registre)\b/i;
-const DOWNSTREAM_SECTION = /\b(?:downstream|dependen[ct]\w*|consumers?|consommateurs?)\b/i;
+const DOWNSTREAM_SECTION = /\b(?:downstream|dependen[ct]\w*|consumers?|consommateurs?|contr[oô]les? aval)\b/iu;
+const PROSE_SERVICE = /^le service ([a-z0-9][a-z0-9._:-]{2,63}) utilise l[ea](?: (guide|proc[ée]dure|runbook))?$/iu;
+const PROSE_PURPOSE = /^pour (?:rapprocher|contr[oô]ler|v[ée]rifier|comparer|valider)\s+\S/iu;
+const PROSE_DOCUMENT = /^(?:guide|proc[ée]dure|runbook)(?:\s|$)/iu;
+const NON_NOMINAL_RELATION = /\b(?:staging|sandbox|recette|qa|pr[ée][- ]?production|hors production|simulat\w*|essais?|exercices?|historiques?|archives?|ficti\w*|exemples?|pr[ée]c[ée]dent\w*|ancien\w*|seulement|uniquement|sauf|si|formation|provisoire)\b/iu;
 const CONTAINERS = new Set(['div', 'section', 'article', 'main', 'ul', 'ol', 'li', 'dl', 'dd', 'dt',
   'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'ac:layout', 'ac:layout-section', 'ac:layout-cell']);
 const INLINE = new Set(['span', 'b', 'strong', 'em', 'i', 'u', 'code', 'sub', 'sup']);
@@ -23,7 +27,7 @@ function hidden(node) {
 
 function inlineContent(node) {
   const parts = [];
-  const hrefs = [];
+  const anchors = [];
   let complete = true;
   function read(child, depth) {
     if (hidden(child) || INERT.has(child.tagName) || child.nodeName === '#comment') return;
@@ -43,11 +47,29 @@ function inlineContent(node) {
     for (const item of child.childNodes ?? []) read(item, depth + 1);
     if (anchor) {
       const label = normalizeEvidenceText(parts.slice(start).join(''));
-      hrefs.push(label ? child.attrs.find(attr => attr.name === 'href')?.value : null);
+      anchors.push({
+        start, end: parts.length, label,
+        href: label ? child.attrs.find(attr => attr.name === 'href')?.value : null,
+      });
     }
   }
   for (const child of node.childNodes) read(child, 0);
-  return { text: normalizeEvidenceText(parts.join('')), hrefs, complete };
+  return {
+    text: normalizeEvidenceText(parts.join('')), hrefs: anchors.map(anchor => anchor.href), complete,
+    ...(anchors.length === 1 ? { relation: {
+      before: normalizeEvidenceText(parts.slice(0, anchors[0].start).join('')),
+      after: normalizeEvidenceText(parts.slice(anchors[0].end).join('')),
+      label: anchors[0].label,
+    } } : {}),
+  };
+}
+
+function catalogueProseService(relation, text, headings, title) {
+  if (!relation || !DOWNSTREAM_SECTION.test(headings.at(-1)?.text ?? '') ||
+      NON_NOMINAL_RELATION.test([title, ...headings.map(heading => heading.text), text].join(' '))) return null;
+  const match = relation.before.match(PROSE_SERVICE);
+  if (!match || (!match[2] && !PROSE_DOCUMENT.test(relation.label)) || !PROSE_PURPOSE.test(relation.after)) return null;
+  return match[1].toLowerCase();
 }
 
 function internalTarget(href, siteId) {
@@ -71,7 +93,8 @@ export function inspectCatalogue(page, { siteId, pageId }) {
   const links = new Map();
   const mentioned = new Set();
   const declarations = [];
-  let section = '';
+  const proseByTarget = new Map();
+  const headings = [];
   function visit(nodes, depth, citable = true) {
     if (depth > 32) {
       result.incomplete = true;
@@ -83,18 +106,21 @@ export function inspectCatalogue(page, { siteId, pageId }) {
         visit(node.childNodes, depth + 1, citable);
         continue;
       }
-      const heading = /^h[1-6]$/u.test(node.tagName);
+      const heading = /^h([1-6])$/u.exec(node.tagName);
       if (!heading && node.tagName !== 'p' && node.tagName !== 'a') {
         // Other visible structures can contradict a citation but cannot produce one.
         visit(node.childNodes ?? [], depth + 1, false);
         continue;
       }
       const standalone = node.tagName === 'a';
-      const { text, hrefs, complete } = inlineContent(standalone ? { childNodes: [node] } : node);
+      const { text, hrefs, complete, relation } = inlineContent(standalone ? { childNodes: [node] } : node);
       if (heading) {
-        section = citable && complete && !hrefs.length ? text : '';
+        const level = Number(heading[1]);
+        while (headings.at(-1)?.level >= level) headings.pop();
+        headings.push({ level, text: citable && complete && !hrefs.length ? text : '' });
         continue;
       }
+      const section = headings.at(-1)?.text ?? '';
       if (!hrefs.length) {
         if (citable && complete) declarations.push(text);
         continue;
@@ -111,17 +137,32 @@ export function inspectCatalogue(page, { siteId, pageId }) {
         continue;
       }
       const [target] = targets;
-      if (!citable || standalone || target === pageId || links.has(target) || !text || text.length > 260 ||
+      if (!citable || standalone || target === pageId || !text || text.length > 260 ||
           containsUnverifiedPageReference(text) || containsUnverifiedPageReference(section)) continue;
-      links.set(target, { pageId: target, siteId, sourcePageId: pageId, sourceVersion: version,
-        section: section.slice(0, 160) || null, quote: text });
+
+      const prose = PROSE_SERVICE.test(relation?.before ?? '');
+      const proseService = catalogueProseService(relation, text, headings, page.title);
+      if (prose && !proseService) continue;
+      if (proseService) {
+        if (!proseByTarget.has(target)) proseByTarget.set(target, new Set());
+        proseByTarget.get(target).add(proseService);
+      }
+      if (!links.has(target) || (proseService && !links.get(target).proseService)) {
+        links.set(target, { pageId: target, siteId, sourcePageId: pageId, sourceVersion: version,
+          section: section.slice(0, 160) || null, quote: text, proseService });
+      }
     }
   }
   visit(parseFragment(storage).childNodes, 0);
   result.ambiguous ||= mentioned.size > 1;
   result.incomplete ||= [...mentioned].some(id => !links.has(id));
-  const serviceId = parseRunbook(declarations.join('\n')).serviceId;
-  result.links = [...links.values()].map(link => ({ ...link, serviceId }));
+  const header = parseRunbook(declarations.join('\n')).serviceId;
+  const hasHeader = declarations.some(declaration => /^service(?:\s+id)?\s*:/iu.test(declaration));
+  result.links = [...links.values()].map(({ proseService, ...link }) => {
+    const conflict = (proseByTarget.get(link.pageId)?.size ?? 0) > 1 ||
+      (hasHeader && proseService && proseService !== header);
+    return { ...link, serviceId: conflict ? null : hasHeader ? header : proseService };
+  });
   return result;
 }
 

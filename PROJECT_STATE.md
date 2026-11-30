@@ -416,3 +416,9 @@ The working candidate at `0adcc05` also blocks keeping a historical or archived 
 The frozen operator corpus was loaded into the existing staging Jira project and Confluence space with approval. The eight Jira tickets and all 24 current Confluence pages were read back against the source corpus. The two ordered lists remained ordered, and the catalogue pointed to the intended downstream page. All 24 pages were confirmed at published version 1. The answer key remains private.
 
 Before the timed reviews, check the intended Forge version and verify with each participating account that both modes can access the same assigned Jira and Confluence sources. Give participants their assignments without the answer key. No timed review results are available yet.
+
+### Prioritize analysis quality
+
+The project uses the eight staged cases to assess discovery, versioned citations, applicability and the resulting correction, keep or evidence question. The timed manual-versus-assisted exercise is no longer a project checkpoint.
+
+A read-only check of the first catalogue case found the catalogue in the staging search. A local replay found the linked guide but failed to attribute it to the Jira service because the relationship was stated in a French sentence rather than a service header. The candidate recognizes a published downstream paragraph that explicitly ties the service and the linked guide to the operational check. Discovery and the fresh review proof use the same parsing. The regression covers historical headings, QA-only or training guidance, and contradictory service statements. In a local replay of the staged sources the authorized catalogue relationship qualified. The French business-date completion declaration still needs separate verification before the correction can be offered. The updated candidate is pending independent review and staging receipt.
