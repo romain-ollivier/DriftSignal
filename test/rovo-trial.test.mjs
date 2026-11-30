@@ -44,6 +44,7 @@ function setup({
   let version = viewed.pageVersion;
   let updated = viewed.jiraUpdated;
   let body = pageBody;
+  let title = 'Runbook';
   let jiraDescription = description;
   let catalogueAccessible = true;
   let currentCatalogue = catalogue;
@@ -55,7 +56,7 @@ function setup({
       return {
         source: { ...viewed, jiraUpdated: updated, pageVersion: version },
         issue: { self: origin + '/rest/api/3/issue/441', fields: { description: jiraDescription } },
-        page: { id: pageId, status: 'current', version: { number: version }, body: { storage: { value: body } } },
+        page: { id: pageId, title, status: 'current', version: { number: version }, body: { storage: { value: body } } },
       };
     },
     async readCatalogue(pageId) {
@@ -97,6 +98,7 @@ function setup({
     setUpdated: value => { updated = value; },
     setDescription: value => { jiraDescription = value; },
     setPageBody: value => { body = value; },
+    setPageTitle: value => { title = value; },
     setCatalogueAccess: value => { catalogueAccessible = value; },
     setCatalogue: value => { currentCatalogue = value; },
     publish: value => { body = value; version++; },
@@ -1496,6 +1498,12 @@ test('Keep requires a nominal batch condition, the evidence instruction, and a s
     assert.ok((await check()).question);
   }
   fixture.setPageBody(current);
+  for (const title of ['Archive — Rapprochement', 'Rapprochement (historique)', 'Retired reconciliation guide']) {
+    fixture.setPageTitle(title);
+    assert.ok((await check()).question);
+  }
+  fixture.setPageTitle('Rapprochement de fin de journée');
+  assert.ok((await check()).confirmation);
   fixture.setDescription('Service: agate-sweep\nEnvironment: production\nThe batch starts at 04:00 UTC.');
   assert.ok((await check()).question);
   assert.equal(records.size, 0);

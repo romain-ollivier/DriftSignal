@@ -13,6 +13,7 @@ import { verifiedCatalogueProof } from './catalogue-proof.mjs';
 const SESSION_MS = 10 * 60 * 1000;
 const DRAFT_MS = 24 * 60 * 60 * 1000;
 const MAX_TOKEN = 8192;
+const nonCurrentGuideTitle = /(?:^|[^\p{L}])(?:archives?|archived|historical|history|historique|obsolete|obsolète|retired|withdrawn|deprecated|draft|brouillon|retirée?)(?=$|[^\p{L}])/iu;
 const alignmentQuestion = 'Which current published instruction establishes the declared change for this production scope?';
 const batchCompletionQuestion = 'Which signal or authoritative check confirms availability for this same batch run or business date, and which manual recovery instruction remains valid?';
 const replacementQuestions = {
@@ -293,6 +294,7 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
     const current = evidence(config, sources);
     const { source, catalogue } = current;
     if (current.mode === 'question') return { question: current.question ?? alignmentQuestion };
+    if (nonCurrentGuideTitle.test(sources.page.title ?? '')) return { question: alignmentQuestion };
     const service = declaredModelService(current.jira);
     const guideService = declaredModelService(current.confluence);
     if (!service || (guideService !== undefined && guideService !== service)) return { question: alignmentQuestion };
