@@ -42,3 +42,31 @@
   background: #132536;
 }
 .impactCard p { margin: 0; }
+
+.changeReview {max-width: 720px; margin: 0 auto; background: #142131; border: 1px solid #2c4054; border-radius: 14px;}
+.reviewHeader {display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 22px; border-bottom: 1px solid #2c4054;}
+.reviewHeader h1 {margin: 0; font-size: 17px;}
+.reviewHeader span {color: #9eb4c7; font-size: 13px;}
+.reviewBody {padding: 20px 22px; color: #cbd6df;}
+.reviewBody h2,.reviewDialog h2 {margin: 0 0 8px; color: #eef3f7; font-size: 19px;}
+.reviewBody p,.reviewDialog p {margin: 0 0 14px; line-height: 1.55; font-size: 14px;}
+.reviewBody button + button {margin-left: 8px;}
+.reviewComparison {display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0;}
+.reviewComparison > div {min-width: 0; border: 1px solid #334b60; border-radius: 9px; padding: 13px; background: #111b28;}
+.reviewComparison > div + div {border-color: #477466; background: #142820;}
+.reviewComparison h3 {margin: 0 0 7px; font-size: 13px;}
+.reviewComparison p,.reviewDialog blockquote {margin: 0; white-space: pre-wrap; overflow-wrap: anywhere;}
+.reviewError {color: #ffc9c2;}
+.reviewTextButton {display: block; padding: 0; margin: 12px 0; background: none; color: #93d6cd; text-decoration: underline;}
+.reviewTextButton:hover:not(:disabled) {background: none; color: #c5f4ed;}
+.verifyControls {display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin: 14px 0;}
+.verifyControls label {display: grid; gap: 5px; font-size: 13px;}
+.verifyControls input {width: 5rem; color: #edf3f7; background: #142131; border: 1px solid #536c82; padding: 6px; border-radius: 4px;}
+.reviewTools {max-width: 720px; margin: 16px auto; color: #9eb4c7;}
+.reviewTools > summary {width: fit-content; cursor: pointer; font-size: 13px;}
+.guideChoices {list-style: none; padding: 0; display: grid; gap: 8px;}
+.reviewDialog {color: #dce6ef; background: #142131; border: 1px solid #536c82; border-radius: 12px; padding: 22px; width: min(450px, calc(100% - 24px));}
+.reviewDialog::backdrop {background: #050d17bd;}
+.reviewDialog blockquote {padding: 10px 12px; background: #101c29; border-left: 3px solid #65b3a4;}
+.dialogActions {display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px;}
+@media (max-width: 530px) {.reviewComparison {grid-template-columns: 1fr;}}

@@ -272,11 +272,6 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
           })}>Confirm and save this draft</button>
         <button type="button" className="secondary" disabled={busy}
           onClick={() => setEditedAfter(draft.after)}>Edit proposal</button>
-        <button type="button" className="secondary" disabled={busy}
-          onClick={() => run('rejectRovoTrialDraft', { confirmation: preview.confirmation }, () => {
-            setPreview(null);
-            setStatus('Proposal rejected. The documentation gap remains open.');
-          })}>Reject proposal</button>
       </>)}
       <button type="button" className="secondary" disabled={busy} onClick={discardDraft}>Cancel Rovo trial</button>
     </div>}

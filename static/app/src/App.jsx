@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { invoke, view, router } from '@forge/bridge';
+import ChangeReview from './ChangeReview.jsx';
 import InvestigationPanel from './InvestigationPanel.jsx';
 
 const MESSAGES = {
@@ -130,12 +131,10 @@ export default function App() {
   }
 
   return <main className="shell">
-    <header className="topline"><div className="brand"><span className="logo">◈</span><span>DriftSignal</span></div><span className="prototype">TECHNICAL POC · V0.1</span></header>
-    <section className="hero">
-      <div className="eyebrow">OPERATIONAL DOCUMENTATION INTELLIGENCE</div>
-      <h1>Detect documentation drift.<br/><em>Before it becomes an incident.</em></h1>
-      <p>Compare a declared Jira API change with Confluence runbooks and review the underlying evidence.</p>
-    </section>
+    <ChangeReview key={issueKey + ':' + securityEpoch} issueKey={issueKey}
+      onAccessUnverified={() => invalidateAllEvidence(securityEpoch)} />
+    <details className="reviewTools">
+      <summary>Investigation tools</summary>
     <InvestigationPanel key={securityEpoch} issueKey={issueKey}
       sourceUnverified={sourceUnverified}
       onInvestigationStart={() => setSourceUnverified(false)}
@@ -233,5 +232,6 @@ export default function App() {
       </section>)}
       <footer className="disclaimer">{data.note} Only explicit Service / Endpoint lines are supported in this proof of concept. No pages are modified.</footer>
     </>}
+    </details>
   </main>;
 }

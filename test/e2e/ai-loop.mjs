@@ -52,7 +52,11 @@ export async function exerciseAiLoop(t, caseName) {
 
   const a = await openPanel('A');
   const button = (tab, name) => tab.getByRole('button', { name, exact: true });
-  const start = tab => button(tab, 'Start investigation →').click();
+  const tools = tab => tab.locator('.reviewTools');
+  async function start(tab) {
+    if ((await tools(tab).getAttribute('open')) === null) await tools(tab).locator('summary').click();
+    await button(tab, 'Start investigation →').click();
+  }
   const text = (tab, value) => tab.getByText(value, { exact: true }).first().waitFor();
   const doc = tab => tab.locator('.investigationDoc').filter({ has: tab.getByText(title, { exact: true }) });
   const impact = tab => tab.getByRole('region', { name: 'Documentation impact' });
@@ -65,6 +69,20 @@ export async function exerciseAiLoop(t, caseName) {
     assert.equal(await doc(a).count(), 0);
     process.env.DRIFTSIGNAL_TRIAL_SEARCH_SPACE = 'DEMO';
   }
+  await a.reload();
+  const review = a.getByRole('region', { name: 'Documentation review' });
+  const accept = () => review.getByRole('button', { name: 'Accept change', exact: true });
+  await accept().waitFor();
+  assert.equal(await tools(a).getAttribute('open'), null);
+  for (const wording of [scenario.before, after]) await review.getByText(wording, { exact: true }).waitFor();
+  assert.equal(await review.getByText(preserved, { exact: true }).count(), 0);
+  await accept().click();
+  const dialog = a.getByRole('dialog', { name: 'Confirm documentation update' });
+  await dialog.waitFor();
+  assert.equal(tenant.records.size, 0);
+  await dialog.getByRole('button', { name: 'Back', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(tenant.records.size, 0);
   await start(a);
   await inspect(a);
   assert.ok(tenant.searches.includes('type=page AND text ~ "' + alias + '" AND space = "DEMO"'));
@@ -103,11 +121,14 @@ export async function exerciseAiLoop(t, caseName) {
   assert.match(await card.innerText(), /v1/);
   if (viaCatalogue) assert.match(await card.innerText(), /Catalogue evidence/);
   assert.equal(tenant.records.size, 0);
-  await save().click();
-  await text(a, 'Private draft saved.');
+  await tools(a).locator('summary').click();
+  await accept().click();
+  await dialog.getByRole('button', { name: 'Confirm and save', exact: true }).click();
+  await review.getByRole('heading', { name: 'Update approved' }).waitFor();
   assert.equal(tenant.records.size, 1);
 
   await a.reload();
+  await review.getByRole('heading', { name: 'Update approved' }).waitFor();
   await start(a);
   await inspect(a);
   await button(a, 'Load saved draft').click();
@@ -140,7 +161,7 @@ export async function exerciseAiLoop(t, caseName) {
   await a.reload();
   await start(a);
   await inspect(a);
-  await a.getByRole('spinbutton').fill('1');
+  await tools(a).getByRole('spinbutton').fill('1');
   await verify();
   await text(a, 'Your account confirmed the published correction.');
   assert.equal(await confirm().count(), 0);
@@ -153,7 +174,7 @@ export async function exerciseAiLoop(t, caseName) {
     await card.getByText(preserved, { exact: true }).waitFor();
     assert.equal(await save().count(), 0);
     assert.equal(tenant.records.size, 2);
-    await button(a, 'Confirm keep instruction').click();
+    await tools(a).getByRole('button', { name: 'Confirm keep instruction', exact: true }).click();
     await text(a, 'Your account confirmed the current instruction for this version.');
     assert.equal(tenant.records.size, 3);
     await a.reload();
