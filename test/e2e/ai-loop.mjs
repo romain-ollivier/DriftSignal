@@ -145,5 +145,24 @@ export async function exerciseAiLoop(t, caseName) {
   await text(a, 'Your account confirmed the published correction.');
   assert.equal(await confirm().count(), 0);
   assert.ok(tenant.models.includes('propose_discovery') && tenant.models.includes('review_instruction'));
+  if (viaCatalogue) {
+    const alignment = () => button(a, 'Check current alignment').click();
+    await alignment();
+    await card.getByText('Keep instruction', { exact: true }).waitFor();
+    await card.getByText(after, { exact: true }).waitFor();
+    await card.getByText(preserved, { exact: true }).waitFor();
+    assert.equal(await save().count(), 0);
+    assert.equal(tenant.records.size, 2);
+    await button(a, 'Confirm keep instruction').click();
+    await text(a, 'Your account confirmed the current instruction for this version.');
+    assert.equal(tenant.records.size, 3);
+    await a.reload();
+    await start(a);
+    await inspect(a);
+    await alignment();
+    await text(a, 'Your account confirmed the current instruction for this version.');
+    assert.equal(await button(a, 'Confirm keep instruction').count(), 0);
+    assert.equal(tenant.records.size, 3);
+  }
   assert.deepEqual(browserErrors, []);
 }

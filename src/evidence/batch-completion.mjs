@@ -113,6 +113,19 @@ export function citedBatchCondition(jira, passage, request, { requireAgreement =
     .find(proof => !requireAgreement || proof.name === condition.name)?.statement ?? null;
 }
 
+/** A single nominal imperative with the same named condition and action as Jira. */
+export function matchingPublishedBatchProof(jira, text) {
+  const action = text.match(/^(?<task>(?:compare|verify|check|reconcile|consume) [^,.!?]+?) after (?<label>.+)$/iu)?.groups;
+  if (!action || !NAMED_CONDITION.test(action.label)) return null;
+  const condition = completionCondition(text);
+  if (!condition?.result.target) return null;
+  const proof = proofsForResult(batchCompletionProofs(jira) ?? [], condition.result);
+  if (proof.length !== 1 || proof[0].name !== condition.name) return null;
+  const { statement } = proof[0];
+  return /^(?:compare|verify|check|reconcile|consume|(?:the [\p{L}-]+ team must (?:now )?)?wait for) /iu.test(statement)
+    ? statement : null;
+}
+
 function nominalChecks(storage) {
   return readPublishedBlocks(storage).blocks.flatMap(block => {
     const section = block.section.join(' ');

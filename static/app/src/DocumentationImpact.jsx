@@ -13,9 +13,9 @@ function Quote({ label, children }) {
   </div>;
 }
 
-export default function DocumentationImpact({ report, doc, review, question, publication, saved }) {
+export default function DocumentationImpact({ report, doc, review, question, publication, saved, alignment }) {
   const confirmed = publication?.status === 'resolved_verified';
-  if (!review && !question && !confirmed) return null;
+  if (!review && !question && !confirmed && !alignment) return null;
   const scope = report.jiraEvidence.filter(item => item.quote &&
     ['environment', 'service_identity'].includes(item.family)).map(item => item.value);
   const source = review?.source;
@@ -23,12 +23,24 @@ export default function DocumentationImpact({ report, doc, review, question, pub
   const evidence = review?.impact;
   const jiraCitation = draft && report.jiraEvidence.find(item => item.quote?.includes(draft.jiraQuote));
   const passage = evidence?.passage;
-  const action = confirmed ? 'Keep verified correction' : question ? 'Request evidence' : 'Correct instruction';
+  const action = alignment ? 'Keep instruction'
+    : confirmed ? 'Keep verified correction' : question ? 'Request evidence' : 'Correct instruction';
   return <section className="impactCard" aria-label="Documentation impact">
     <div className="sourceHead"><strong>Documentation impact</strong>
       <span className="tag">{action}</span></div>
     <p className="note">{[report.issueKey, ...new Set(scope)].join(' · ')} · Jira revision {report.jiraUpdated ?? 'unavailable'}</p>
-    {confirmed ? <>
+    {alignment ? <>
+      <p>{Number.isSafeInteger(alignment.confirmedAt)
+        ? 'Your account confirmed the current instruction for this version.'
+        : 'The current published instruction covers this declared change.'}</p>
+      <Quote label="Jira declaration">{alignment.jiraQuote}</Quote>
+      {alignment.catalogue && <Quote label={[
+        'Catalogue evidence', doc.via?.title, 'v' + alignment.source.catalogue.pageVersion, alignment.catalogue.section,
+      ].filter(Boolean).join(' · ')}>{alignment.catalogue.quote}</Quote>}
+      {alignment.passages.map(passage => <Quote key={passage.path} label={[
+        doc.title, 'v' + alignment.source.pageVersion, passage.section.join(' › '), passage.path,
+      ].filter(Boolean).join(' · ')}>{passage.quote}</Quote>)}
+    </> : confirmed ? <>
       <p>Your account confirmed the correction on published version {publication.publishedVersion} of {doc.title || 'this page'}.</p>
       {publication.replacement && <Quote label={['Verified instruction', publication.replacement.section.join(' › '),
         publication.replacement.path].filter(Boolean).join(' · ')}>{publication.replacement.quote}</Quote>}

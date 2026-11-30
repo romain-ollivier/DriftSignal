@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID }
 import { isDeepStrictEqual } from 'node:util';
 import { adfToText, validIssueKey, validPageId } from '../core.mjs';
 import { batchReplacementStatus, hasDeclaredBatchStart, isCalendarBatchReplacement, isModelBatchReplacement, needsBatchCompletion } from '../evidence/batch-completion.mjs';
+import { assessInitialAlignment } from '../evidence/initial-alignment.mjs';
 import { procedureReplacementStatus } from '../evidence/procedure-replacement.mjs';
 import { preparePublicationReview, endpointReplacementStatus, reviewPublishedReplacement } from '../evidence/publication-review.mjs';
 import { readPublishedBlocks } from '../evidence/published-page.mjs';
@@ -12,6 +13,7 @@ import { verifiedCatalogueProof } from './catalogue-proof.mjs';
 const SESSION_MS = 10 * 60 * 1000;
 const DRAFT_MS = 24 * 60 * 60 * 1000;
 const MAX_TOKEN = 8192;
+const alignmentQuestion = 'Which current published instruction establishes the declared change for this production scope?';
 const batchCompletionQuestion = 'Which signal or authoritative check confirms availability for this same batch run or business date, and which manual recovery instruction remains valid?';
 const replacementQuestions = {
   batch_completion_unverified: batchCompletionQuestion,
@@ -286,6 +288,24 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
     return evidence(config, await currentSources(config, viewed));
   }
 
+  async function alignmentEvidence(config, actor, viewed) {
+    const sources = await currentSources(config, viewed);
+    const current = evidence(config, sources);
+    const { source, catalogue } = current;
+    if (current.mode === 'question') return { question: current.question ?? alignmentQuestion };
+    const service = declaredModelService(current.jira);
+    const guideService = declaredModelService(current.confluence);
+    if (!service || (guideService !== undefined && guideService !== service)) return { question: alignmentQuestion };
+    const alignment = assessInitialAlignment(jiraDescriptionForEvidence(sources.issue), sources.page.body.storage.value);
+    if (!alignment) return { question: alignmentQuestion };
+    const review = {
+      source, ...alignment,
+      ...(catalogue ? { catalogue: { section: catalogue.section, quote: catalogue.quote } } : {}),
+    };
+    const reviewDigest = digest(review);
+    return { review, reviewDigest, key: 'rovo-trial:alignment:v1:' + sourceDigest(config, actor, source) };
+  }
+
   async function authorizedProposal(config, actor, viewed, confirmation) {
     const incoming = unseal(config, actor, 'confirmation', confirmation, now());
     const sources = await currentSources(config, viewed);
@@ -402,6 +422,38 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
         return configForCase(config, source);
       } catch {
         throw new TrialSourceUnavailable();
+      }
+    },
+    async checkAlignment(config, actor, viewed) {
+      const { question, review, reviewDigest, key } = await alignmentEvidence(config, actor, viewed);
+      if (question) return { question };
+      const saved = await storage.get(key);
+      if (saved?.schemaVersion === 1 && saved.actor === actor && saved.reviewDigest === reviewDigest &&
+          Number.isSafeInteger(saved.confirmedAt)) return { ...review, confirmedAt: saved.confirmedAt };
+      return {
+        ...review,
+        confirmation: seal(config.key, 'alignment', {
+          ...tokenIdentity(config, actor), reviewDigest, expiresAt: now() + SESSION_MS,
+        }),
+      };
+    },
+    async confirmAlignment(config, actor, viewed, confirmation) {
+      const incoming = unseal(config, actor, 'alignment', confirmation, now());
+      const { question, review, reviewDigest, key } = await alignmentEvidence(config, actor, viewed);
+      if (question || reviewDigest !== incoming.reviewDigest) throw new TrialSourceUnavailable();
+      const record = { schemaVersion: 1, actor, reviewDigest, confirmedAt: now() };
+      const matches = saved => saved?.schemaVersion === 1 && saved.actor === actor &&
+        saved.reviewDigest === reviewDigest && Number.isSafeInteger(saved.confirmedAt);
+      const saved = await storage.get(key);
+      if (matches(saved)) return { ...review, confirmedAt: saved.confirmedAt };
+      if (saved) throw new TrialSourceUnavailable();
+      try {
+        await storage.putNewResolution(key, record);
+        return { ...review, confirmedAt: record.confirmedAt };
+      } catch (error) {
+        const winner = await storage.get(key);
+        if (matches(winner)) return { ...review, confirmedAt: winner.confirmedAt };
+        throw error;
       }
     },
     async suggest(config, actor, viewed, propose) {

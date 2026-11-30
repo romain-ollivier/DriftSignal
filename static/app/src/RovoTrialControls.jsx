@@ -63,6 +63,7 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
   const [saved, setSaved] = useState(null);
   const [reviewedVersion, setReviewedVersion] = useState(String(viewed.pageVersion ?? ''));
   const [publication, setPublication] = useState(null);
+  const [alignment, setAlignment] = useState(null);
   const [question, setQuestion] = useState('');
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -99,6 +100,7 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
     setQuestion('');
     setSaved(null);
     setPublication(null);
+    setAlignment(null);
     try {
       const enabled = await rovo.isEnabled();
       if (!isCurrent()) return;
@@ -178,6 +180,7 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
     setStatus('');
     setQuestion('');
     setPublication(null);
+    setAlignment(null);
     try {
       const result = await call(name, fields);
       if (mounted.current) onSuccess(result);
@@ -198,6 +201,14 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
     <strong>Rovo staging trial</strong>
     <p className="note">Review the Jira evidence and proposed wording before saving a private draft.</p>
     <div className="investigationActions">
+      {showVerification && <button type="button" className="secondary" disabled={locked}
+        onClick={() => {
+          setSaved(null);
+          run('checkRovoTrialAlignment', {}, result => {
+            if (result.question) setQuestion(result.question);
+            else setAlignment(result);
+          });
+        }}>Check current alignment</button>}
       {showModelCheck && <button type="button" className="secondary" disabled={locked}
         onClick={() => {
           setSaved(null);
@@ -229,7 +240,11 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
     </div>
     {waiting && <p className="note" role="status">Waiting for the Rovo draft in this panel.</p>}
     <DocumentationImpact report={report} doc={doc} review={activeDraft}
-      question={question} saved={Boolean(saved && !preview)} publication={publication} />
+      question={question} saved={Boolean(saved && !preview)} publication={publication} alignment={alignment} />
+    {alignment?.confirmation && <button type="button" className="secondary" disabled={locked}
+      onClick={() => run('confirmRovoTrialAlignment', { confirmation: alignment.confirmation }, setAlignment)}>
+      Confirm keep instruction
+    </button>}
     {saved && !preview && !publication && showVerification &&
       <p className="note">Publish the approved wording using Open in Confluence, then verify the published page here.</p>}
     {editing && <label className="note">Edit the proposed instruction

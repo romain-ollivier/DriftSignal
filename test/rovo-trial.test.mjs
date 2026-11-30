@@ -1424,3 +1424,102 @@ test('A saved baseline from before the shared AI scope check cannot authorize a 
   assert.deepEqual(report.reasons, ['baseline_unavailable']);
   assert.equal(report.verificationToken, undefined);
 });
+
+test('An aligned published batch instruction can be kept privately without creating a draft', async () => {
+  const fixture = agateFixture();
+  const { calls, displayed, guide, recommendation, records, settings, trial } = fixture;
+  const current = guide.replace(recommendation.before, recommendation.after);
+  fixture.setPageBody(current);
+  const proposal = await trial.checkAlignment(settings, 'account-a', displayed());
+  assert.equal(proposal.family, 'batch');
+  assert.match(proposal.jiraQuote, /Snapshot Finalized/u);
+  assert.deepEqual(proposal.passages.map(({ section, quote }) => [section, quote]), [
+    [['Ledger operator checks'], recommendation.after],
+    [['Evidence'], 'Attach the exported file ID to the balancing ticket.'],
+  ]);
+  assert.equal(proposal.source.pageVersion, viewed.pageVersion);
+  assert.equal(proposal.source.catalogue.pageVersion, 4);
+  assert.equal(records.size, 0);
+  await assert.rejects(trial.confirmAlignment(settings, 'account-b', displayed(), proposal.confirmation));
+
+  const confirm = () => trial.confirmAlignment(settings, 'account-a', displayed(), proposal.confirmation);
+  const [a, retry] = await Promise.all([confirm(), confirm()]);
+  assert.deepEqual(retry, a);
+  assert.deepEqual(await trial.checkAlignment(settings, 'account-a', displayed()), a);
+  const accountB = await trial.checkAlignment(settings, 'account-b', displayed());
+  assert.equal(accountB.confirmedAt, undefined);
+  assert.ok(accountB.confirmation);
+  assert.equal(calls.creates.length, 0);
+  assert.equal(records.size, 1);
+  assert.equal((await trial.load(settings, 'account-a', displayed())), null);
+
+  fixture.publish(current);
+  await assert.rejects(confirm(), TrialSourceUnavailable);
+  const revised = await trial.checkAlignment(settings, 'account-a', displayed(undefined, viewed.pageVersion + 1));
+  assert.equal(revised.confirmedAt, undefined);
+  assert.ok(revised.confirmation);
+  fixture.setCatalogueAccess(false);
+  await assert.rejects(trial.checkAlignment(settings, 'account-a', displayed(undefined, viewed.pageVersion + 1)),
+    TrialSourceUnavailable);
+});
+
+test('A preview cannot authorize keep after the source changes or access is withdrawn', async () => {
+  const fixture = agateFixture();
+  const { displayed, guide, recommendation, records, settings, trial } = fixture;
+  fixture.setPageBody(guide.replace(recommendation.before, recommendation.after));
+  const proposal = await trial.checkAlignment(settings, 'account-a', displayed());
+  assert.ok(proposal.confirmation);
+  fixture.setUpdated('2026-11-23T00:11:00Z');
+  await assert.rejects(trial.confirmAlignment(settings, 'account-a', displayed(), proposal.confirmation), TrialSourceUnavailable);
+  fixture.setUpdated(viewed.jiraUpdated);
+  fixture.setAccess(false);
+  await assert.rejects(trial.confirmAlignment(settings, 'account-a', displayed(), proposal.confirmation), TrialSourceUnavailable);
+  assert.equal(records.size, 0);
+});
+
+test('Keep requires a nominal batch condition, the evidence instruction, and a settled Jira declaration', async () => {
+  const fixture = agateFixture();
+  const { displayed, guide, recommendation, settings, trial, records } = fixture;
+  const current = guide.replace(recommendation.before, recommendation.after);
+  const check = () => trial.checkAlignment(settings, 'account-a', displayed());
+  for (const page of [
+    guide,
+    current.replace('Ledger operator checks', 'Historical procedure'),
+    current.replace('Ledger operator checks', 'Manual recovery'),
+    current.replace('Ledger operator checks', 'Normal operations — staging'),
+    current.replace('Snapshot Finalized', 'Snapshot Started'),
+    current.replace('<p>Attach the exported file ID to the balancing ticket.</p>', ''),
+    current + '<p>' + recommendation.before + '</p>',
+    '<p>Service: another-batch</p>' + current,
+  ]) {
+    fixture.setPageBody(page);
+    assert.ok((await check()).question);
+  }
+  fixture.setPageBody(current);
+  fixture.setDescription('Service: agate-sweep\nEnvironment: production\nThe batch starts at 04:00 UTC.');
+  assert.ok((await check()).question);
+  assert.equal(records.size, 0);
+});
+
+test('Keep requires the four ordered restart steps and the exact declared region', async () => {
+  const description = "Service: east-queue\nEnvironment: production\nScope: région Est. Avant tout redémarrage nominal en région Est, suspendre les nouvelles souscriptions puis attendre la vidange complète de la file. Après redémarrage, noter la profondeur de file dans le journal d’exploitation.";
+  const body = '<p>Service: east-queue</p><h2>Régime nominal — production Est</h2><ol>' +
+    '<li>Suspendre les nouvelles souscriptions.</li><li>Attendre que la profondeur de file soit à zéro.</li>' +
+    '<li>Redémarrer le souscripteur.</li><li>Noter la profondeur de file dans le journal d’exploitation.</li></ol>';
+  const fixture = setup({ description, pageBody: body });
+  const check = () => fixture.trial.checkAlignment(config, 'account-a', viewed);
+  const result = await check();
+  assert.equal(result.family, 'procedure');
+  assert.equal(result.passages.length, 4);
+  for (const variant of [
+    body.replaceAll('ol>', 'ul>'), body.replace('production Est', 'production Ouest'),
+    body.replace('Régime nominal — production Est', 'Reprise de secours Est'),
+    body.replace('<li>Noter la profondeur de file dans le journal d’exploitation.</li>', ''),
+    body.replace('Attendre que la profondeur de file soit à zéro.', 'Redémarrer le souscripteur.')
+      .replace('Redémarrer le souscripteur.</li><li>Noter', 'Attendre que la profondeur de file soit à zéro.</li><li>Noter'),
+  ]) {
+    fixture.setPageBody(variant);
+    assert.ok((await check()).question);
+  }
+  assert.equal(fixture.records.size, 0);
+});

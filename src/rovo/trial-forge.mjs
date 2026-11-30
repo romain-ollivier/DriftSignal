@@ -88,6 +88,10 @@ export function createForgeRovoTrial({ readSources, readCatalogue }) {
       });
     }
 
+    define('checkRovoTrialAlignment', (config, actor, { viewed }) =>
+      trial.checkAlignment(config, actor, viewed));
+    define('confirmRovoTrialAlignment', (config, actor, { viewed, confirmation }) =>
+      trial.confirmAlignment(config, actor, viewed, confirmation));
     define('suggestRovoTrialDraft', async (config, actor, { viewed }) => {
       const model = process.env.DRIFTSIGNAL_TRIAL_MODEL?.trim();
       if (!model) return { unavailable: true };
