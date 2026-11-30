@@ -93,7 +93,35 @@ export function createForgeRovoTrial({ readSources, readCatalogue }) {
       if (!model) return { unavailable: true };
       return trial.suggest(config, actor, viewed, async excerpts => {
         const { chat } = await import('@forge/llm');
-        return proposeModelDraft(excerpts, { model, chat });
+        if (process.env.DRIFTSIGNAL_AGATE_MODEL_TRACE !== '1' || config.issueKey !== 'DSSTG-7') {
+          return proposeModelDraft(excerpts, { model, chat });
+        }
+        let diagnostic = { phase: 'request' };
+        try {
+          return await proposeModelDraft(excerpts, { model, chat: async request => {
+            const response = await chat(request);
+            const choice = response?.choices?.[0];
+            const calls = choice?.message?.tool_calls;
+            const finish = choice?.finish_reason;
+            diagnostic = {
+              phase: 'response_validation',
+              choices: Array.isArray(response?.choices) ? response.choices.length : null,
+              calls: Array.isArray(calls) ? calls.length : null,
+              finish: ['tool_use', 'tool_calls', 'stop', 'length', 'end_turn', 'max_tokens'].includes(finish)
+                ? finish : 'other',
+              argumentsType: typeof calls?.[0]?.function?.arguments,
+            };
+            return response;
+          } });
+        } catch (error) {
+          const status = error?.status ?? error?.statusCode;
+          console.warn('DriftSignal Agate model diagnostic', JSON.stringify({
+            ...diagnostic,
+            ...(error?.message === 'Model request timed out.' ? { phase: 'timeout' } : {}),
+            ...(Number.isInteger(status) && status >= 400 && status <= 599 ? { status } : {}),
+          }));
+          throw error;
+        }
       });
     });
     define('startRovoTrial', (config, actor, { viewed }) => trial.start(config, actor, viewed));
