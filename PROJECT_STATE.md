@@ -430,3 +430,13 @@ The Jira panel starts the review when opened. It presents a short summary, the c
 Accept change opens a confirmation dialog with the exact proposed wording. Confirm and save creates the private draft through the existing versioned consent resolver. Back closes the dialog. Once approved, the panel offers the Confluence link and publication verification. Investigation tools remain available in a collapsed section. The proposed wording and the human-controlled publication workflow are the focus of the default view.
 
 The browser regression opens the panel without a manual investigation, checks the before and after excerpts, backs out of the first confirmation and verifies that the second confirmation saves one private draft. Local Node 22 checks cover the unit suite, synthetic and Lot B benchmarks and the UI build. The workspace lacks the Chromium binary. The browser regression runs in GitHub Actions, with staging acceptance to follow.
+
+### Eight-family discovery replay at 5,000 pages
+
+The frozen first campaign uses 48 scored tickets, eight families and three simulated access profiles. The synthetic inventory contains 5,000 pages and 500 tickets. The exact candidate `65bf6b6` was replayed under Node 22. The local lexical index uses title hits first and stable ordering. Both modes share the four-query, twenty-hit and ten-read limits. The accessible target denominator is 125.
+
+B1 matched the previously captured results on all 144 observations and read 84 targets. The assisted resolver's structured fallback read 88 and exposed all 88 exact citations in its first three passages with the expected section and version. Four guides were recovered via catalogue. No previously read target was lost. The replay detected zero forbidden reads or budget violations. This comparison exercises the installed code path with simulated search, permissions and model unavailability. The 144 real-model decisions are still to be measured.
+
+All 24 relevant catalogues were found and read. Only four linked guides were read. A separate diagnostic neutralized catalogue and registry words in the returned titles of background pages. The queries and the ordered search-result IDs were identical. The diagnostic read all 24 linked guides, isolating reservation of the last read slot by unexamined catalogue-like titles in this corpus. Keep the first replay as the baseline.
+
+The private artifacts include the replay, a separate answer key, and a dry-run inventory for a dedicated Forge recipe. The inventory includes 4,992 initial pages and 8 linked catalogues. Tenant selection, ACL mapping, installed CQL and model evaluation remain open.
