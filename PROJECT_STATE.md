@@ -636,3 +636,7 @@ The actual resolver was replayed locally with frozen DSVOL-10 sources and simula
 ### DSVOL-10 · Keep instruction verified with A on Forge
 
 The operator's staging capture showed Keep instruction for DSVOL-10, citing the Jira declaration and both exact published v1 instructions: the requested cache profile for France and the existing fallback profile for other regions. Search coverage was reported as partial. This passes the live alignment-preview check for A. The operator has not yet reported consent, reload or the independent result for B. No document publication is part of this keep case.
+
+### DSVOL-10 · Live A/B keep receipt closed
+
+The operator confirmed that A still saw the private keep confirmation after reloading. B independently received Keep instruction with the same two v1 passages and still had its own Confirm keep instruction action. The revision and the guide version matched across the captures, and search coverage remained partial. This closes the focused DSVOL-10 Forge receipt for alignment, persistence, and account isolation. The operator did not confirm B or publish in Confluence as part of the check.
