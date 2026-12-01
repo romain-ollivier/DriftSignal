@@ -171,14 +171,18 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
     const assisted = Boolean(!receipt && model && !scoped && environmentType === 'STAGING');
     const planImpacts = assisted && process.env.DRIFTSIGNAL_IMPACT_DISCOVERY === 'true';
     const volumeScope = volumeInvestigationScope({ issueKey: issue.key, appContext, env: process.env });
+    const traceImpact = planImpacts && volumeScope && issue.key === 'DSVOL-1' &&
+      process.env.DRIFTSIGNAL_IMPACT_DISCOVERY_TRACE === 'true';
     const searchSpace = volumeScope ? null : trialSearchSpace({ assisted, issueKey: issue.key, env: process.env });
     const basePlan = planDiscoveryQueries(profile, {
       maxCqlQueries: scoped ? LIVE_BENCHMARK.maxCqlCalls : 4,
       maxDirectLinks: scoped || receipt ? 0 : assisted ? 2 : 5,
     });
+    let modelDiagnostic;
     const narrative = assisted ? await profileNarrative(issue, createNarrativeProposer({
       model,
       planImpacts,
+      onDiagnostic: traceImpact ? details => { modelDiagnostic = details; } : undefined,
       chat: async request => {
         const { chat } = await import('@forge/llm');
         return chat(request);
@@ -202,6 +206,17 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
       console.info('A01 catalogue search trace', JSON.stringify(
         catalogueSearchSummary({ trace: searchTrace, plan, retrieval, receipt }),
       ));
+    }
+    if (traceImpact) {
+      const coverage = retrieval.coverage;
+      console.info('DriftSignal impact model diagnostic', JSON.stringify({
+        ...modelDiagnostic,
+        narrativeStatus: narrative.status,
+        verifiedImpacts: narrative.impacts?.length ?? 0,
+        searches: coverage.cqlCallsAttempted,
+        hits: coverage.rawHits,
+        readAttempts: coverage.fetchedPages + coverage.failedReads,
+      }));
     }
     return {
       ok: true,

@@ -53,6 +53,29 @@ test('an unavailable model keeps the structured plan', async () => {
   assert.deepEqual(addNarrativeQueries(base, narrative).queries, base.queries);
 });
 
+test('model diagnostics distinguish timeout, request and response failures without recording model text', async () => {
+  const diagnostics = [];
+  async function run(chat, timeoutMs = 1000) {
+    const propose = createNarrativeProposer({ model: 'fixture', chat, timeoutMs, planImpacts: true,
+      onDiagnostic: details => diagnostics.push(details) });
+    return profileNarrative(issue, propose, { planImpacts: true });
+  }
+  const timeout = await run(() => new Promise(() => {}), 1);
+  const failure = await run(async () => { throw Object.assign(new Error('private provider text'), { status: 429 }); });
+  const argumentsError = await run(async () => ({ choices: [{ finish_reason: 'length', message: { tool_calls: [
+    { function: { name: 'propose_discovery', arguments: 'private invalid argument' } },
+  ] } }] }));
+  const schemaError = await run(async () => ({ choices: [{ finish_reason: 'tool_use', message: { tool_calls: [
+    { function: { name: 'propose_discovery', arguments: '{"private":"unexpected model content"}' } },
+  ] } }] }));
+  assert.deepEqual([timeout.status, failure.status, argumentsError.status, schemaError.status],
+    ['unavailable', 'unavailable', 'invalid_response', 'invalid_response']);
+  assert.deepEqual(diagnostics.map(({ phase }) => phase), ['timeout', 'request', 'arguments', 'decoded']);
+  assert.equal(diagnostics[1].status, 429);
+  assert.equal(diagnostics[2].finish, 'length');
+  assert.doesNotMatch(JSON.stringify(diagnostics), /private|unexpected|DSVOL|FIX-9/);
+});
+
 test('ranking inspects deep hits, reserves room for distinct guides and withholds search excerpts', async () => {
   const narrative = await profileNarrative(issue, async ({ excerpts }) => ({
     schemaVersion: 1, declarations: [excerpts[2], excerpts[4]], terms: [], impacts: [

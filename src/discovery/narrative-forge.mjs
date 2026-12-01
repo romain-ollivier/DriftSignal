@@ -72,12 +72,18 @@ const impactTool = {
   },
 };
 
-export function createNarrativeProposer({ model, chat, timeoutMs = 8000, planImpacts = false }) {
+export function createNarrativeProposer({ model, chat, timeoutMs = 8000, planImpacts = false, onDiagnostic }) {
   return async input => {
+    const started = performance.now();
     let timer;
+    let timedOut = false;
+    const record = details => onDiagnostic?.({ ...details, elapsedMs: Math.round(performance.now() - started) });
     try {
       const timeout = new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error('The narrative model timed out.')), timeoutMs);
+        timer = setTimeout(() => {
+          timedOut = true;
+          reject(new Error('The narrative model timed out.'));
+        }, timeoutMs);
       });
       const response = await Promise.race([chat({
         model,
@@ -105,9 +111,26 @@ export function createNarrativeProposer({ model, chat, timeoutMs = 8000, planImp
         tools: [planImpacts ? impactTool : tool],
         tool_choice: { type: 'function', function: { name: PROPOSAL_TOOL } },
       }), timeout]);
-      const calls = response.choices?.[0]?.message?.tool_calls;
-      if (calls?.length !== 1 || calls[0].function?.name !== PROPOSAL_TOOL) return null;
-      return decodeToolArguments(calls[0].function.arguments);
+      const choice = response?.choices?.[0];
+      const calls = choice?.message?.tool_calls;
+      const expectedCall = calls?.length === 1 && calls[0]?.function?.name === PROPOSAL_TOOL;
+      const proposal = expectedCall ? decodeToolArguments(calls[0].function.arguments) : null;
+      const finish = choice?.finish_reason;
+      record({
+        phase: proposal ? 'decoded' : expectedCall ? 'arguments' : 'tool_call',
+        choices: Array.isArray(response?.choices) ? response.choices.length : null,
+        calls: Array.isArray(calls) ? calls.length : null,
+        finish: ['tool_use', 'tool_calls', 'stop', 'length', 'end_turn', 'max_tokens'].includes(finish) ? finish : 'other',
+        argumentsType: typeof calls?.[0]?.function?.arguments,
+      });
+      return proposal;
+    } catch (error) {
+      const status = error?.status ?? error?.statusCode;
+      record({
+        phase: timedOut ? 'timeout' : 'request',
+        ...(Number.isInteger(status) && status >= 400 && status <= 599 ? { status } : {}),
+      });
+      throw error;
     } finally {
       clearTimeout(timer);
     }
