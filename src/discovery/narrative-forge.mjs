@@ -38,7 +38,41 @@ const tool = {
   },
 };
 
-export function createNarrativeProposer({ model, chat, timeoutMs = 8000 }) {
+const phrase = {
+  type: 'object',
+  required: ['line', 'text'],
+  properties: { line: { type: 'integer' }, text: { type: 'string' } },
+};
+const impactTool = {
+  ...tool,
+  function: {
+    ...tool.function,
+    parameters: {
+      ...tool.function.parameters,
+      required: [...tool.function.parameters.required, 'impacts'],
+      properties: {
+        ...tool.function.parameters.properties,
+        impacts: {
+          type: 'array',
+          maxItems: 3,
+          items: {
+            type: 'object',
+            required: ['kind', 'line', 'searchTerms'],
+            properties: {
+              kind: { type: 'string', enum: ['nominal', 'exception'] },
+              line: { type: 'integer' },
+              instruction: phrase,
+              scope: phrase,
+              searchTerms: { type: 'array', maxItems: 3, items: { type: 'string' } },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
+export function createNarrativeProposer({ model, chat, timeoutMs = 8000, planImpacts = false }) {
   return async input => {
     let timer;
     try {
@@ -48,7 +82,7 @@ export function createNarrativeProposer({ model, chat, timeoutMs = 8000 }) {
       const response = await Promise.race([chat({
         model,
         temperature: 0,
-        max_completion_tokens: 650,
+        max_completion_tokens: planImpacts ? 1400 : 650,
         messages: [
           { role: 'system', content: [
             'You assist a read-only search for operational documentation affected by a Jira change.',
@@ -56,10 +90,19 @@ export function createNarrativeProposer({ model, chat, timeoutMs = 8000 }) {
             'Copy each selected quote exactly. Propose specific search terms linked to a selected line.',
             'Use literal for terms from the quote and alias for plausible alternate wording.',
             'Never infer deployment or retirement. Use empty lists when the source has no usable clues.',
+            ...(planImpacts ? [
+              'Return up to three distinct hypotheses about documents to search, including separately affected procedures.',
+              'Distinguish nominal operating instructions from exceptions such as rollback or temporary permissions.',
+              'Link each hypothesis to a selected line. The optional instruction and scope must be exact contiguous phrases from selected lines.',
+              'Use instruction for existing wording or an old technical identifier, and scope for an explicit environment, population, region or equivalent.',
+              'Leave missing details out. An exception worth looking for can be unknown. Do not assert that it exists or still applies.',
+              'For each impact give short search terms in the source language, such as the object or operator action that would already appear in a guide. Do not require the new wording to occur.',
+              'Select all source lines needed to support your impacts before using remaining declarations or terms.',
+            ] : []),
           ].join(' ') },
           { role: 'user', content: JSON.stringify(input) },
         ],
-        tools: [tool],
+        tools: [planImpacts ? impactTool : tool],
         tool_choice: { type: 'function', function: { name: PROPOSAL_TOOL } },
       }), timeout]);
       const calls = response.choices?.[0]?.message?.tool_calls;

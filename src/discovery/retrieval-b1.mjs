@@ -1,5 +1,6 @@
 import { validPageId } from '../core.mjs';
 import { isCatalogueTitle } from './catalogue-link.mjs';
+import { rankForRead } from './read-priority.mjs';
 
 /**
  * B1 retrieval and candidate fusion, independent of Forge.
@@ -42,7 +43,7 @@ function usablePageBody(page) {
  * primary query families, rather than letting a broad first query use every
  * body-read slot. The first matching direct link is considered first.
  */
-function selectForRead(candidates, queries, readBudget) {
+function selectForRead(candidates, queries, readBudget, readPriority, excerpts) {
   const ordered = [];
   const selected = new Set();
   const push = (candidate) => {
@@ -55,6 +56,7 @@ function selectForRead(candidates, queries, readBudget) {
   for (const candidate of candidates) {
     if (candidate.paths.some((path) => path.kind === 'direct_link')) push(candidate);
   }
+  const directCount = ordered.length;
 
   const familyOrder = [...new Set(queries.map((q) => q.families[0] ?? 'unknown'))];
   const queues = new Map(familyOrder.map((family) => [family, []]));
@@ -84,7 +86,10 @@ function selectForRead(candidates, queries, readBudget) {
   }
   // Fallback for candidates from a query whose family metadata is absent.
   for (const candidate of candidates) push(candidate);
-  const selection = ordered.slice(0, readBudget);
+  const ordinary = ordered.slice(directCount);
+  const selection = (readPriority
+    ? [...ordered.slice(0, directCount), ...rankForRead(ordinary, excerpts, readPriority)]
+    : ordered).slice(0, readBudget);
   selection.forEach((candidate, i) => { candidate.selectionRank = i + 1; });
   return selection;
 }
@@ -157,6 +162,9 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
     elapsedMs: 0,
   };
   const candidates = new Map();
+  // Search excerpts are ephemeral ranking input. Keep them out of returned
+  // candidates, even inside internal benchmark reports.
+  const excerpts = new WeakMap();
   const add = (siteId, id, title, url, path) => {
     if (typeof siteId !== 'string' || !siteId.trim() || !validPageId(id)) return;
     const key = siteId + ':' + String(id);
@@ -201,13 +209,21 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
       });
       for (const [index, hit] of results.entries()) {
         if (!isSearchResult(hit)) continue;
-        add(response.siteId, hit.id, hit.title, hit.url, {
+        const candidate = add(response.siteId, hit.id, hit.title, hit.url, {
           kind: 'cql',
           operationId: intent.id,
           rawRank: index + 1,
           families: [...(intent.families ?? [])],
           origins: intent.origins ?? [],
         });
+        if (options.readPriority && candidate && typeof hit.excerpt === 'string') {
+          const values = excerpts.get(candidate) ?? [];
+          const excerpt = hit.excerpt.slice(0, 800);
+          if (excerpt && !values.includes(excerpt) && values.length < 4) {
+            values.push(excerpt);
+            excerpts.set(candidate, values);
+          }
+        }
       }
     } catch {
       report.execution.status = 'PARTIAL';
@@ -258,7 +274,7 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
 
   const all = [...candidates.values()];
   report.coverage.uniqueCandidates = all.length;
-  const selected = selectForRead(all, queries, readBudget);
+  const selected = selectForRead(all, queries, readBudget, options.readPriority, excerpts);
   report.coverage.selectedForRead = selected.length;
   report.coverage.readBudgetTruncated = all.length > selected.length;
   async function readCandidate(candidate) {

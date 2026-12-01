@@ -169,6 +169,7 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
     const searchTrace = process.env.DRIFTSIGNAL_CATALOGUE_RECEIPT_TRACE === 'true' &&
       isCatalogueReceiptTarget(target) ? [] : null;
     const assisted = Boolean(!receipt && model && !scoped && environmentType === 'STAGING');
+    const planImpacts = assisted && process.env.DRIFTSIGNAL_IMPACT_DISCOVERY === 'true';
     const volumeScope = volumeInvestigationScope({ issueKey: issue.key, appContext, env: process.env });
     const searchSpace = volumeScope ? null : trialSearchSpace({ assisted, issueKey: issue.key, env: process.env });
     const basePlan = planDiscoveryQueries(profile, {
@@ -177,11 +178,12 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
     });
     const narrative = assisted ? await profileNarrative(issue, createNarrativeProposer({
       model,
+      planImpacts,
       chat: async request => {
         const { chat } = await import('@forge/llm');
         return chat(request);
       },
-    })) : null;
+    }), { planImpacts }) : null;
     const plan = narrative ? addNarrativeQueries(basePlan, narrative) : basePlan;
     const { report, retrieval } = await runInvestigation({
       issue, profile, plan, scoped, narrative, receipt,
@@ -190,7 +192,8 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
       options: {
         maxCqlCalls: scoped ? LIVE_BENCHMARK.maxCqlCalls : 4,
         readBudget: scoped ? LIVE_BENCHMARK.readBudget : 10,
-        searchLimit: scoped ? LIVE_BENCHMARK.searchLimit : 20,
+        searchLimit: scoped ? LIVE_BENCHMARK.searchLimit : planImpacts ? 50 : 20,
+        ...(planImpacts ? { readPriority: { profile, impacts: narrative.impacts } } : {}),
         ...(assisted ? { inspectCatalogue } : {}),
         ...(receipt ? { findRelatedPages: receipt.findRelatedPages } : {}),
       },

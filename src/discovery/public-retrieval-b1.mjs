@@ -28,6 +28,7 @@ export function toPublicB1Retrieval(report, plan) {
     plan?.coverage?.omittedCqlQueries,
     plan?.coverage?.omittedDirectLinks,
     plan?.coverage?.omittedNarrativeTerms,
+    plan?.coverage?.omittedStructuredQueries,
   ].some(count => count > 0) || (report.requests ?? []).some(request => request.outcome === 'failed');
 
   return {

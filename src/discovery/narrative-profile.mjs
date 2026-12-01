@@ -6,6 +6,7 @@ const MAX_EXCERPT_LENGTH = 380;
 const MAX_INPUT_LENGTH = 4200;
 const MAX_DECLARATIONS = 4;
 const MAX_TERMS = 4;
+const MAX_IMPACTS = 3;
 
 function jiraExcerpts(issue) {
   const excerpts = [];
@@ -20,7 +21,46 @@ function jiraExcerpts(issue) {
   return excerpts;
 }
 
-export async function profileNarrative(issue, propose) {
+function verifiedPhrase(item, excerpts) {
+  const source = excerpts.get(item?.line);
+  if (!source || typeof item.text !== 'string') return null;
+  const text = item.text.trim();
+  if (text.length < 2 || text.length > 120 || !source.quote.includes(text)) return null;
+  const words = value => (value.toLowerCase().match(/[\p{L}\p{M}\p{N}._:/-]+/gu) ?? [])
+    .map(word => word.replace(/[.:]+$/u, ''));
+  // Prevent a phrase from being grounded on a fragment of a different identifier.
+  const literal = words(text);
+  const line = words(source.quote);
+  return literal.length && line.some((_, index) =>
+    literal.every((word, offset) => line[index + offset] === word))
+    ? { text, line: source.line } : null;
+}
+
+function validateImpacts(items, declarations) {
+  if (!Array.isArray(items) || items.length > MAX_IMPACTS) return [];
+  const impacts = [];
+  for (const item of items) {
+    const source = declarations.get(item?.line);
+    if (!source || !['nominal', 'exception'].includes(item.kind) ||
+        !Array.isArray(item.searchTerms) || item.searchTerms.length > 3) continue;
+    const instruction = verifiedPhrase(item.instruction, declarations);
+    const scope = verifiedPhrase(item.scope, declarations);
+    if ((item.instruction != null && !instruction) || (item.scope != null && !scope)) continue;
+    const terms = new Set();
+    for (const value of item.searchTerms) {
+      if (typeof value !== 'string') continue;
+      const text = value.trim().normalize('NFC').toLowerCase().replace(/\s+/gu, ' ');
+      if (text.length >= 4 && text.length <= 80 && /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} -]*$/u.test(text)) {
+        terms.add(text);
+      }
+    }
+    if (!terms.size) continue;
+    impacts.push({ kind: item.kind, line: source.line, instruction, scope, terms: [...terms] });
+  }
+  return impacts;
+}
+
+export async function profileNarrative(issue, propose, { planImpacts = false } = {}) {
   const excerpts = jiraExcerpts(issue);
   const empty = { declarations: [], terms: [] };
   if (!excerpts.length) return { status: 'no_excerpts', ...empty };
@@ -60,33 +100,49 @@ export async function profileNarrative(issue, propose) {
     terms.push({ text, kind: item.kind, mode, line: source.line });
   }
   const status = declarations.size || terms.length ? 'ready' : 'no_verified_proposals';
-  return { status, declarations: [...declarations.values()], terms };
+  return { status, declarations: [...declarations.values()], terms,
+    ...(planImpacts ? { impacts: validateImpacts(proposal.impacts, declarations) } : {}) };
 }
 
 export function addNarrativeQueries(plan, narrative) {
-  const queries = plan.queries.map(query => ({
+  const base = plan.queries.map(query => ({
     ...query, families: [...query.families], origins: [...query.origins],
   }));
-  const byText = new Map(queries.map(query => [query.searchText.toLowerCase(), query]));
+  const impacts = narrative.impacts ?? [];
+  const queries = impacts.length ? [] : base;
+  const byText = new Map(base.map(query => [query.searchText.toLowerCase(), query]));
+  if (impacts.length) {
+    const service = base.find(query => query.families.includes('service_identity'));
+    const technical = base.find(query => query.families.some(family =>
+      ['endpoint_old', 'host_old'].includes(family)));
+    for (const query of new Set([service, technical].filter(Boolean))) queries.push(query);
+  }
+  // Give each distinct impact its first query before considering alternates.
+  const impactTerms = [0, 1, 2].flatMap(index => impacts.flatMap(impact => {
+    const text = impact.terms[index];
+    return text ? [{ text, kind: 'alias', mode: text.includes(' ') ? 'phrase' : 'term',
+      line: impact.line }] : [];
+  }));
   let omitted = 0;
-  for (const term of narrative.terms) {
+  function addTerm(term) {
     let query = byText.get(term.text);
+    if (!queries.includes(query) && queries.length >= plan.budget.maxCqlQueries) {
+      omitted++;
+      return;
+    }
     if (!query) {
-      if (queries.length >= plan.budget.maxCqlQueries) {
-        omitted++;
-        continue;
-      }
       query = {
-        id: 'q' + (queries.length + 1),
         strategy: 'confluence_cql',
         mode: term.mode,
         searchText: term.text,
         families: [],
         origins: [],
-        priority: queries.length + 1,
       };
-      queries.push(query);
       byText.set(term.text, query);
+    }
+    if (!queries.includes(query)) {
+      if (!impacts.length) Object.assign(query, { id: 'q' + (queries.length + 1), priority: queries.length + 1 });
+      queries.push(query);
     }
     const family = term.kind === 'alias' ? 'narrative_alias' : 'narrative_literal';
     if (!query.families.includes(family)) query.families.push(family);
@@ -94,11 +150,20 @@ export function addNarrativeQueries(plan, narrative) {
       query.origins.push({ family, field: 'description', line: term.line });
     }
   }
+  for (const term of impactTerms) addTerm(term);
+  const omittedStructuredQueries = base.filter(query => !queries.includes(query));
+  for (const query of omittedStructuredQueries) {
+    if (queries.length < plan.budget.maxCqlQueries) queries.push(query);
+  }
+  for (const term of narrative.terms) addTerm(term);
   return {
     ...plan,
     status: queries.length ? 'READY' : plan.status,
-    queries,
+    queries: impacts.length ? queries.map((query, index) => ({
+      ...query, id: 'q' + (index + 1), priority: index + 1,
+    })) : queries,
     budget: { ...plan.budget, plannedCqlQueries: queries.length },
-    coverage: { ...plan.coverage, omittedNarrativeTerms: omitted },
+    coverage: { ...plan.coverage, omittedNarrativeTerms: omitted,
+      ...(impacts.length ? { omittedStructuredQueries: base.filter(query => !queries.includes(query)).length } : {}) },
   };
 }
