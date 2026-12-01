@@ -16,6 +16,11 @@ const LOG_DEPTH = /^noter la profondeur de file dans le journal d'exploitation\.
 const RESTART_DUTIES = /^(?:A normal production restart requires stopping intake, waiting for queue depth to reach zero, and checking queue depth after restart|Le redémarrage nominal exige de suspendre les entrées, d'attendre que la profondeur de file soit à zéro et de contrôler cette profondeur après le redémarrage)\.$/iu;
 const REGIONAL_DUTIES = /^Avant tout redémarrage nominal en région ([\p{L}-]+), suspendre les nouvelles souscriptions puis attendre la vidange complète de la file\.$/iu;
 const AFTER_RESTART = /^Après redémarrage, noter la profondeur de file dans le journal d'exploitation\.$/iu;
+const SERVICE_LINE = /^Service(?: id| name)?\s*:\s*(?<service>[a-z0-9][a-z0-9._:-]{2,63})$/iu;
+const CACHE_CHANGE = /^Basculer le cache du périmètre (?<region>[\p{L}-]+) sur le profil (?<profile>[A-Za-z0-9_-]+)\.$/iu;
+const CACHE_SETTING = /^Utiliser le profil (?<profile>[A-Za-z0-9_-]+) pour la (?<region>[\p{L}-]+)\.$/iu;
+const CACHE_RETAINED = /^Conserver le profil [A-Za-z0-9_-]+ pour les autres régions\.$/iu;
+const CACHE_NOMINAL_SECTION = /^(?:exploitation nominale|normal operations)$/iu;
 
 function operationStatements(jira) {
   return jira.split(/\r?\n|(?<=[.!?])\s+/u).map(text => normalizeEvidenceText(text).replaceAll('’', "'"))
@@ -63,17 +68,41 @@ function batchAlignment(jira, statements, blocks) {
   return { family: 'batch', blocks };
 }
 
+function cacheAlignment(statements, blocks, signals) {
+  const declared = statements.length === 1 && statements[0].match(CACHE_CHANGE)?.groups;
+  if (!declared) return null;
+  const service = signals.filter(signal => signal.family === 'service_identity');
+  const deployments = signals.filter(signal => signal.family === 'deployment_state');
+  const declarations = blocks.filter(block => block.kind === 'paragraph' && SERVICE_LINE.test(block.text));
+  if (service.length !== 1 || deployments.length !== 1 ||
+      !/^deployed (?:to|in) production[.]?$/iu.test(deployments[0].rawValue) ||
+      declarations.length !== 1 || declarations[0].text.match(SERVICE_LINE).groups.service.toLowerCase() !== service[0].normalizedValue) {
+    return null;
+  }
+  const instructions = blocks.filter(block => block !== declarations[0]);
+  if (instructions.length !== 2 || !instructions.every(block => block.kind === 'paragraph' &&
+      !block.table && block.section.length === 1 && CACHE_NOMINAL_SECTION.test(block.section[0]))) return null;
+  const setting = instructions.find(block => CACHE_SETTING.test(block.text));
+  const retained = instructions.find(block => CACHE_RETAINED.test(block.text));
+  if (!setting || !retained || setting.section[0] !== retained.section[0]) return null;
+  const current = setting.text.match(CACHE_SETTING).groups;
+  if (current.region.toLowerCase() !== declared.region.toLowerCase() || current.profile !== declared.profile) return null;
+  return { family: 'configuration', blocks: [setting, retained] };
+}
+
 export function assessInitialAlignment(jira, storage) {
-  const { context } = profileJiraChange({ fields: { description: jira } });
+  const { context, signals } = profileJiraChange({ fields: { description: jira } });
   if (context.environment !== 'production' || context.uncertainties.length ||
       (context.deploymentState !== 'unknown' && context.deploymentState !== 'deployed')) return null;
   const published = readPublishedBlocks(storage, { includeContext: true });
   if (published.gaps.length) return null;
-  const blocks = published.blocks.filter(block => block.kind !== 'heading' &&
+  const content = published.blocks.filter(block => block.kind !== 'heading');
+  const blocks = content.filter(block =>
     !(block.kind === 'paragraph' && !block.section.length && /^Service(?: id| name)?\s*:\s*[\w.:-]+$/iu.test(block.text)));
   const statements = operationStatements(jira);
-  const batch = context.deploymentState === 'deployed' ? batchAlignment(jira, statements, blocks) : null;
-  const result = batch ?? restartAlignment(statements, blocks);
+  const deployedAlignment = context.deploymentState === 'deployed'
+    ? batchAlignment(jira, statements, blocks) ?? cacheAlignment(statements, content, signals) : null;
+  const result = deployedAlignment ?? restartAlignment(statements, blocks);
   if (!result) return null;
   return {
     family: result.family,

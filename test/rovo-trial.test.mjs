@@ -1608,6 +1608,52 @@ test('An aligned published batch instruction can be kept privately without creat
     TrialSourceUnavailable);
 });
 
+test('An aligned regional cache profile keeps both scoped instructions and records a private decision', async () => {
+  const jiraQuote = 'Basculer le cache du périmètre Belgique sur le profil compact.';
+  const setting = 'Utiliser le profil compact pour la Belgique.';
+  const retained = 'Conserver le profil standard pour les autres régions.';
+  const description = ['Service: invoice-cache', 'Environment: production',
+    'Deployment status: Deployed to production', jiraQuote].join('\n');
+  const pageBody = '<h2>Exploitation nominale</h2><p>Service: invoice-cache</p><p>' +
+    setting + '</p><p>' + retained + '</p>';
+  for (const variant of [
+    { pageBody: pageBody.replace('Belgique', 'Suisse') },
+    { pageBody: pageBody.replace('compact', 'standard') },
+    { pageBody: pageBody.replace(setting, 'Utiliser le profil compact.') },
+    { pageBody: pageBody.replace('<p>' + retained + '</p>', '') },
+    { pageBody: pageBody + '<p>Utiliser le profil standard pour la Belgique.</p>' },
+    { pageBody: pageBody.replace('Exploitation nominale', 'Historique') },
+    { pageBody: pageBody.replace('invoice-cache', 'unrelated-cache') },
+    { description: description.replace('Deployed to production', 'Deployed to staging') },
+    { description: description + '\nBasculer le cache du périmètre Belgique sur le profil standard.' },
+  ]) {
+    const f = setup({ description, pageBody, ...variant });
+    const result = await f.trial.checkAlignment(config, 'account-a', viewed);
+    assert.ok(result.question, JSON.stringify(variant));
+    assert.equal(result.confirmation, undefined);
+    assert.equal(f.records.size, 0);
+  }
+
+  const { trial, records, calls, publish } = setup({ description, pageBody });
+  const review = await trial.checkAlignment(config, 'account-a', viewed);
+  assert.equal(review.family, 'configuration');
+  assert.equal(review.jiraQuote, jiraQuote);
+  assert.equal(review.source.pageVersion, viewed.pageVersion);
+  assert.deepEqual(review.passages.map(passage => passage.quote), [setting, retained]);
+  assert.equal(records.size, 0);
+  await assert.rejects(trial.confirmAlignment(config, 'account-b', viewed, review.confirmation));
+  const confirmed = await trial.confirmAlignment(config, 'account-a', viewed, review.confirmation);
+  assert.deepEqual(await trial.checkAlignment(config, 'account-a', viewed), confirmed);
+  assert.equal((await trial.checkAlignment(config, 'account-b', viewed)).confirmedAt, undefined);
+  assert.equal(calls.creates.length, 0);
+  assert.equal(records.size, 1);
+
+  publish(pageBody);
+  await assert.rejects(trial.confirmAlignment(config, 'account-a', viewed, review.confirmation), TrialSourceUnavailable);
+  const latest = { ...viewed, pageVersion: viewed.pageVersion + 1 };
+  assert.equal((await trial.checkAlignment(config, 'account-a', latest)).confirmedAt, undefined);
+});
+
 test('A preview cannot authorize keep after the source changes or access is withdrawn', async () => {
   const fixture = agateFixture();
   const { displayed, guide, recommendation, records, settings, trial } = fixture;
