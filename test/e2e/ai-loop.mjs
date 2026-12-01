@@ -156,9 +156,11 @@ export async function exerciseAiLoop(t, caseName) {
   await confirm().click();
   await text(a, 'Your account confirmed the published correction.');
   await card.getByText('Keep verified correction', { exact: true }).waitFor();
-  assert.equal(tenant.records.size, 2);
+  assert.equal(tenant.records.size, 3);
 
   await a.reload();
+  await review.getByText('Published update verified.', { exact: true }).waitFor();
+  await review.getByText('Reviewed v1 · Published v3', { exact: true }).waitFor();
   await start(a);
   await inspect(a);
   await tools(a).getByRole('spinbutton').fill('1');
@@ -173,17 +175,17 @@ export async function exerciseAiLoop(t, caseName) {
     await card.getByText(after, { exact: true }).waitFor();
     await card.getByText(preserved, { exact: true }).waitFor();
     assert.equal(await save().count(), 0);
-    assert.equal(tenant.records.size, 2);
+    assert.equal(tenant.records.size, 3);
     await tools(a).getByRole('button', { name: 'Confirm keep instruction', exact: true }).click();
     await text(a, 'Your account confirmed the current instruction for this version.');
-    assert.equal(tenant.records.size, 3);
+    assert.equal(tenant.records.size, 4);
     await a.reload();
     await start(a);
     await inspect(a);
     await alignment();
     await text(a, 'Your account confirmed the current instruction for this version.');
     assert.equal(await button(a, 'Confirm keep instruction').count(), 0);
-    assert.equal(tenant.records.size, 3);
+    assert.equal(tenant.records.size, 4);
   }
   assert.deepEqual(browserErrors, []);
 }

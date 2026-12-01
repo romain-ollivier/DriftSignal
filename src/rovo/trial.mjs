@@ -250,6 +250,10 @@ function draftKey(config, actor, source) {
   return 'rovo-trial:v1:' + sourceDigest(config, actor, source);
 }
 
+function publicationIndexKey(config, actor, source) {
+  return 'rovo-trial:publication-index:v1:' + sourceDigest(config, actor, source);
+}
+
 function matchesResolution(record, actor, proof) {
   return record?.schemaVersion === 1 && record.status === 'resolved_verified' && record.actor === actor
     && Number.isSafeInteger(record.confirmedAt) && isDeepStrictEqual(record.proof, proof);
@@ -368,6 +372,10 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
   async function publicationSources(config, actor, viewed, reviewedVersion) {
     if (config?.mode === 'question') throw new TrialQuestionOnly();
     const current = await currentSources(config, viewed, true);
+    return publicationFromSource(config, actor, current, reviewedVersion);
+  }
+
+  function publicationFromSource(config, actor, current, reviewedVersion) {
     const { source } = current;
     if (!Number.isSafeInteger(reviewedVersion) || reviewedVersion < 1 || reviewedVersion > source.pageVersion) {
       throw new Error('Choose a valid reviewed page version.');
@@ -385,6 +393,17 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       proof: { reviewed, published: source, contentDigest: digest([jira, body]) },
       resolutionKey: 'rovo-trial:resolution:v1:' + sourceDigest(config, actor, reviewed),
     };
+  }
+
+  async function indexVerifiedPublication(config, actor, { proof, versions }) {
+    const key = publicationIndexKey(config, actor, proof.published);
+    if (await storage.get(key)) return;
+    try {
+      // This record only locates the attestation; it cannot confirm a page.
+      await storage.putNewResolution(key, { reviewedVersion: versions.reviewedVersion });
+    } catch (error) {
+      if (!await storage.get(key)) throw error;
+    }
   }
 
   async function reviewPublication(config, actor, publication) {
@@ -575,13 +594,26 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       const { question, impact } = evaluateDraft(draft, sources);
       return question ? null : displayDraft({ ...saved, draft }, impact);
     },
+    async loadPublicationConfirmation(config, actor, viewed) {
+      if (config?.mode === 'question') return null;
+      const current = await currentSources(config, viewed);
+      const index = await storage.get(publicationIndexKey(config, actor, current.source));
+      const version = index?.reviewedVersion;
+      if (!Number.isSafeInteger(version) || version < 1 || version >= current.source.pageVersion) return null;
+      const { versions, proof, resolutionKey } = publicationFromSource(config, actor, current, version);
+      const confirmed = await storage.get(resolutionKey);
+      return matchesResolution(confirmed, actor, proof) ? displayResolution(confirmed, versions) : null;
+    },
     async recheck(config, actor, viewed, reviewedVersion = viewed?.pageVersion) {
       const publication = await publicationSources(config, actor, viewed, reviewedVersion);
       const { versions, proof, resolutionKey } = publication;
       if (versions.publishedVersion > reviewedVersion) {
         const confirmed = await storage.get(resolutionKey);
-        if (confirmed) return matchesResolution(confirmed, actor, proof)
-          ? displayResolution(confirmed, versions) : { ...versions, status: 'confirmation_stale' };
+        if (confirmed) {
+          if (!matchesResolution(confirmed, actor, proof)) return { ...versions, status: 'confirmation_stale' };
+          await indexVerifiedPublication(config, actor, publication);
+          return displayResolution(confirmed, versions);
+        }
       }
       const review = await reviewPublication(config, actor, publication);
       if (review.status !== 'ready_for_human_confirmation') return { ...versions, ...review };
@@ -602,6 +634,7 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       const existing = await storage.get(resolutionKey);
       if (existing) {
         if (!matches(existing)) throw new TrialSourceUnavailable();
+        await indexVerifiedPublication(config, actor, publication);
         return displayResolution(existing, versions);
       }
       const review = await reviewPublication(config, actor, publication);
@@ -614,12 +647,14 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       };
       try {
         await storage.putNewResolution(resolutionKey, record);
-        return displayResolution(record, versions);
       } catch (error) {
         const winner = await storage.get(resolutionKey);
-        if (matches(winner)) return displayResolution(winner, versions);
-        throw error;
+        if (!matches(winner)) throw error;
+        await indexVerifiedPublication(config, actor, publication);
+        return displayResolution(winner, versions);
       }
+      await indexVerifiedPublication(config, actor, publication);
+      return displayResolution(record, versions);
     },
   };
 }

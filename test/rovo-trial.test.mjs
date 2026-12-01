@@ -502,7 +502,7 @@ test('The dispatch route goes from a grounded draft to a confirmed publication w
   assert.equal(calls.resolutions.length, 0);
   assert.equal((await trial.recheck(config, 'account-b', viewed)).status, 'draft_unavailable');
   assert.equal((await trial.confirmPublication(config, 'account-a', viewed, review.verificationToken)).status, 'resolved_verified');
-  assert.equal(calls.resolutions.length, 1);
+  assert.equal(calls.resolutions.length, 2);
 });
 
 test('A deployed V2 with unresolved or contradictory retirement returns only a scoped question', async () => {
@@ -993,7 +993,7 @@ test('A restart draft preserves the order and scope attested by Jira through pub
   assert.equal(resolution.status, 'resolved_verified');
   assert.deepEqual(await confirm(), resolution);
   assert.equal(calls.creates.length, 1);
-  assert.equal(calls.resolutions.length, 1);
+  assert.equal(calls.resolutions.length, 2);
 });
 
 test('A recovery exception and an unresolved preflight cannot produce an approvable draft', async () => {
@@ -1126,7 +1126,7 @@ test('A separate Agate confirmation persists once and is readable after the priv
   assert.equal(first.reviewedVersion, 7);
   assert.equal(first.publishedVersion, 8);
   assert.equal(first.catalogueVersion, 4);
-  assert.equal(records.size, 2);
+  assert.equal(records.size, 3);
   const record = records.get(calls.resolutions[0]);
   assert.equal(record.actor, 'account-a');
   assert.deepEqual(record.proof.reviewed, saved.source);
@@ -1135,11 +1135,22 @@ test('A separate Agate confirmation persists once and is readable after the priv
 
   fixture.advance(24 * 60 * 60 * 1000);
   const reopened = fixture.displayed(catalogue, 8);
+  assert.deepEqual(await trial.loadPublicationConfirmation(settings, 'account-a', reopened), first);
+  assert.equal(await trial.loadPublicationConfirmation(settings, 'account-b', reopened), null);
+  fixture.setPageBody(next + '<p>Unverified text with the same version number.</p>');
+  assert.equal(await trial.loadPublicationConfirmation(settings, 'account-a', reopened), null);
+  fixture.setPageBody(next);
+  // Confirmations written before the index existed still use the original key.
+  const indexKey = [...records.keys()].find(key => key.startsWith('rovo-trial:publication-index:'));
+  assert.equal(records.delete(indexKey), true);
+  assert.equal(await trial.loadPublicationConfirmation(settings, 'account-a', reopened), null);
   assert.deepEqual(await trial.recheck(settings, 'account-a', reopened, 7), first);
+  assert.deepEqual(await trial.loadPublicationConfirmation(settings, 'account-a', reopened), first);
   assert.equal((await trial.recheck(settings, 'account-b', reopened, 7)).status, 'draft_unavailable');
   fixture.setCatalogueAccess(false);
   await assert.rejects(trial.recheck(settings, 'account-a', reopened, 7), TrialSourceUnavailable);
-  assert.equal(records.size, 2);
+  await assert.rejects(trial.loadPublicationConfirmation(settings, 'account-a', reopened), TrialSourceUnavailable);
+  assert.equal(records.size, 3);
 });
 
 test('A newer publication invalidates the attestation from the earlier version', async () => {
@@ -1153,12 +1164,13 @@ test('A newer publication invalidates the attestation from the earlier version',
   const recorded = await trial.confirmPublication(config, 'account-a', viewed, report.verificationToken);
   assert.equal(recorded.status, 'resolved_verified');
   fixture.publish(next);
+  assert.equal(await trial.loadPublicationConfirmation(config, 'account-a', { ...viewed, pageVersion: 9 }), null);
   assert.deepEqual(await trial.recheck(config, 'account-a', viewed), {
     reviewedVersion: 7, publishedVersion: 9, status: 'confirmation_stale',
   });
   await assert.rejects(trial.confirmPublication(config, 'account-a', viewed, report.verificationToken), TrialSourceUnavailable);
-  assert.equal(calls.resolutions.length, 1);
-  assert.equal(records.size, 2);
+  assert.equal(calls.resolutions.length, 2);
+  assert.equal(records.size, 3);
 });
 
 test('A changed source, expired verification or incomplete publication cannot create an attestation', async () => {
@@ -1202,8 +1214,8 @@ test('An uncertain storage response recovers the same saved verification', async
   fixture.advance(10);
   assert.deepEqual(await trial.confirmPublication(config, 'account-a', viewed, check.verificationToken), first);
   assert.deepEqual(await trial.recheck(config, 'account-a', viewed), first);
-  assert.equal(calls.resolutions.length, 1);
-  assert.equal(records.size, 2);
+  assert.equal(calls.resolutions.length, 2);
+  assert.equal(records.size, 3);
 });
 
 test('Unverified quotes and inaccessible or stale evidence prevent delivery and storage', async () => {

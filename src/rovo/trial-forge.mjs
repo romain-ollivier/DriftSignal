@@ -137,6 +137,8 @@ export function createForgeRovoTrial({ readSources, readCatalogue }) {
     define('rejectRovoTrialDraft', (config, actor, { viewed, confirmation }) =>
       trial.reject(config, actor, viewed, confirmation));
     define('loadRovoTrialDraft', (config, actor, { viewed }) => trial.load(config, actor, viewed));
+    define('loadRovoTrialPublicationConfirmation', (config, actor, { viewed }) =>
+      trial.loadPublicationConfirmation(config, actor, viewed));
     define('recheckRovoTrialPublication', (config, actor, { viewed, reviewedVersion }) =>
       trial.recheck(config, actor, viewed, reviewedVersion));
     define('confirmRovoTrialPublication', (config, actor, { viewed, verificationToken }) =>

@@ -52,6 +52,12 @@ export default function ChangeReview({ issueKey, onAccessUnverified }) {
 
   async function analyze(report, doc, isCurrent, publishResult) {
     const viewed = viewedSource(report, doc);
+    const publication = await request('loadRovoTrialPublicationConfirmation', { viewed });
+    if (!isCurrent()) return;
+    if (publication) {
+      publishResult({ report, doc, viewed, publication });
+      return;
+    }
     const alignment = await request('checkRovoTrialAlignment', { viewed });
     if (!isCurrent()) return;
     if (!alignment.question) {
@@ -190,14 +196,19 @@ export default function ChangeReview({ issueKey, onAccessUnverified }) {
           }} /></label>
         <button className="secondary" type="button" disabled={busy || !Number.isSafeInteger(verificationVersion) || verificationVersion < 1}
           onClick={() => run('recheckRovoTrialPublication', { reviewedVersion: verificationVersion }, result =>
-            setState(previous => ({ ...previous, publication: result })))}>Verify publication</button>
+            setState(previous => ({ ...previous, publication: result,
+              ...(result.status === 'resolved_verified' ? { question: null, alignment: null } : {}),
+            })))}>Verify publication</button>
       </div>}
       {state.viewed && !saved && !verifying && !alreadyVerified && <button className="reviewTextButton" type="button"
         onClick={() => setVerifying(true)}>Verify a previously approved update</button>}
-      {publication && <p role="status">{messages[publication.status]}</p>}
+      {publication && <div role="status">
+        <p>{messages[publication.status]}</p>
+        <p>Reviewed v{publication.reviewedVersion} · Published v{publication.publishedVersion}</p>
+      </div>}
       {readyToConfirm && <button type="button" disabled={busy}
         onClick={() => run('confirmRovoTrialPublication', { verificationToken: publication.verificationToken }, result =>
-          setState(previous => ({ ...previous, publication: result })))}>Confirm published update</button>}
+          setState(previous => ({ ...previous, publication: result, question: null, alignment: null })))}>Confirm published update</button>}
       {(state.error || state.question) && <button type="button" className="secondary" disabled={busy}
         onClick={() => setAttempt(value => value + 1)}>Run a new review</button>}
     </div>
