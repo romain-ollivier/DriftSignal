@@ -5,6 +5,7 @@ const HISTORY = /\b(?:changelog|archive|historique|journal|postmortem|release no
 const EXCEPTION = /\b(?:rollback|failback|recovery|reprise|secours|retour arrière|exception)\b/u;
 const ENVIRONMENT = /\b(?:production|prod|staging|recette|development|dev|qa|test)\b/gu;
 const ENVIRONMENT_ALIASES = { prod: 'production', recette: 'staging', dev: 'development', qa: 'test' };
+const TITLE_REFERENCE = /(\s+[\p{L}]{2,})-\d{4,}$|\s+\d{4,}$/u;
 
 function normalized(text) {
   return text.toLowerCase().normalize('NFC').replace(/\s+/gu, ' ').trim();
@@ -51,7 +52,7 @@ export function rankForRead(candidates, excerpts, { profile, impacts = [] }) {
     const score = Number(sameService) * 8 + Number(sameTechnical) * 5 +
       Number(sameService && sameTechnical) * 3 + Number(instruction) * 2 - Number(historical) * 3 +
       Number(compatible) - Number(incompatible) * 3 + impactScore;
-    return { candidate, score, matches, index };
+    return { candidate, score, matches, index, titlePattern: title.replace(TITLE_REFERENCE, '$1') };
   });
   scored.sort((a, b) => b.score - a.score || a.index - b.index);
   // Give distinct impact hypotheses an early slot when there is matching evidence.
@@ -63,5 +64,17 @@ export function rankForRead(candidates, excerpts, { profile, impacts = [] }) {
     first.add(item);
     for (const index of item.matches) represented.add(index);
   }
-  return [...first, ...scored.filter(item => !first.has(item))].map(item => item.candidate);
+  // Give distinct title patterns a chance after two candidates from one
+  // pattern. Keep deferred pages in order to fill any remaining read slots.
+  const patternCounts = new Map();
+  const distinct = [...first];
+  const deferred = [];
+  for (const item of [...first, ...scored.filter(item => !first.has(item))]) {
+    const count = patternCounts.get(item.titlePattern) ?? 0;
+    if (item.titlePattern) patternCounts.set(item.titlePattern, count + 1);
+    if (first.has(item)) continue;
+    if (item.titlePattern && count >= 2) deferred.push(item);
+    else distinct.push(item);
+  }
+  return [...distinct, ...deferred].map(item => item.candidate);
 }

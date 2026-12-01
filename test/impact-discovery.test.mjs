@@ -6,6 +6,7 @@ import { addNarrativeQueries, profileNarrative } from '../src/discovery/narrativ
 import { createNarrativeProposer } from '../src/discovery/narrative-forge.mjs';
 import { cqlFromIntent, normalizeCqlResponse } from '../src/discovery/confluence-cql.mjs';
 import { runInvestigation } from '../src/investigation/run-investigation.mjs';
+import { rankForRead } from '../src/discovery/read-priority.mjs';
 
 const siteId = 'https://fixture.atlassian.net';
 const issue = { key: 'FIX-9', fields: { description: [
@@ -128,6 +129,19 @@ test('model diagnostics distinguish timeout, request and response failures witho
   assert.equal(argumentsError.rejection, 'missing_proposal');
   assert.equal(schemaError.rejection, 'declarations_type');
   assert.doesNotMatch(JSON.stringify(diagnostics), /private|unexpected|DSVOL|FIX-9/);
+});
+
+test('numbered copies share early slots while distinct operational titles remain selectable', () => {
+  const copies = Array.from({ length: 12 }, (_, index) => ({
+    title: 'atlas-export – Guide opérateur EU-' + (4200 + index),
+  }));
+  const otherRegion = { title: 'atlas-export – Guide opérateur US-4200' };
+  const neutralTitle = { title: 'atlas-export – Contrôle des entrées' };
+  const candidates = [...copies, otherRegion, neutralTitle];
+  const excerpts = new Map(candidates.map(candidate => [candidate, ['Use /entries/v1.']]));
+  assert.deepEqual(rankForRead(candidates, excerpts, { profile }),
+    [...copies.slice(0, 2), otherRegion, neutralTitle, ...copies.slice(2)]);
+  assert.deepEqual(rankForRead(copies, excerpts, { profile }), copies);
 });
 
 test('ranking inspects deep hits, reserves room for distinct guides and withholds search excerpts', async () => {
