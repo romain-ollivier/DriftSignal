@@ -484,11 +484,12 @@ The A connector replayed 50 distinct structured CQL queries over the 24 campaign
 | Checkpoint for the 48 annotated targets accessible to A | 20 hits per query | 50 hits per query |
 | --- | ---: | ---: |
 | In at least one Confluence result list | 12 | 33 |
-| In a result list but not among the attempted reads | 12 | 33 |
+| In a result list but not selected for reading | 5 | 26 |
 | Absent from the captured result lists | 36 | 15 |
-| Read and usable | 0 | 0 |
+| Read and usable | 8 | 8 |
+| Read through a catalogue and absent from the captured result lists | 1 | 1 |
 
-All eight families gained candidates at the wider limit. DSVOL-1 confirms the split: the reference guide appears at rank 49 for the service query at limit 50 and remains unselected. Candidate expansion alone did not recover a readable target. This is a replay of structured search, selection and frozen bodies for A. The Forge assisted runs with model-added queries and the B cohort remain to be measured separately.
+The initial replay mistakenly enabled the DSBENCH investigation gate on the DSVOL fixtures, causing it to reject all simulated body reads. With the unrelated gate disabled and fixture read permissions enforced, eight targets are read and cited at both depths. The simulated replay does not exercise the live DSVOL gateway authorization. All eight families gained candidates at the wider limit. DSVOL-1 confirms the split: the reference guide appears at rank 49 for the service query at limit 50 and remains unselected. Candidate expansion did not add a readable target at the same read budget. In this structured plan, 46 of 48 tickets generated one CQL query. A separate rank-only reciprocal rank fusion check selected seven targets in the ordinary top ten at both depths, before catalogue processing. It added no ordinary direct target. This is a replay of structured search, selection and frozen bodies for A. The Forge assisted runs with model-added queries and the B cohort remain to be measured separately.
 
 A local validator probe on the same candidate injected the authorized reference passages and supplied the annotated replacement in place of the model. The deterministic guards accepted zero of 94 expected replacement passages and zero of 24 expected keep cases across the three simulated profiles. The DSVOL-1 reference replacement reached the proposer callback, then returned `endpoint_retirement_unverified`. The existing validator requires an English retirement declaration with the literal old route in the same sentence. It does not bind the separately declared old route to the French withdrawal statement scoped to nominal EU traffic. This probe exercises the validator independently of the search and does not score real-model decisions.
 
