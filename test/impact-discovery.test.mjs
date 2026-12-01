@@ -20,10 +20,12 @@ const base = planDiscoveryQueries(profile, { maxCqlQueries: 4 });
 
 test('the model proposes distinct search hypotheses from intact Jira lines within the query cap', async () => {
   const model = createNarrativeProposer({ model: 'fixture', planImpacts: true, async chat(request) {
-    assert.ok(request.tools[0].function.parameters.required.includes('impacts'));
+    const schema = request.tools[0].function.parameters;
+    assert.deepEqual(schema.required, ['declarations', 'impacts']);
+    assert.deepEqual(Object.keys(schema.properties), ['declarations', 'impacts']);
     const { excerpts } = JSON.parse(request.messages[1].content);
     const proposal = {
-      schemaVersion: 1, declarations: [excerpts[2], excerpts[4]], terms: [],
+      declarations: [excerpts[2], excerpts[4]],
       impacts: [
         { kind: 'nominal', line: 5, instruction: { line: 3, text: '/entries/v1' },
           scope: { line: 5, text: 'EU' }, searchTerms: ['procédure nominale'] },
@@ -45,6 +47,30 @@ test('the model proposes distinct search hypotheses from intact Jira lines withi
     ['atlas-export', '/entries/v1', 'procédure nominale', 'guide de retour arrière']);
   assert.equal(plan.coverage.omittedStructuredQueries, 1);
   assert.equal(cqlFromIntent(plan.queries[2]), 'type=page AND text ~ "procédure nominale"');
+});
+
+test('surplus model suggestions stay bounded and an altered Jira quote cannot ground a search', async () => {
+  const narrative = await profileNarrative(issue, async ({ excerpts }) => ({
+    schemaVersion: '1',
+    declarations: [excerpts[4], excerpts[0], excerpts[1], excerpts[2], excerpts[3]],
+    impacts: [
+      { kind: 'nominal', line: 5, searchTerms: ['trafic nominal', 'exploitation nominale', 'ancienne voie', 'surplus terme'] },
+      { kind: 'exception', line: 5, searchTerms: ['retour arrière'] },
+      { kind: 'nominal', line: 4, searchTerms: ['déclaration hors limite'] },
+      { kind: 'exception', line: 5, searchTerms: ['impact hors limite'] },
+    ],
+  }), { planImpacts: true });
+  assert.equal(narrative.status, 'ready');
+  assert.equal(narrative.declarations.length, 4);
+  assert.deepEqual(narrative.impacts.map(impact => impact.terms),
+    [['trafic nominal', 'exploitation nominale', 'ancienne voie'], ['retour arrière']]);
+
+  const invented = await profileNarrative(issue, async () => ({
+    declarations: [{ line: 5, quote: 'Retirer la route V1 de tout le trafic.' }],
+    impacts: [{ kind: 'nominal', line: 5, searchTerms: ['invented term'] }],
+  }), { planImpacts: true });
+  assert.equal(invented.status, 'no_verified_proposals');
+  assert.deepEqual(addNarrativeQueries(base, invented).queries, base.queries);
 });
 
 test('an unavailable model keeps the structured plan', async () => {
@@ -73,6 +99,8 @@ test('model diagnostics distinguish timeout, request and response failures witho
   assert.deepEqual(diagnostics.map(({ phase }) => phase), ['timeout', 'request', 'arguments', 'decoded']);
   assert.equal(diagnostics[1].status, 429);
   assert.equal(diagnostics[2].finish, 'length');
+  assert.equal(argumentsError.rejection, 'missing_proposal');
+  assert.equal(schemaError.rejection, 'declarations_type');
   assert.doesNotMatch(JSON.stringify(diagnostics), /private|unexpected|DSVOL|FIX-9/);
 });
 

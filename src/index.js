@@ -212,6 +212,7 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
       console.info('DriftSignal impact model diagnostic', JSON.stringify({
         ...modelDiagnostic,
         narrativeStatus: narrative.status,
+        ...(narrative.rejection ? { rejection: narrative.rejection } : {}),
         verifiedImpacts: narrative.impacts?.length ?? 0,
         searches: coverage.cqlCallsAttempted,
         hits: coverage.rawHits,

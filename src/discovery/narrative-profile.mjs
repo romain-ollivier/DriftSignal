@@ -37,17 +37,16 @@ function verifiedPhrase(item, excerpts) {
 }
 
 function validateImpacts(items, declarations) {
-  if (!Array.isArray(items) || items.length > MAX_IMPACTS) return [];
   const impacts = [];
-  for (const item of items) {
+  for (const item of items.slice(0, MAX_IMPACTS)) {
     const source = declarations.get(item?.line);
     if (!source || !['nominal', 'exception'].includes(item.kind) ||
-        !Array.isArray(item.searchTerms) || item.searchTerms.length > 3) continue;
+        !Array.isArray(item.searchTerms)) continue;
     const instruction = verifiedPhrase(item.instruction, declarations);
     const scope = verifiedPhrase(item.scope, declarations);
     if ((item.instruction != null && !instruction) || (item.scope != null && !scope)) continue;
     const terms = new Set();
-    for (const value of item.searchTerms) {
+    for (const value of item.searchTerms.slice(0, 3)) {
       if (typeof value !== 'string') continue;
       const text = value.trim().normalize('NFC').toLowerCase().replace(/\s+/gu, ' ');
       if (text.length >= 4 && text.length <= 80 && /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} -]*$/u.test(text)) {
@@ -58,6 +57,19 @@ function validateImpacts(items, declarations) {
     impacts.push({ kind: item.kind, line: source.line, instruction, scope, terms: [...terms] });
   }
   return impacts;
+}
+
+function proposalRejection(proposal, planImpacts) {
+  if (!proposal || typeof proposal !== 'object' || Array.isArray(proposal)) return 'missing_proposal';
+  if (proposal.schemaVersion !== 1 &&
+      !(planImpacts && (proposal.schemaVersion === undefined || proposal.schemaVersion === '1'))) return 'schema_version';
+  if (!Array.isArray(proposal.declarations)) return 'declarations_type';
+  if (!planImpacts && proposal.declarations.length > MAX_DECLARATIONS) return 'declarations_limit';
+  if ((!planImpacts || proposal.terms !== undefined) && !Array.isArray(proposal.terms)) return 'terms_type';
+  if (!planImpacts && proposal.terms.length > MAX_TERMS) return 'terms_limit';
+  if (planImpacts && (proposal.impacts !== undefined || proposal.terms === undefined) &&
+      !Array.isArray(proposal.impacts)) return 'impacts_type';
+  return null;
 }
 
 export async function profileNarrative(issue, propose, { planImpacts = false } = {}) {
@@ -71,20 +83,20 @@ export async function profileNarrative(issue, propose, { planImpacts = false } =
   } catch {
     return { status: 'unavailable', ...empty };
   }
-  if (proposal?.schemaVersion !== 1 || !Array.isArray(proposal.declarations)
-      || proposal.declarations.length > MAX_DECLARATIONS || !Array.isArray(proposal.terms)
-      || proposal.terms.length > MAX_TERMS) return { status: 'invalid_response', ...empty };
+  const rejection = proposalRejection(proposal, planImpacts);
+  if (rejection) return { status: 'invalid_response', ...empty,
+    ...(planImpacts ? { rejection } : {}) };
 
   const byLine = new Map(excerpts.map(excerpt => [excerpt.line, excerpt]));
   const declarations = new Map();
-  for (const item of proposal.declarations) {
+  for (const item of proposal.declarations.slice(0, MAX_DECLARATIONS)) {
     const source = byLine.get(item?.line);
     // Keep the complete source line so a qualifier or negation stays visible.
     if (source && item.quote === source.quote) declarations.set(source.line, source);
   }
 
   const terms = [];
-  for (const item of proposal.terms) {
+  for (const item of (proposal.terms ?? []).slice(0, MAX_TERMS)) {
     const source = declarations.get(item?.line);
     if (!source || typeof item.text !== 'string' || !['literal', 'alias'].includes(item.kind)) continue;
     const text = item.text.trim().toLowerCase();
@@ -101,7 +113,7 @@ export async function profileNarrative(issue, propose, { planImpacts = false } =
   }
   const status = declarations.size || terms.length ? 'ready' : 'no_verified_proposals';
   return { status, declarations: [...declarations.values()], terms,
-    ...(planImpacts ? { impacts: validateImpacts(proposal.impacts, declarations) } : {}) };
+    ...(planImpacts ? { impacts: validateImpacts(proposal.impacts ?? [], declarations) } : {}) };
 }
 
 export function addNarrativeQueries(plan, narrative) {
