@@ -23,7 +23,8 @@ test('the model proposes distinct search hypotheses from intact Jira lines withi
     const schema = request.tools[0].function.parameters;
     assert.deepEqual(schema.required, ['declarations', 'impacts']);
     assert.deepEqual(Object.keys(schema.properties), ['declarations', 'impacts']);
-    const { excerpts } = JSON.parse(request.messages[1].content);
+    const { excerpts, changeLines } = JSON.parse(request.messages[1].content);
+    assert.deepEqual(changeLines, [5]);
     const proposal = {
       declarations: [excerpts[2], excerpts[4]],
       impacts: [
@@ -77,6 +78,31 @@ test('an unavailable model keeps the structured plan', async () => {
   const narrative = await profileNarrative(issue, async () => { throw new Error('Unavailable'); }, { planImpacts: true });
   assert.equal(narrative.status, 'unavailable');
   assert.deepEqual(addNarrativeQueries(base, narrative).queries, base.queries);
+});
+
+test('structured headers cannot take impact query slots when Jira describes the change', async () => {
+  const narrative = await profileNarrative(issue, async ({ excerpts, changeLines }) => ({
+    declarations: excerpts,
+    impacts: [
+      { kind: 'nominal', line: 1, searchTerms: ['atlas-export operating guide'] },
+      { kind: 'exception', line: changeLines[0], searchTerms: ['retour arrière'] },
+    ],
+    terms: [{ line: 2, kind: 'alias', text: 'ordinary production' }],
+  }), { planImpacts: true });
+  assert.equal(narrative.changeLineCount, 1);
+  assert.equal(narrative.declarations.some(source => source.line === 5), true);
+  assert.deepEqual(narrative.impacts.map(impact => impact.line), [5]);
+  assert.deepEqual(addNarrativeQueries(base, narrative).queries.map(query => query.searchText),
+    ['atlas-export', '/entries/v1', 'retour arrière', '/entries/v2']);
+
+  const headerOnly = { ...issue, fields: { description: 'Service: atlas-export\nEnvironment: production' } };
+  const fallback = await profileNarrative(headerOnly, async ({ excerpts, changeLines }) => {
+    assert.deepEqual(changeLines, []);
+    return { declarations: [excerpts[0]], impacts: [
+      { kind: 'nominal', line: 1, searchTerms: ['runbook des exports'] },
+    ] };
+  }, { planImpacts: true });
+  assert.equal(fallback.impacts.length, 1);
 });
 
 test('model diagnostics distinguish timeout, request and response failures without recording model text', async () => {

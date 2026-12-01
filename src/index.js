@@ -187,7 +187,7 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
         const { chat } = await import('@forge/llm');
         return chat(request);
       },
-    }), { planImpacts }) : null;
+    }), { planImpacts, profile }) : null;
     const plan = narrative ? addNarrativeQueries(basePlan, narrative) : basePlan;
     const { report, retrieval } = await runInvestigation({
       issue, profile, plan, scoped, narrative, receipt,
@@ -213,6 +213,7 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
         ...modelDiagnostic,
         narrativeStatus: narrative.status,
         ...(narrative.rejection ? { rejection: narrative.rejection } : {}),
+        ...(narrative.changeLineCount != null ? { changeLineCount: narrative.changeLineCount } : {}),
         verifiedImpacts: narrative.impacts?.length ?? 0,
         searches: coverage.cqlCallsAttempted,
         hits: coverage.rawHits,

@@ -97,11 +97,13 @@ export function createNarrativeProposer({ model, chat, timeoutMs = 8000, planImp
             'Use empty lists when the source has no usable clues.',
             ...(planImpacts ? [
               'Return up to three distinct hypotheses about documents to search, including separately affected procedures.',
+              'When changeLines is nonempty, anchor every hypothesis to one of those lines and quote it first. Use structured headers as supporting details.',
               'Distinguish nominal operating instructions from exceptions such as rollback or temporary permissions.',
               'Link each hypothesis to a selected line. The optional instruction and scope must be exact contiguous phrases from selected lines.',
               'Use instruction for existing wording or an old technical identifier, and scope for an explicit environment, population, region or equivalent.',
               'Leave missing details out. An exception worth looking for can be unknown. Do not assert that it exists or still applies.',
               'For each impact give short search terms in the source language, such as the object or operator action that would already appear in a guide. Do not require the new wording to occur.',
+              'Avoid repeating the service name or route in these terms. For changes limited to nominal operations, consider a separate search for a guide covering the excluded operation, without assuming it exists.',
               'Return declarations and impacts. Include all source lines referenced by the impacts among the declarations.',
             ] : [
               'Propose specific search terms linked to a selected line.',

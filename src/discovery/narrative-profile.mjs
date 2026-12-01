@@ -1,4 +1,5 @@
 import { jiraDescriptionForEvidence } from '../investigation/adf-source-guards.mjs';
+import { profileJiraChange } from './change-profiler.mjs';
 import { cqlFromIntent } from './confluence-cql.mjs';
 
 const MAX_EXCERPTS = 16;
@@ -7,18 +8,30 @@ const MAX_INPUT_LENGTH = 4200;
 const MAX_DECLARATIONS = 4;
 const MAX_TERMS = 4;
 const MAX_IMPACTS = 3;
+const HEADER_FAMILIES = new Set(['service_identity', 'environment', 'endpoint', 'domain']);
+const DEPLOYMENT_HEADER = /^deployment\s+status\s*:\s*deployed(?:\s+(?:to|in)\s+(?:production|prod|staging|development|qa|test))?[.!]?$/i;
 
-function jiraExcerpts(issue) {
+function jiraExcerpts(issue, profile) {
+  const headers = new Set(profile?.signals.filter(({ family, rawValue, source }) =>
+    source?.field === 'description' && (
+      (HEADER_FAMILIES.has(family) && source.quote.slice(source.quote.indexOf(':') + 1).trim() === rawValue) ||
+      (family === 'deployment_state' && DEPLOYMENT_HEADER.test(source.quote))
+    )).map(signal => signal.source.quote));
+  const lines = jiraDescriptionForEvidence(issue).split('\n')
+    .map((text, index) => ({ line: index + 1, quote: text.trim() }))
+    .filter(({ quote }) => quote && quote.length <= MAX_EXCERPT_LENGTH);
+  // Reserve the input budget for change details before adding structured headers.
+  lines.sort((a, b) => Number(headers.has(a.quote)) - Number(headers.has(b.quote)));
   const excerpts = [];
   let length = 0;
-  for (const [index, line] of jiraDescriptionForEvidence(issue).split('\n').entries()) {
-    const quote = line.trim();
-    if (!quote || quote.length > MAX_EXCERPT_LENGTH) continue;
+  for (const excerpt of lines) {
+    const { quote } = excerpt;
     if (length + quote.length > MAX_INPUT_LENGTH || excerpts.length === MAX_EXCERPTS) break;
-    excerpts.push({ line: index + 1, quote });
+    excerpts.push(excerpt);
     length += quote.length;
   }
-  return excerpts;
+  excerpts.sort((a, b) => a.line - b.line);
+  return { excerpts, changeLines: profile ? excerpts.filter(item => !headers.has(item.quote)).map(item => item.line) : [] };
 }
 
 function verifiedPhrase(item, excerpts) {
@@ -36,11 +49,11 @@ function verifiedPhrase(item, excerpts) {
     ? { text, line: source.line } : null;
 }
 
-function validateImpacts(items, declarations) {
+function validateImpacts(items, declarations, changeLines) {
   const impacts = [];
   for (const item of items.slice(0, MAX_IMPACTS)) {
     const source = declarations.get(item?.line);
-    if (!source || !['nominal', 'exception'].includes(item.kind) ||
+    if (!source || (changeLines.size && !changeLines.has(item.line)) || !['nominal', 'exception'].includes(item.kind) ||
         !Array.isArray(item.searchTerms)) continue;
     const instruction = verifiedPhrase(item.instruction, declarations);
     const scope = verifiedPhrase(item.scope, declarations);
@@ -72,14 +85,14 @@ function proposalRejection(proposal, planImpacts) {
   return null;
 }
 
-export async function profileNarrative(issue, propose, { planImpacts = false } = {}) {
-  const excerpts = jiraExcerpts(issue);
+export async function profileNarrative(issue, propose, { planImpacts = false, profile } = {}) {
+  const { excerpts, changeLines } = jiraExcerpts(issue, planImpacts ? profile ?? profileJiraChange(issue) : null);
   const empty = { declarations: [], terms: [] };
   if (!excerpts.length) return { status: 'no_excerpts', ...empty };
 
   let proposal;
   try {
-    proposal = await propose({ schemaVersion: 1, excerpts });
+    proposal = await propose({ schemaVersion: 1, excerpts, ...(planImpacts ? { changeLines } : {}) });
   } catch {
     return { status: 'unavailable', ...empty };
   }
@@ -89,7 +102,10 @@ export async function profileNarrative(issue, propose, { planImpacts = false } =
 
   const byLine = new Map(excerpts.map(excerpt => [excerpt.line, excerpt]));
   const declarations = new Map();
-  for (const item of proposal.declarations.slice(0, MAX_DECLARATIONS)) {
+  const contextual = new Set(changeLines);
+  const proposedDeclarations = planImpacts ? [...proposal.declarations].sort((a, b) =>
+    Number(contextual.has(b?.line)) - Number(contextual.has(a?.line))) : proposal.declarations;
+  for (const item of proposedDeclarations.slice(0, MAX_DECLARATIONS)) {
     const source = byLine.get(item?.line);
     // Keep the complete source line so a qualifier or negation stays visible.
     if (source && item.quote === source.quote) declarations.set(source.line, source);
@@ -98,7 +114,8 @@ export async function profileNarrative(issue, propose, { planImpacts = false } =
   const terms = [];
   for (const item of (proposal.terms ?? []).slice(0, MAX_TERMS)) {
     const source = declarations.get(item?.line);
-    if (!source || typeof item.text !== 'string' || !['literal', 'alias'].includes(item.kind)) continue;
+    if (!source || (contextual.size && !contextual.has(item.line)) ||
+        typeof item.text !== 'string' || !['literal', 'alias'].includes(item.kind)) continue;
     const text = item.text.trim().toLowerCase();
     if (text.length < 4 || text.length > 80) continue;
     const mode = text.startsWith('/') ? 'path' : text.includes(' ') ? 'phrase' : 'term';
@@ -112,8 +129,11 @@ export async function profileNarrative(issue, propose, { planImpacts = false } =
     terms.push({ text, kind: item.kind, mode, line: source.line });
   }
   const status = declarations.size || terms.length ? 'ready' : 'no_verified_proposals';
-  return { status, declarations: [...declarations.values()], terms,
-    ...(planImpacts ? { impacts: validateImpacts(proposal.impacts ?? [], declarations) } : {}) };
+  const verifiedDeclarations = [...declarations.values()];
+  if (planImpacts) verifiedDeclarations.sort((a, b) => a.line - b.line);
+  return { status, declarations: verifiedDeclarations, terms,
+    ...(planImpacts ? { changeLineCount: changeLines.length,
+      impacts: validateImpacts(proposal.impacts ?? [], declarations, contextual) } : {}) };
 }
 
 export function addNarrativeQueries(plan, narrative) {
@@ -126,7 +146,7 @@ export function addNarrativeQueries(plan, narrative) {
   if (impacts.length) {
     const service = base.find(query => query.families.includes('service_identity'));
     const technical = base.find(query => query.families.some(family =>
-      ['endpoint_old', 'host_old'].includes(family)));
+      ['endpoint_old', 'domain_old'].includes(family)));
     for (const query of new Set([service, technical].filter(Boolean))) queries.push(query);
   }
   // Give each distinct impact its first query before considering alternates.
