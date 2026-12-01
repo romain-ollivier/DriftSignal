@@ -578,3 +578,9 @@ A's staging capture shows the version-one shared guide eighth in the main guide 
 A reloaded the same approved wording after confirmation and reload, with the same Jira revision and version-one guide, and both retained passages. B's load returned No saved draft for these source versions. A direct Confluence read confirmed that version 1 still has the timed instruction and file-ID instruction. This passes the reported live proposal, private save and reload, and B isolation checks for the shared guide.
 
 A separate local replay used the frozen DSVOL-13 source and the same approved wording with simulated published versions. The unchanged version returned awaiting publication. A version with the replacement and the file-ID instruction removed returned insufficient evidence and no verification token. A version containing the replacement and retaining the file-ID instruction was ready for human confirmation. The live Confluence guide remains at published version 1. Actual post-publication verification remains outside this receipt.
+
+### DSSTG-22 · Isolated live publication check
+
+With the operator's approval, created and re-read the synthetic Jira ticket DSSTG-22 and its dedicated Confluence guide in the DSSTG space. The guide is published at version 1. A service-scoped CQL lookup in DSSTG returned exactly the intended guide. The tested Jira declaration, timed instruction and separate file-ID instruction match the expected fixture. The DSVOL campaign sources were not edited.
+
+The staging test temporarily uses `DRIFTSIGNAL_TRIAL_PROJECT=DSSTG` and `DRIFTSIGNAL_TRIAL_SEARCH_SPACE=DSSTG`. The operator's authenticated Forge deployment and consent to the v1 draft still need to be exercised before publishing the incomplete and complete versions of the dedicated guide. Record the previous staging settings to restore the DSVOL configuration afterward.
