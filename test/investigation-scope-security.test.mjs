@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { investigationScope, trialSearchSpace } from '../src/investigation/scope.mjs';
+import { investigationScope, readDiagnosticIssue, trialSearchSpace, volumeInvestigationScope } from '../src/investigation/scope.mjs';
 import { toPublicInvestigation } from '../src/investigation/public-investigation.mjs';
 import { authorizeInvestigationPage } from '../src/investigation/authorize-investigation-page.mjs';
 import { profileJiraChange } from '../src/discovery/change-profiler.mjs';
@@ -137,4 +137,49 @@ test('Only the selected assisted trial gets a configured CQL space', () => {
   for (const value of ['', 'DEMO OR space=OTHER', 'DEMO"']) {
     assert.throws(() => select('TRIAL-7', { ...env, DRIFTSIGNAL_TRIAL_SEARCH_SPACE: value }), /Invalid/);
   }
+});
+
+test('DSVOL reads and searches are confined to a configured staging corpus', () => {
+  const ids = Array.from({ length: 24 }, (_, index) => String(100 + index));
+  const env = {
+    DRIFTSIGNAL_TRIAL_PROJECT: 'DSVOL', DRIFTSIGNAL_VOLUME_SPACE_IDS: ids.join(','),
+    DRIFTSIGNAL_VOLUME_INSTALLATION_ID: 'staging-installation',
+  };
+  const appContext = { environmentType: 'STAGING', installationAri: { installationId: 'staging-installation' } };
+  const target = { issueKey: 'DSVOL-1', appContext, env };
+  const scope = volumeInvestigationScope(target);
+  const cql = scope.searchCql('type=page AND (text ~ "left" OR text ~ "right")');
+  assert.ok(cql.startsWith('(type=page AND (text ~ "left" OR text ~ "right")) AND space IN ('));
+  assert.deepEqual(cql.match(/DSVOL\d{2}/g),
+    Array.from({ length: 24 }, (_, index) => 'DSVOL' + String(index + 1).padStart(2, '0')));
+  const page = { spaceId: ids[23] };
+  assert.equal(scope.checkPage(page), page);
+  assert.throws(() => scope.checkPage({ spaceId: '200' }), /outside/);
+  assert.throws(() => scope.checkPage({}), /outside/);
+  assert.equal(volumeInvestigationScope({ ...target, issueKey: 'DSSTG-7' }), null);
+  assert.throws(() => volumeInvestigationScope({
+    ...target, appContext: { ...appContext, environmentType: 'PRODUCTION' },
+  }), /not enabled/);
+  assert.throws(() => volumeInvestigationScope({
+    ...target, appContext: { ...appContext, installationAri: { installationId: 'different-site' } },
+  }), /not enabled/);
+  assert.throws(() => volumeInvestigationScope({
+    ...target, env: { ...env, DRIFTSIGNAL_TRIAL_PROJECT: 'DSSTG' },
+  }), /not enabled/);
+  for (const value of [undefined, ids.slice(1).join(','), ids.slice(1).concat(ids[1]).join(','),
+    ids.slice(1).concat('other').join(',')]) {
+    assert.throws(() => volumeInvestigationScope({
+      ...target, env: { ...env, DRIFTSIGNAL_VOLUME_SPACE_IDS: value },
+    }), /Invalid volume/);
+  }
+});
+
+test('an ordinary diagnostic cannot reach a volume issue through a Jira alias', async () => {
+  const read = async () => ({ key: 'DSVOL-1' });
+  await assert.rejects(readDiagnosticIssue('OLD-1', read), /scoped investigation/);
+  await assert.rejects(readDiagnosticIssue('DSVOL-1', async () => {
+    assert.fail('The direct volume key should be rejected before Jira lookup');
+  }), /scoped investigation/);
+  const ordinary = { key: 'PAY-1' };
+  assert.equal(await readDiagnosticIssue('PAY-1', async () => ordinary), ordinary);
 });

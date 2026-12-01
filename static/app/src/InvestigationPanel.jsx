@@ -132,6 +132,7 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
       <p className="note">
         {report.scope === 'CONTROLLED_DSBMK_CORPUS'
           ? 'Controlled DSBMK descendant scope (benchmark issue); this is not an unscoped discovery claim.'
+          : report.volumeCampaign ? 'Search limited to the 24 DSVOL campaign spaces and your Confluence permissions.'
           : report.searchSpace ? 'Confluence search space: ' + report.searchSpace + '. Linked pages are checked with your permissions.'
             : 'Standard search with the invoking user permissions.'}
       </p>

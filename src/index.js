@@ -17,7 +17,9 @@ import { createB1Gateway } from './discovery/confluence-gateway.mjs';
 import { LIVE_BENCHMARK, isBenchmarkIssueKey, scopedBenchmarkCql } from './benchmark/live-scope.mjs';
 import { toPublicLiveBenchmark } from './benchmark/public-live-report.mjs';
 import { runInvestigation } from './investigation/run-investigation.mjs';
-import { investigationScope, trialSearchSpace } from './investigation/scope.mjs';
+import {
+  investigationScope, isVolumeIssue, readDiagnosticIssue, trialSearchSpace, volumeInvestigationScope,
+} from './investigation/scope.mjs';
 import { authorizeReviewSource, readAuthorizedReviewSources } from './investigation/authorize-review-source.mjs';
 import { createPrivateReviewJournal } from './investigation/review-journal.mjs';
 import { privateReviewStorage } from './investigation/forge-kvs-storage.mjs';
@@ -71,12 +73,13 @@ const gateway = {
  * Forge-only adapter: Confluence operations run as the invoking user.
  * Every resolver invocation creates its own verified-tenant scope.
  */
-function createForgeB1Gateway({ issue, scoped = false, searchTrace, searchSpace } = {}) {
+function createForgeB1Gateway({ issue, scoped = false, searchTrace, searchSpace, volumeScope } = {}) {
   return createB1Gateway({
     issue: scoped ? undefined : issue,
     async search(baseCql, { limit }) {
-      const cql = scoped ? scopedBenchmarkCql(baseCql)
-        : searchSpace ? baseCql + ' AND space = "' + searchSpace + '"' : baseCql;
+      const cql = volumeScope ? volumeScope.searchCql(baseCql)
+        : scoped ? scopedBenchmarkCql(baseCql)
+          : searchSpace ? baseCql + ' AND space = "' + searchSpace + '"' : baseCql;
       const probe = searchTrace && { cql, limit, httpStatus: null, received: null };
       if (probe) searchTrace.push(probe);
       const response = await api.asUser().requestConfluence(
@@ -88,12 +91,24 @@ function createForgeB1Gateway({ issue, scoped = false, searchTrace, searchSpace 
       if (probe && Array.isArray(data?.results)) probe.received = data.results.length;
       return data;
     },
-    readPage: gateway.readPage,
+    readPage: volumeScope ? async id => volumeScope.checkPage(await gateway.readPage(id)) : gateway.readPage,
   });
 }
+
+const diagnosticGateway = {
+  ...gateway,
+  readIssue: key => readDiagnosticIssue(key, gateway.readIssue),
+};
+
+async function readBenchmarkIssue(key) {
+  const issue = await gateway.readIssue(key);
+  if (!investigationScope(key, issue)) throw new Error('Unverified benchmark issue.');
+  return issue;
+}
+
 resolver.define('scan', async ({ payload }) => {
   try {
-    return { ok: true, data: await scanDrift(payload?.issueKey, gateway) };
+    return { ok: true, data: await scanDrift(payload?.issueKey, diagnosticGateway) };
   } catch (error) {
     // Never return API tokens, error objects or document bodies to the browser.
     return { ok: false, message: error instanceof Error ? error.message : 'Unexpected error' };
@@ -102,7 +117,7 @@ resolver.define('scan', async ({ payload }) => {
 
 resolver.define('scanB0', async ({ payload }) => {
   try {
-    const diagnostic = await runB0Diagnostic(payload?.issueKey, gateway);
+    const diagnostic = await runB0Diagnostic(payload?.issueKey, diagnosticGateway);
     return { ok: true, data: toPublicB0Report(diagnostic) };
   } catch {
     // B0 diagnostics intentionally expose neither raw API errors nor
@@ -114,7 +129,7 @@ resolver.define('scanB0', async ({ payload }) => {
 resolver.define('scanB1', async ({ payload }) => {
   try {
     if (!validIssueKey(payload?.issueKey)) throw new Error('Invalid issue key.');
-    const issue = await gateway.readIssue(payload.issueKey);
+    const issue = await diagnosticGateway.readIssue(payload.issueKey);
     const profile = profileJiraChange(issue);
     const plan = planDiscoveryQueries(profile, { maxCqlQueries: 4, maxDirectLinks: 5 });
     const canonicalIssue = issue?.key === payload.issueKey ? issue : undefined;
@@ -146,14 +161,16 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
     const profile = profileJiraChange(issue);
     const scoped = investigationScope(payload.issueKey, issue);
     const model = process.env.DRIFTSIGNAL_DISCOVERY_MODEL?.trim();
-    const environmentType = getAppContext()?.environmentType;
+    const appContext = getAppContext();
+    const environmentType = appContext?.environmentType;
     const target = { environmentType, cloudId: context?.cloudId,
       issueKey: payload.issueKey, issue, profile, scoped, env: process.env };
     const receipt = catalogueReceiptConfig(target);
     const searchTrace = process.env.DRIFTSIGNAL_CATALOGUE_RECEIPT_TRACE === 'true' &&
       isCatalogueReceiptTarget(target) ? [] : null;
     const assisted = Boolean(!receipt && model && !scoped && environmentType === 'STAGING');
-    const searchSpace = trialSearchSpace({ assisted, issueKey: issue.key, env: process.env });
+    const volumeScope = volumeInvestigationScope({ issueKey: issue.key, appContext, env: process.env });
+    const searchSpace = volumeScope ? null : trialSearchSpace({ assisted, issueKey: issue.key, env: process.env });
     const basePlan = planDiscoveryQueries(profile, {
       maxCqlQueries: scoped ? LIVE_BENCHMARK.maxCqlCalls : 4,
       maxDirectLinks: scoped || receipt ? 0 : assisted ? 2 : 5,
@@ -168,7 +185,7 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
     const plan = narrative ? addNarrativeQueries(basePlan, narrative) : basePlan;
     const { report, retrieval } = await runInvestigation({
       issue, profile, plan, scoped, narrative, receipt,
-      gateway: createForgeB1Gateway({ issue, scoped, searchTrace, searchSpace }),
+      gateway: createForgeB1Gateway({ issue, scoped, searchTrace, searchSpace, volumeScope }),
       readAncestors: reviewSourceGateway.readAncestors,
       options: {
         maxCqlCalls: scoped ? LIVE_BENCHMARK.maxCqlCalls : 4,
@@ -188,6 +205,7 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
       data: {
         ...report,
         ...(searchSpace ? { searchSpace } : {}),
+        ...(volumeScope ? { volumeCampaign: true } : {}),
         documents: report.documents.map(document => ({
           ...document,
           ...(!receipt ? rovoTrial.flags({
@@ -220,12 +238,25 @@ const reviewSourceGateway = {
   },
 };
 
+async function readCampaignCheckedPage(pageId, issueKey) {
+  const scope = isVolumeIssue(issueKey) ? volumeInvestigationScope({
+    issueKey, appContext: getAppContext(), env: process.env,
+  }) : null;
+  const page = await reviewSourceGateway.readPage(pageId);
+  return scope ? scope.checkPage(page) : page;
+}
+
+const reviewSourceOptions = (issueKey, pageId) => ({
+  ...reviewSourceGateway, issueKey, pageId,
+  readPage: id => readCampaignCheckedPage(id, issueKey),
+});
+
 const currentAuthorizedReviewSource = (issueKey, pageId) =>
-  authorizeReviewSource({ ...reviewSourceGateway, issueKey, pageId });
+  authorizeReviewSource(reviewSourceOptions(issueKey, pageId));
 
 const rovoTrial = createForgeRovoTrial({
-  readSources: (issueKey, pageId) => readAuthorizedReviewSources({ ...reviewSourceGateway, issueKey, pageId }),
-  readCatalogue: reviewSourceGateway.readPage,
+  readSources: (issueKey, pageId) => readAuthorizedReviewSources(reviewSourceOptions(issueKey, pageId)),
+  readCatalogue: readCampaignCheckedPage,
 });
 rovoTrial.register(resolver);
 function authenticatedReviewActor(context) {
@@ -283,6 +314,7 @@ resolver.define('scanBenchmarkB0', async ({ payload }) => {
     let searchElapsedMs = null;
     const diagnostic = await runB0Diagnostic(payload.issueKey, {
       ...gateway,
+      readIssue: readBenchmarkIssue,
       async searchPages(token) {
         const started = performance.now();
         try {
@@ -308,7 +340,7 @@ resolver.define('scanBenchmarkB1', async ({ payload }) => {
   try {
     if (!isBenchmarkIssueKey(payload?.issueKey)) throw new Error('Not a benchmark case.');
     const runStarted = performance.now();
-    const issue = await gateway.readIssue(payload.issueKey);
+    const issue = await readBenchmarkIssue(payload.issueKey);
     const profile = profileJiraChange(issue);
     // For this synthetic corpus no Jira issue contains a Confluence link.
     // Disallow unverified links in benchmark-only scope until their ancestry

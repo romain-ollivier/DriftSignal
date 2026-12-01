@@ -276,7 +276,7 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
         : viewed;
       assertViewedSource(current.source, expected);
       if (!config.cataloguePageId) return current;
-      const catalogue = await readCatalogue(config.cataloguePageId);
+      const catalogue = await readCatalogue(config.cataloguePageId, config.issueKey);
       const proof = verifiedCatalogueProof(current, catalogue, config.cataloguePageId);
       if (!proof || !isDeepStrictEqual(proof.snapshot, viewed.catalogue)) throw new TrialSourceUnavailable();
       return { ...current, source: { ...current.source, catalogue: proof.snapshot }, catalogueProof: proof };
