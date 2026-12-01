@@ -102,11 +102,11 @@ export function endpointRegionQuestion(jiraDescription, blocks) {
     (isolatedRollback ? ' Keep the documented isolated rollback instruction.' : '');
 }
 
-function proposedChange(draft, orderedInstruction = false) {
+function proposedChange(draft, literalInstruction = false) {
   if (typeof draft?.before !== 'string' || typeof draft?.after !== 'string') return null;
   const before = normalizeEvidenceText(draft.before);
   const after = normalizeEvidenceText(draft.after);
-  if (orderedInstruction) return before && after && before !== after
+  if (literalInstruction) return before && after && before !== after
     ? { before, after, kind: 'procedure', old: before } : null;
   const clocks = values(before, 'utc_clock');
   const routes = values(before, 'endpoint');
@@ -150,16 +150,16 @@ function hasOld(text, change) {
 
 /** Capture the scope of a confirmed replacement while the old page is still current. */
 export function preparePublicationReview(storage, draft, jiraDescription, {
-  preserveRemainingInstructions = false, orderedInstruction = false,
+  preserveRemainingInstructions = false, orderedInstruction = false, literalInstruction = false,
 } = {}) {
-  const change = proposedChange(draft, orderedInstruction);
+  const change = proposedChange(draft, orderedInstruction || literalInstruction);
   if (!change || typeof jiraDescription !== 'string') return null;
   const jiraValues = values(jiraDescription, change.kind)
     .filter(item => change.kind !== 'utc_clock' || item.utc);
   if (values(change.after, change.kind).some(item =>
     (change.kind === 'utc_clock' && !item.utc) ||
     !jiraValues.some(source => source.value === item.value))) return null;
-  const { blocks, gaps } = readPublishedBlocks(storage, { includeContext: orderedInstruction });
+  const { blocks, gaps } = readPublishedBlocks(storage, { includeContext: orderedInstruction || literalInstruction });
   if (gaps.length) return null;
   const matches = blocks.filter(block => block.kind !== 'heading' &&
     (orderedInstruction || !blockRole(block)) && block.text === change.before);
@@ -173,7 +173,7 @@ export function preparePublicationReview(storage, draft, jiraDescription, {
     exceptionRole(line) === blockRole(block) && KEEP.test(line) && hasOld(line, change)))) return null;
   const otherValues = blocks.filter(block =>
     values(block.text, change.kind).some(item => item.value !== change.old));
-  const preserve = preserveRemainingInstructions || orderedInstruction;
+  const preserve = preserveRemainingInstructions || orderedInstruction || literalInstruction;
   const remaining = preserve ? blocks.filter(block => block.kind !== 'heading' && block !== matches[0]) : [];
   if (protectedBlocks.length + otherValues.length + remaining.length > MAX_BASELINE_SIGNATURES) return null;
 
@@ -183,6 +183,7 @@ export function preparePublicationReview(storage, draft, jiraDescription, {
     exceptions: [...new Set(protectedBlocks.map(signature))],
     otherValues: [...new Set(otherValues.map(signature))],
     ...(preserve ? { remainingInstructions: remaining.map(signature) } : {}),
+    ...(literalInstruction ? { literalInstruction: true } : {}),
     ...(orderedInstruction ? { procedureSequence: procedureSequence(blocks, matches[0], change.after) } : {}),
   };
   const instruction = matches[0];
@@ -212,12 +213,13 @@ function finding(block, offset = 0) {
 
 export function reviewPublishedReplacement(storage, draft, baseline) {
   const orderedInstruction = typeof baseline?.procedureSequence === 'string';
-  const change = proposedChange(draft, orderedInstruction);
+  const literalInstruction = orderedInstruction || baseline?.literalInstruction === true;
+  const change = proposedChange(draft, literalInstruction);
   if (baseline?.schemaVersion !== 1 || typeof baseline.sectionDigest !== 'string' ||
       !Array.isArray(baseline.exceptions) || !Array.isArray(baseline.otherValues) || !change) {
     return { status: 'insufficient_evidence', reasons: ['baseline_unavailable'], findings: [] };
   }
-  const { blocks, gaps } = readPublishedBlocks(storage, { includeContext: orderedInstruction });
+  const { blocks, gaps } = readPublishedBlocks(storage, { includeContext: literalInstruction });
   const signatures = new Set();
   const allowedExceptions = new Set(baseline.exceptions);
   const allowedOtherValues = new Set(baseline.otherValues);
@@ -252,7 +254,7 @@ export function reviewPublishedReplacement(storage, draft, baseline) {
       }
     }
     const tokens = values(block.text, change.kind);
-    const old = orderedInstruction && block.text === change.old
+    const old = literalInstruction && block.text === change.old
       ? { offset: 0 } : tokens.find(item => item.value === change.old);
     if (old && allowedExceptions.has(id)) preserved.set(id, finding(block, old.offset));
     const scopes = change.kind === 'endpoint' && preservedInstruction ? sectionEnvironments(block) : [];

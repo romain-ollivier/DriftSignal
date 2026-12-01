@@ -2,6 +2,7 @@ import React from 'react';
 
 const rationale = {
   batch: 'The declared batch change affects when the operator can carry out this check.',
+  flag: 'The declared feature flag change applies to the group named in the instruction.',
   endpoint: 'The cited retirement changes the route for nominal production traffic.',
   procedure: 'The declared change affects the prerequisites or order of this operating step.',
 };

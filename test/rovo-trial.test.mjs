@@ -1444,6 +1444,64 @@ test('A French batch proposal keeps the current business date and the separately
   assert.equal((await f.trial.recheck(config, 'account-a', viewed)).status, 'ready_for_human_confirmation');
 });
 
+test('A feature flag replacement preserves other audiences through proposal and publication', async () => {
+  const jiraQuote = 'Activer dense_view pour le groupe pilote en production.';
+  const before = 'Laisser dense_view désactivé pour le groupe pilote.';
+  const after = 'Activer dense_view pour le groupe pilote.';
+  const retained = 'Laisser dense_view désactivé pour les comptes externes.';
+  const description = ['Service: console-ui', 'Environment: production', 'Deployment status: Deployed to production', jiraQuote].join('\n');
+  const guide = '<h2>Exploitation nominale</h2><p>Service: console-ui</p><p>' + before + '</p><p>' + retained + '</p>';
+  const proposal = { jiraQuote, before, after };
+  const f = setup({ description, pageBody: guide });
+  const suggest = (fixture, candidate) => fixture.trial.suggest(config, 'account-a', viewed, () => candidate);
+  for (const unsafe of [
+    { ...proposal, after: 'Activer dense_view.' },
+    { ...proposal, after: after.replace('pilote', 'externe') },
+    { ...proposal, after: after.replace('dense_view', 'dense_view_v2') },
+    { ...proposal, after: after + ' Activer dense_view pour les comptes externes.' },
+    { ...proposal, before: retained, after: 'Activer dense_view pour les comptes externes.' },
+    { ...proposal, jiraQuote: 'Deployment status: Deployed to production' },
+  ]) {
+    const result = await suggest(f, unsafe);
+    assert.ok(result.question);
+    assert.equal(result.confirmation, undefined);
+  }
+  for (const ambiguous of [
+    setup({ description: description + '\nDésactiver dense_view pour le groupe pilote en production.', pageBody: guide }),
+    setup({ description: description.replace('Deployed to production', 'Deployed to staging'), pageBody: guide }),
+    setup({ description, pageBody: guide.replace('Exploitation nominale', 'Historique') }),
+    setup({ description, pageBody: guide + '<p>Activer dense_view pour tous les comptes.</p>' }),
+  ]) {
+    assert.ok((await suggest(ambiguous, proposal)).question);
+  }
+
+  const preview = await suggest(f, proposal);
+  assert.deepEqual(preview.draft, proposal);
+  assert.equal(preview.impact.family, 'flag');
+  assert.ok(preview.impact.retained.some(item => item.quote === retained));
+  assert.equal(f.records.size, 0);
+  await assert.rejects(f.trial.amend(config, 'account-a', viewed, preview.confirmation,
+    'Activer dense_view pour tous les comptes.'), TrialQuestionOnly);
+  await f.trial.save(config, 'account-a', viewed, preview.confirmation, preview.draft);
+  const saved = await f.trial.load(config, 'account-a', viewed);
+  assert.equal(saved.draft.after, after);
+  assert.equal(await f.trial.load(config, 'account-b', viewed), null);
+
+  const published = guide.replace(before, after);
+  for (const unsafe of [published.replace('<p>' + retained + '</p>', ''),
+    published.replace(retained, 'Activer dense_view pour les comptes externes.'), published + '<p>' + before + '</p>']) {
+    f.publish(unsafe);
+    const result = await f.trial.recheck(config, 'account-a', viewed);
+    assert.equal(result.verificationToken, undefined);
+  }
+  f.publish(published);
+  const result = await f.trial.recheck(config, 'account-a', viewed);
+  assert.equal(result.status, 'ready_for_human_confirmation');
+  assert.ok(result.preservedInstructions.some(item => item.quote === retained));
+  assert.equal((await f.trial.confirmPublication(config, 'account-a', viewed,
+    result.verificationToken)).status, 'resolved_verified');
+});
+
 test('Model requests require a corroborated service for project discovery and reject contradictory declarations', async () => {
   for (const guideService of ['unrelated-job', 'waybill-edge</p><p>Service: unrelated-job', 'waybill-edge and unrelated-job']) {
     const f = dispatchFixture();

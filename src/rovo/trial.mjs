@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { adfToText, validIssueKey, validPageId } from '../core.mjs';
 import { batchReplacementStatus, hasCurrentBatchDateCondition, hasDeclaredBatchStart, isCalendarBatchReplacement, isModelBatchReplacement, needsBatchCompletion } from '../evidence/batch-completion.mjs';
 import { assessInitialAlignment } from '../evidence/initial-alignment.mjs';
+import { flagReplacementStatus, hasUnresolvedFlagInstruction } from '../evidence/flag-replacement.mjs';
 import { procedureReplacementStatus } from '../evidence/procedure-replacement.mjs';
 import { endpointRegionQuestion, endpointReplacementStatus, preparePublicationReview, reviewPublishedReplacement } from '../evidence/publication-review.mjs';
 import { readPublishedBlocks } from '../evidence/published-page.mjs';
@@ -23,6 +24,7 @@ const replacementQuestions = {
   endpoint_production_unverified: 'Which Jira evidence confirms that the replacement route is deployed for this production scope?',
   endpoint_citation_unverified: 'Which exact Jira statement attests to retirement of the old route for normal production traffic?',
   endpoint_passage_unverified: 'Which published nominal instruction should change, and which rollback steps must be preserved?',
+  flag_scope_unverified: 'Which Jira instruction authorizes this exact feature flag state for the group named in the published guide?',
   procedure_exception_unverified: 'What evidence authorizes a change to this existing recovery exception? Keep its conditions in effect until a change is confirmed.',
   procedure_preflight_unverified: 'Which source governs the preflight, and what evidence establishes a clean partition?',
   procedure_snapshot_unverified: 'Which snapshot age check must precede the replay in the affected region, and what limit applies if one is needed?',
@@ -193,16 +195,20 @@ function replacementProof(draft, jira, body) {
   if (batchStatus && batchStatus !== 'qualified') return { reason: batchStatus };
   const endpointStatus = endpointReplacementStatus(draft, jira);
   if (endpointStatus && endpointStatus !== 'qualified') return { reason: endpointStatus };
-  const procedureStatus = batchStatus || endpointStatus ? null : procedureReplacementStatus(draft, jira);
+  const flagStatus = batchStatus || endpointStatus ? null : flagReplacementStatus(draft, jira);
+  if (flagStatus && flagStatus !== 'qualified') return { reason: flagStatus };
+  const procedureStatus = batchStatus || endpointStatus || flagStatus ? null : procedureReplacementStatus(draft, jira);
   if (procedureStatus && procedureStatus !== 'qualified') return { reason: procedureStatus };
   const orderedInstruction = procedureStatus === 'qualified';
   const baselineReason = batchStatus ? 'batch_completion_unverified'
     : endpointStatus ? 'endpoint_passage_unverified'
-      : orderedInstruction ? 'procedure_prerequisite_unverified' : 'baseline_unavailable';
+      : flagStatus ? 'flag_scope_unverified'
+        : orderedInstruction ? 'procedure_prerequisite_unverified' : 'baseline_unavailable';
   return {
-    family: batchStatus ? 'batch' : endpointStatus ? 'endpoint' : procedureStatus ? 'procedure' : null,
+    family: batchStatus ? 'batch' : endpointStatus ? 'endpoint' : flagStatus ? 'flag' : procedureStatus ? 'procedure' : null,
     orderedInstruction,
-    preserveRemainingInstructions: orderedInstruction || Boolean(draft.catalogueQuote) ||
+    literalInstruction: flagStatus === 'qualified',
+    preserveRemainingInstructions: orderedInstruction || flagStatus === 'qualified' || Boolean(draft.catalogueQuote) ||
       endpointStatus === 'qualified' ||
       (batchStatus === 'qualified' && (hasDeclaredBatchStart(jira) || hasCurrentBatchDateCondition(draft.after))),
     baselineReason,
@@ -220,10 +226,11 @@ function evaluateDraft(draft, sources) {
   const nominal = /^(?:normal (?:operations|recovery|restarts?)|standard (?:operations|recovery)|(?:ledger|batch) operator checks|operator checks?|reprise (?:normale|standard))$/iu;
   const normalInstruction = block && ['paragraph', 'list_item'].includes(block.kind) && !block.table &&
     block.section.length && block.section.every(heading => nominal.test(heading) ||
-      (proof.family === 'batch' && /^exploitation nominale$/iu.test(heading)));
+      (['batch', 'flag'].includes(proof.family) && /^exploitation nominale$/iu.test(heading)));
   const calendarInstruction = block && proof.family === 'batch' && isCalendarBatchReplacement(draft, jira, block);
   if (!calendarInstruction && (!normalInstruction || !proof.family ||
       (proof.family === 'batch' && !isModelBatchReplacement(draft, jira)) ||
+      (proof.family === 'flag' && hasUnresolvedFlagInstruction(blocks, block)) ||
       (proof.family === 'endpoint' && !/^(?:send|call|use|request|invoke|route)\b/iu.test(draft.before)))) {
     return { question: replacementQuestions[proof.baselineReason] };
   }
@@ -421,6 +428,7 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
     if (proof.reason) return { status: 'insufficient_evidence', reasons: [proof.reason], findings: [] };
     if (saved.verification?.reviewedScopeVersion !== 1 ||
         (proof.preserveRemainingInstructions && !Array.isArray(saved.verification?.remainingInstructions)) ||
+        (proof.literalInstruction && saved.verification?.literalInstruction !== true) ||
         (proof.orderedInstruction && typeof saved.verification?.procedureSequence !== 'string')) {
       return { status: 'insufficient_evidence', reasons: ['baseline_unavailable'], findings: [] };
     }
