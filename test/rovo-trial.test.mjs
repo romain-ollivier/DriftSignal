@@ -1394,6 +1394,44 @@ test('Model batch suggestions preserve the action and exclude historical, traini
   assert.equal(f.records.size, 0);
 });
 
+test('A French batch proposal keeps the current business date and the separately published evidence instruction', async () => {
+  const jiraQuote = 'Attendre Export Validated pour la date métier du lot courant avant de comparer les écritures.';
+  const before = 'Comparer les écritures du lot à 21:10 UTC.';
+  const after = 'Comparer les écritures du lot après Export Validated pour la date métier du lot courant.';
+  const retained = 'Joindre le récapitulatif au ticket de contrôle.';
+  const guide = '<h2>Exploitation nominale</h2><p>Service: journal-export</p><p>' +
+    before + '</p><p>' + retained + '</p>';
+  const description = 'Service: journal-export\nEnvironment: production\n' + jiraQuote;
+  const f = setup({ description, pageBody: guide });
+  const proposal = { jiraQuote, before, after };
+  for (const invalid of [
+    after.replace(' pour la date métier du lot courant', ''),
+    after.replace('lot courant', 'lot précédent'),
+    after.replace('Export Validated', 'Export Started'),
+    after.replace('Comparer les écritures du lot', 'Comparer les écritures'),
+    after.replace('Comparer les écritures du lot', 'Comparer les soldes du lot'),
+  ]) {
+    const result = await f.trial.suggest(config, 'account-a', viewed, () => ({ ...proposal, after: invalid }));
+    assert.ok(result.question, invalid);
+    assert.equal(result.confirmation, undefined);
+  }
+  const conflicting = setup({ description: description + '\nAttendre Export Validated avant de comparer les écritures du lot.',
+    pageBody: guide });
+  assert.ok((await conflicting.trial.suggest(config, 'account-a', viewed, () => proposal)).question);
+
+  const preview = await f.trial.suggest(config, 'account-a', viewed, () => proposal);
+  assert.deepEqual(preview.draft, proposal);
+  assert.ok(preview.impact.retained.some(passage => passage.quote === retained));
+  assert.equal(f.records.size, 0);
+  await f.trial.save(config, 'account-a', viewed, preview.confirmation, preview.draft);
+  f.publish(guide.replace(before, after).replace('<p>' + retained + '</p>', ''));
+  const incomplete = await f.trial.recheck(config, 'account-a', viewed);
+  assert.ok(incomplete.reasons.includes('instruction_unverified'));
+  assert.equal(incomplete.verificationToken, undefined);
+  f.publish(guide.replace(before, after));
+  assert.equal((await f.trial.recheck(config, 'account-a', viewed)).status, 'ready_for_human_confirmation');
+});
+
 test('Model requests require a corroborated service for project discovery and reject contradictory declarations', async () => {
   for (const guideService of ['unrelated-job', 'waybill-edge</p><p>Service: unrelated-job', 'waybill-edge and unrelated-job']) {
     const f = dispatchFixture();

@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { adfToText, validIssueKey, validPageId } from '../core.mjs';
-import { batchReplacementStatus, hasDeclaredBatchStart, isCalendarBatchReplacement, isModelBatchReplacement, needsBatchCompletion } from '../evidence/batch-completion.mjs';
+import { batchReplacementStatus, hasCurrentBatchDateCondition, hasDeclaredBatchStart, isCalendarBatchReplacement, isModelBatchReplacement, needsBatchCompletion } from '../evidence/batch-completion.mjs';
 import { assessInitialAlignment } from '../evidence/initial-alignment.mjs';
 import { procedureReplacementStatus } from '../evidence/procedure-replacement.mjs';
 import { endpointRegionQuestion, endpointReplacementStatus, preparePublicationReview, reviewPublishedReplacement } from '../evidence/publication-review.mjs';
@@ -203,7 +203,8 @@ function replacementProof(draft, jira, body) {
     family: batchStatus ? 'batch' : endpointStatus ? 'endpoint' : procedureStatus ? 'procedure' : null,
     orderedInstruction,
     preserveRemainingInstructions: orderedInstruction || Boolean(draft.catalogueQuote) ||
-      endpointStatus === 'qualified' || (batchStatus === 'qualified' && hasDeclaredBatchStart(jira)),
+      endpointStatus === 'qualified' ||
+      (batchStatus === 'qualified' && (hasDeclaredBatchStart(jira) || hasCurrentBatchDateCondition(draft.after))),
     baselineReason,
   };
 }
@@ -218,7 +219,8 @@ function evaluateDraft(draft, sources) {
   const block = matches.length === 1 && matches[0];
   const nominal = /^(?:normal (?:operations|recovery|restarts?)|standard (?:operations|recovery)|(?:ledger|batch) operator checks|operator checks?|reprise (?:normale|standard))$/iu;
   const normalInstruction = block && ['paragraph', 'list_item'].includes(block.kind) && !block.table &&
-    block.section.length && block.section.every(heading => nominal.test(heading));
+    block.section.length && block.section.every(heading => nominal.test(heading) ||
+      (proof.family === 'batch' && /^exploitation nominale$/iu.test(heading)));
   const calendarInstruction = block && proof.family === 'batch' && isCalendarBatchReplacement(draft, jira, block);
   if (!calendarInstruction && (!normalInstruction || !proof.family ||
       (proof.family === 'batch' && !isModelBatchReplacement(draft, jira)) ||

@@ -35,6 +35,7 @@ export async function proposeModelDraft(excerpts, { chat, model, timeoutMs = 800
           'For a batch, require the completion signal for the same run. A start time does not prove availability.',
           'For a timed batch check, quote the full Jira sentence establishing the completion signal, including its punctuation.',
           'Keep the exact action wording from the guide. Replace only the time clause with an after clause naming the exact Jira signal. Keep any applicable scope.',
+          'If Jira ties the signal to the business date of the current batch, copy that qualifier as part of the trigger.',
           'Example: change "Compare the exported totals at 18:10 UTC." to "Compare the exported totals after Snapshot Finalized." only when the supplied Jira evidence names that signal for that check.',
           'For a restart, preserve the component and the ordered prerequisites. Preserve recovery and rollback instructions.',
           'The catalogue establishes a relationship only. Abstain if the instruction already complies or the evidence is insufficient.',

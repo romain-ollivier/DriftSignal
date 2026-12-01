@@ -6,6 +6,7 @@ const RESULT_CHECK = /\b(?:(?<verify>(?:check|verif|v[ée]rifi|validat|contr[oô
 const NON_NOMINAL_BATCH = /\b(?:staging|sandbox|training|simulation|test environment|(?:another|different|previous) (?:batch|job|run|export)|manual recovery|reprise manuelle|on failure|rollback|reversal drill|retour arri[eè]re)\b/iu;
 const UNCERTAIN_BATCH = /\b(?:not|never|maybe|might|may|could|should|if|pending|unknown|unclear|being confirmed|tbd|pas encore|pourrait|à confirmer)\b/iu;
 const NAMED_CONDITION = /^(?:(?:the|le|la)\s+)?(?:(?:signal|événement)\s+)?(?:"([^"]+)"|“([^”]+)”|«\s*([^»]+?)\s*»|\x60([^\x60]+)\x60|([A-ZÀ-ÖØ-Þ0-9][\p{L}\p{N}_-]*(?:\s+[A-ZÀ-ÖØ-Þ0-9][\p{L}\p{N}_-]*){0,5}))(?:\s+(?:signal|event|événement))?[.!]?$/u;
+const CURRENT_BATCH_DATE = /\s+(pour la date métier du lot courant|for the business date of the current batch)[.!]?$/iu;
 const START_CONDITION = /\b(?:start(?:s|ed|ing)?|begin(?:s|ning)?|began|launch\w*|kickoff|kick off|d[ée]marr\w*)\b/iu;
 const CONTEXTUAL = /\b(?:previously|formerly|historical|retired|deprecated|no longer|do not|never|auparavant|anciennement|historique|ne plus)\b/iu;
 
@@ -52,7 +53,26 @@ export function timedResultCheck(text) {
   return resultTask(check.index < clock.offset ? text.slice(0, clock.offset) : text.slice(check.index));
 }
 
+function namedCondition(label) {
+  if (!label) return null;
+  const text = normalizeEvidenceText(label);
+  const qualified = text.match(CURRENT_BATCH_DATE);
+  const match = (qualified ? text.slice(0, qualified.index) : text).match(NAMED_CONDITION);
+  const name = normalizeEvidenceText(match?.slice(1).find(Boolean) ?? '').toLowerCase();
+  return name && !START_CONDITION.test(name.replace(/[_-]/gu, ' '))
+    ? { name, batchDate: qualified?.[1].toLowerCase() ?? null } : null;
+}
+
+function sameCondition(left, right) {
+  return left.name === right.name && left.batchDate === right.batchDate;
+}
+
+export function hasCurrentBatchDateCondition(text) {
+  return Boolean(completionCondition(text)?.batchDate);
+}
+
 function completionCondition(text) {
+  if (typeof text !== 'string') return null;
   if (NON_NOMINAL_BATCH.test(text) || UNCERTAIN_BATCH.test(text) || CONTEXTUAL.test(text) ||
       text.endsWith('?') || clockValues(text).length) return null;
   const after = text.match(/^(.+?)\s+(?:after|apr[eè]s)\s+(.+)$/iu);
@@ -61,10 +81,8 @@ function completionCondition(text) {
   const [label, instruction] = leading ? [leading[1], leading[2]]
     : after ? [after[2], after[1]] : wait ? [wait[1], wait[2]] : [];
   const result = instruction && resultTask(instruction);
-  const match = label?.trim().match(NAMED_CONDITION);
-  const name = normalizeEvidenceText(match?.slice(1).find(Boolean) ?? '').toLowerCase();
-  return result && name && !START_CONDITION.test(name.replace(/[_-]/gu, ' '))
-    ? { name, result } : null;
+  const condition = namedCondition(label);
+  return result && condition ? { ...condition, result } : null;
 }
 
 export function matchesBatchCheckRequest(passage, request) {
@@ -99,8 +117,12 @@ function batchCompletionProofs(jira) {
 function proofsForResult(proofs, result) {
   const matches = proofs.filter(proof => proof.result.action === result.action &&
     (proof.result.target === result.target ||
+      // The date qualifier already binds the Jira check to this batch. The
+      // published action still has to retain its exact object in the draft.
+      (proof.batchDate && proof.result.target && proof.result.target ===
+        result.target.replace(/ (?:du lot|of the batch)$/iu, '')) ||
       (!proof.result.target && proof.followsStart && proof.name.split(/[\s_-]+/u).includes(result.target))));
-  return new Set(matches.map(proof => proof.name)).size === 1 ? matches : [];
+  return matches.length && matches.every(proof => sameCondition(proof, matches[0])) ? matches : [];
 }
 
 export function citedBatchCondition(jira, passage, request, { requireAgreement = false } = {}) {
@@ -110,7 +132,7 @@ export function citedBatchCondition(jira, passage, request, { requireAgreement =
   const result = condition?.result ?? timedResultCheck(passage.quote);
   const proofs = batchCompletionProofs(jira) ?? [];
   return proofsForResult(proofs, result)
-    .find(proof => !requireAgreement || proof.name === condition.name)?.statement ?? null;
+    .find(proof => !requireAgreement || sameCondition(proof, condition))?.statement ?? null;
 }
 
 /** A single nominal imperative with the same named condition and action as Jira. */
@@ -120,7 +142,7 @@ export function matchingPublishedBatchProof(jira, text) {
   const condition = completionCondition(text);
   if (!condition?.result.target) return null;
   const proof = proofsForResult(batchCompletionProofs(jira) ?? [], condition.result);
-  if (proof.length !== 1 || proof[0].name !== condition.name) return null;
+  if (proof.length !== 1 || !sameCondition(proof[0], condition)) return null;
   const { statement } = proof[0];
   return /^(?:compare|verify|check|reconcile|consume|(?:the [\p{L}-]+ team must (?:now )?)?wait for) /iu.test(statement)
     ? statement : null;
@@ -150,7 +172,9 @@ export function isModelBatchReplacement(draft, jira) {
   const leading = draft.after.match(/^(?:after|après) ([^,]+), (.+?)[.!]?$/iu);
   const wording = leading ? leading[2] + ' after ' + leading[1] : draft.after;
   const proposed = wording.match(/^(?:(?:in|for) production ([\p{L}-]+), )?(.+?) (?:after|après) (.+)$/iu);
-  if (!proposed || proposed[2].toLowerCase() !== current[1].toLowerCase() || !NAMED_CONDITION.test(proposed[3])) return false;
+  if (!proposed || proposed[2].toLowerCase() !== current[1].toLowerCase()) return false;
+  const condition = namedCondition(proposed[3]);
+  if (!condition) return false;
   const result = timedResultCheck(draft.before);
   const proofs = result && proofsForResult(batchCompletionProofs(jira) ?? [], result);
   return Boolean(proofs?.length && proofs.every(({ statement }) => {
@@ -160,9 +184,9 @@ export function isModelBatchReplacement(draft, jira) {
     const instruction = scope ? statement.slice(statement.indexOf(', ') + 2) : statement;
     const leadingProof = instruction.match(/^(?:after|après) ([^,]+), (.+)$/iu);
     return instruction.match(RESULT_CHECK)?.index === 0 ||
-      (leadingProof && NAMED_CONDITION.test(leadingProof[1]) && leadingProof[2].match(RESULT_CHECK)?.index === 0) ||
-      /^(?:(?:the [\p{L}-]+ team must (?:now )?)?wait for) /iu.test(instruction);
-  }));
+      (leadingProof && namedCondition(leadingProof[1]) && leadingProof[2].match(RESULT_CHECK)?.index === 0) ||
+      /^(?:(?:the [\p{L}-]+ team must (?:now )?)?wait for|attendre) /iu.test(instruction);
+  }) && proofs.some(proof => sameCondition(proof, condition)));
 }
 
 // A regional calendar can qualify a table cell only when the row, section,
@@ -192,6 +216,6 @@ export function batchReplacementStatus(draft, jira, storage) {
   }
   const condition = completionCondition(draft?.after ?? '');
   const supported = condition && condition.result.action === result.action && condition.result.target === result.target &&
-    proofsForResult(proofs, result).some(proof => proof.name === condition.name && draft.jiraQuote?.includes(proof.statement));
+    proofsForResult(proofs, result).some(proof => sameCondition(proof, condition) && draft.jiraQuote?.includes(proof.statement));
   return supported ? 'qualified' : 'batch_completion_unverified';
 }
