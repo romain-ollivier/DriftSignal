@@ -594,3 +594,7 @@ The simplified panel now attempts to restore the verified publication before ali
 ### DSSTG-22 · Stored v1-to-v3 confirmation recovered
 
 On Forge staging the operator reported that the main panel displayed Published update verified with Reviewed v1 and Published v3, recovering the recorded confirmation after the fix. The report does not specify whether this display was captured immediately after the explicit lookup or after a subsequent reload. Automatic display on a fresh reload remains the final observation for the focused receipt.
+
+### DSSTG-22 · Live publication receipt closed
+
+The operator confirmed that the main Jira panel displayed Published update verified and Reviewed v1 · Published v3 automatically after reloading. The focused Forge staging receipt is complete: the approved v1 draft waited for publication, the incomplete v2 was blocked, the complete v3 offered human confirmation, and that confirmation was recovered after reload. The live publication changes were confined to the isolated DSSTG guide. Restore the DSVOL staging project before resuming the volume campaign.
