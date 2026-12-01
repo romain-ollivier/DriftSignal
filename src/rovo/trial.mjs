@@ -4,7 +4,7 @@ import { adfToText, validIssueKey, validPageId } from '../core.mjs';
 import { batchReplacementStatus, hasDeclaredBatchStart, isCalendarBatchReplacement, isModelBatchReplacement, needsBatchCompletion } from '../evidence/batch-completion.mjs';
 import { assessInitialAlignment } from '../evidence/initial-alignment.mjs';
 import { procedureReplacementStatus } from '../evidence/procedure-replacement.mjs';
-import { preparePublicationReview, endpointReplacementStatus, reviewPublishedReplacement } from '../evidence/publication-review.mjs';
+import { endpointRegionQuestion, endpointReplacementStatus, preparePublicationReview, reviewPublishedReplacement } from '../evidence/publication-review.mjs';
 import { readPublishedBlocks } from '../evidence/published-page.mjs';
 import { containsUnverifiedPageReference, jiraDescriptionForEvidence, linkedAdfBlocks } from '../investigation/adf-source-guards.mjs';
 import { assertViewedSource } from '../investigation/viewed-source.mjs';
@@ -163,6 +163,8 @@ function evidence(config, { issue, page, source, catalogueProof }) {
   } else if (!catalogueProof && (config.projectKey || ticketService !== undefined || guideService !== undefined) &&
       (!ticketService || ticketService !== guideService)) {
     question = 'Which published evidence connects this guide to the service changed in Jira?';
+  } else if (mode === 'draft') {
+    question = endpointRegionQuestion(jira, published.blocks);
   }
   return {
     mode: question ? 'question' : mode,

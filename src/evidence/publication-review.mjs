@@ -13,6 +13,7 @@ const PRODUCTION = /^prod(?:uction)?$/iu;
 const CUTOVER_PREFIX = /^(?:after the (?:(?!(?:next|planned|future|pending|proposed)\b)[\w-]+ ){0,8}cutover,\s+)?(?:the (?:old|legacy) (?:route|endpoint) )?$/iu;
 const RETIRED = /^\s+(?:is|was|has been) (?:closed|disabled|retired|withdrawn) (?:for|from) (?:(?:normal|nominal) )?(?:production|prod) (?:traffic|calls|requests|use)[.!]?$/iu;
 const DEPLOYED_TO_PRODUCTION = /^deployed (?:to|in) (?:production|prod)[.!]?$/iu;
+const REGIONAL_RETIREMENT = /^(?:Retrait|retrait) de la route ([Vv]\d+) pour le trafic nominal (?:en|sur) ([A-Z]{2,10}(?:-[A-Z0-9]{1,8}){0,2})[.]?$/u;
 const CONTINUED_USE = /\b(?:it|(?:old|legacy|previous) (?:route|endpoint))\s+(?:is still|remains|continues|still (?:accepts|serves|handles)|can still|may still)\b/iu;
 const CONTEXTUAL = /\b(?:previously|formerly|historical|retired|deprecated|no longer|do not|never|auparavant|anciennement|historique|ne plus)\b/iu;
 const ACTION = /\b(?:reconcil\w*|compar\w*|perform\w*|verif\w*|check\w*|use|send|call|run|execute|request\w*|wait|start|rapproch\w*|contr[oô]l\w*|attendr\w*|utilis\w*|envoi\w*)\b/iu;
@@ -74,6 +75,31 @@ export function endpointReplacementStatus(draft, jiraDescription) {
   });
   if (conflicting) return 'endpoint_retirement_unverified';
   return draft.jiraQuote?.includes(retirement) ? 'qualified' : 'endpoint_citation_unverified';
+}
+
+export function endpointRegionQuestion(jiraDescription, blocks) {
+  const retirements = jiraDescription.split(/\r?\n/u)
+    .map(line => line.trim().match(REGIONAL_RETIREMENT)).filter(Boolean);
+  if (retirements.length !== 1) return null;
+  const [, version, region] = retirements[0];
+  const profile = profileJiraChange({ fields: { description: jiraDescription } });
+  const routes = role => [...new Set(profile.signals.filter(signal =>
+    signal.family === 'endpoint' && signal.role === role).map(signal => signal.normalizedValue))];
+  const old = routes('old');
+  const replacement = routes('new');
+  if (profile.context.environment !== 'production' || old.length !== 1 || replacement.length !== 1 ||
+      old[0] === replacement[0] || !old[0].toLowerCase().split('/').includes(version.toLowerCase())) return null;
+  // A mention is enough to defer to normal review. It does not prove scope.
+  const regionWord = new RegExp('(?:^|[^A-Z0-9-])' + region + '(?=$|[^A-Z0-9-])', 'i');
+  const nominal = blocks.some(block => !ROLLBACK.test(block.text) && !CONTEXTUAL.test(block.text) &&
+    values(block.text, 'endpoint').some(route => route.value === old[0]));
+  if (!nominal || blocks.some(block => regionWord.test([block.text, ...block.section].join(' ')))) return null;
+  const isolatedRollback = blocks.some(block => ROLLBACK.test(block.text) && KEEP.test(block.text) &&
+    /(?:^|[^\p{L}])(?:isolated|isolé|isolée)(?=$|[^\p{L}])/iu.test(block.text) && !CONTEXTUAL.test(block.text) &&
+    values(block.text, 'endpoint').some(route => route.value === old[0]));
+  return 'Which published instruction confirms whether this guide applies only to nominal production traffic in ' +
+    region + ' or also covers other regions?' +
+    (isolatedRollback ? ' Keep the documented isolated rollback instruction.' : '');
 }
 
 function proposedChange(draft, orderedInstruction = false) {

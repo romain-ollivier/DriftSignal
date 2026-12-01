@@ -572,6 +572,41 @@ test('Dispatch needs production deployment, the retirement citation and a nomina
   assert.equal(records.size, 0);
 });
 
+test('a regional retirement with an unscoped guide asks for applicability and preserves the documented rollback', async () => {
+  const retirement = 'Retrait de la route V2 pour le trafic nominal en APAC.';
+  const description = [
+    'Service: order-lookup', 'Environment: production',
+    'Old endpoint: /orders/v2/lookup', 'New endpoint: /orders/v3/lookup', retirement,
+  ].join('\n');
+  const before = 'Envoyer les appels nominaux vers /orders/v2/lookup.';
+  const rollback = 'Conserver /orders/v2/lookup pour le test de retour arrière isolé.';
+  const body = '<h2>Exploitation nominale</h2><p>Service: order-lookup</p><p>' + before + '</p>';
+  const fixture = setup({ description, pageBody: body + '<p>' + rollback + '</p>' });
+  let modelCalls = 0;
+  const propose = async () => {
+    modelCalls++;
+    return { jiraQuote: retirement, before, after: before.replace('/v2/', '/v3/') };
+  };
+  const question = 'Which published instruction confirms whether this guide applies only to nominal production traffic in APAC or also covers other regions?';
+  assert.deepEqual(await fixture.trial.suggest(config, 'account-a', viewed, propose),
+    { question: question + ' Keep the documented isolated rollback instruction.' });
+  const started = await fixture.trial.start(config, 'account-a', viewed);
+  assert.equal(started.mode, 'question');
+  assert.match(started.question, /APAC/);
+  assert.equal(modelCalls, 0);
+  assert.equal(fixture.records.size, 0);
+
+  const noRollback = setup({ description, pageBody: body });
+  assert.deepEqual(await noRollback.trial.suggest(config, 'account-a', viewed, propose), { question });
+  assert.equal(modelCalls, 0);
+
+  const explicitRegion = setup({ description, pageBody: body.replace('Exploitation nominale', 'Exploitation nominale APAC') });
+  const result = await explicitRegion.trial.suggest(config, 'account-a', viewed, propose);
+  assert.equal(modelCalls, 1);
+  assert.equal(result.confirmation, undefined);
+  assert.equal(explicitRegion.records.size, 0);
+});
+
 test('A previously saved route draft without retirement evidence cannot certify a published replacement', async () => {
   const fixture = dispatchFixture();
   const { trial, calls, records, jira, guide, recommendation } = fixture;
