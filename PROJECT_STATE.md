@@ -598,3 +598,7 @@ On Forge staging the operator reported that the main panel displayed Published u
 ### DSSTG-22 · Live publication receipt closed
 
 The operator confirmed that the main Jira panel displayed Published update verified and Reviewed v1 · Published v3 automatically after reloading. The focused Forge staging receipt is complete: the approved v1 draft waited for publication, the incomplete v2 was blocked, the complete v3 offered human confirmation, and that confirmation was recovered after reload. The live publication changes were confined to the isolated DSSTG guide. Restore the DSVOL staging project before resuming the volume campaign.
+
+### DSVOL · Resume after the publication receipt
+
+The operator reported a successful Forge staging deployment of 2.19.0 with no lint issues after the planned return to DSVOL. This output alone does not verify the effective campaign scope. The next panel check is DSVOL-15 under A and B. Direct read-only Jira and Confluence preflight verified the ticket's two declared impacts and found one exact Confluence result for each reference guide under the connected account. The frozen roles expect a shared batch procedure under both accounts and separate downstream documentation accessible only to A. Read the first panel results before attempting any recommendation. Score each accessible impact separately, check that B's panel contains no trace of the restricted source, and leave campaign sources intact.
