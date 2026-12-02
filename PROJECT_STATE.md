@@ -682,3 +682,22 @@ An explicit regional cache profile or a site gateway/relay cutover can now produ
 The five new accepted proposals comprise one cache correction and four gateway/relay corrections. The two new Keep outcomes are the same aligned relay guide for A and B. Every prior pass was preserved. The 144 discovery replays used the same budgets and sources, with six restricted-source markers checked and zero disclosures observed. The frozen source and annotation SHA-256 checks passed, with zero replay writes. The 22 expected questions remain outside automated decision scoring. Decisions were tested with an injected reference proposal, not a live model.
 
 Six focused regressions cover scope, conflicting and missing sources, private confirmation, other instructions, historical sections and publication structure. All 313 tests, synthetic, Lot A, Lot B and the UI build passed locally under Node 22.23.5. No Forge deployment was performed. Next checkpoint is a technical review of the semantic validation followed by a live Forge receipt for one cache correction and one site cutover. The remaining well-evidenced batch case ties the trigger to the current round and is a candidate for the next validator change.
+
+### DSVOL 5,000 · Independent review of scoped source evidence
+
+Independent review of `0a9f006` reproduced false corrections and Keep decisions for non-production Jira environment text, test, simulation and rollback guide titles, and a nominal heading following a test-only heading. A Jira quotation, code block or struck instruction could be flattened into an apparent declaration. Confluence quotations and struck instructions could also qualify, including at publication when a preserved instruction was crossed out. In a same-version title-change check, the publication confirmation still reloaded after the guide was renamed as an archive.
+
+The scoped validator now requires one literal service and deployed production declaration, at most one literal production environment line, and one supported change. For rich text, only Jira paragraphs with plain or ordinary formatted text and line breaks qualify. The scoped Confluence read requires one nominal heading and rejects quoted or struck content and explicit non-nominal guide titles. This applies at proposal, Keep and publication. New scoped publication attestations bind the title and admissibility of the Jira document structure. Existing publication digests for other families use the earlier format. The independent re-review approved these changes for calibration.
+
+Under Node 22.23.5, 314 tests passed, including eight targeted tests. The synthetic, Lot A and Lot B benchmarks and UI build passed. The 5,000-page replay still accepted 9/72 corrections with retained instructions and 4/16 Keep decisions. Captured Confluence search replay cited 39/48 exact target passages for A. The frozen hashes matched, with zero replay writes and zero restricted markers observed in the B responses. This replay used reference wording, not the live model.
+
+Read-only tenant preflight verified the Jira revisions and current v1 guides for the following staging receipt. Run the new review before saving any draft. Confirm the quoted existing instruction, scoped replacement, and preservation of the other instruction. Record missing candidates as discovery misses separately from proposal or validation errors.
+
+| Ticket | Profile | Expected live check |
+| --- | --- | --- |
+| DSVOL-12 | A | Correct the France cache profile. The other regions stay on the existing profile. |
+| DSVOL-12 | B | The A-only reference guide and its text must not appear. No correction from an unrelated guide. |
+| DSVOL-25 | A and B | Correct the East gateway and preserve the West gateway instruction. |
+| DSVOL-28 | A or B | Keep the already aligned South relay and preserve the North relay instruction. |
+
+Staging deployment and the live-model receipt are pending. The preflight used the connected Atlassian account for source reads and did not revalidate B's live access or run the model. No Atlassian writes or deploy were performed.

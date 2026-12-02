@@ -1739,6 +1739,75 @@ for (const scenario of scopedChanges) {
   });
 }
 
+test('Scoped decision requires authoritative Jira text and a single current production section', async () => {
+  const { jiraQuote, before, after, retained, service } = scopedChanges[1];
+  const metadata = ['Service: ' + service, 'Environment: production', 'Deployment status: Deployed to production'];
+  const text = (value, marks) => ({ type: 'text', text: value, ...(marks ? { marks } : {}) });
+  const paragraph = (...content) => ({ type: 'paragraph', content });
+  const adf = last => ({ type: 'doc', version: 1, content: [...metadata.map(line => paragraph(text(line))), last] });
+  const description = [...metadata, jiraQuote].join('\n');
+  const guide = '<h2>Exploitation nominale</h2><p>Service: ' + service + '</p><p>' + before + '</p><p>' + retained + '</p>';
+  const proposal = { jiraQuote, before, after };
+  const suggest = fixture => fixture.trial.suggest(config, 'account-a', viewed, async () => proposal);
+  const keep = fixture => fixture.trial.checkAlignment(config, 'account-a', viewed);
+
+  const businessParagraph = paragraph(text(jiraQuote, [{ type: 'strong' }]));
+  const normalAdf = { type: 'doc', version: 1, content: [paragraph(text(metadata.join('\n')),
+    { type: 'hardBreak' }, ...businessParagraph.content)] };
+  assert.ok((await suggest(setup({ description: normalAdf, pageBody: guide }))).confirmation);
+  assert.ok((await keep(setup({ description: normalAdf, pageBody: guide.replace(before, after) }))).confirmation);
+
+  for (const variant of [
+    { description: description.replace('Environment: production', 'Environment: staging only') },
+    { description: description + '\nEnvironment: QA only' },
+    { description: description + '\nEnv: production' },
+    { description: adf({ type: 'blockquote', content: [businessParagraph] }) },
+    { description: adf({ type: 'codeBlock', content: [text(jiraQuote)] }) },
+    { description: adf(paragraph(text(jiraQuote, [{ type: 'strike' }]))) },
+    { title: 'Runbook de recette' },
+    { title: 'Runbook de simulation' },
+    { title: 'Passerelle réseau — test uniquement' },
+    { title: 'Procédure de retour arrière' },
+    { pageBody: '<h2>Recette uniquement</h2>' + guide },
+    { pageBody: guide.replace('<h2>Exploitation nominale</h2>', '<blockquote><h2>Exploitation nominale</h2></blockquote>') },
+    { pageBody: guide.replace(before, '<q>' + before + '</q>') },
+    { pageBody: guide.replace(before, '<s>' + before + '</s>') },
+    { pageBody: guide.replace(retained, '<del>' + retained + '</del>') },
+    { pageBody: guide.replace(retained, '<span style="text-decoration: line-through">' + retained + '</span>') },
+  ]) {
+    const f = setup({ description, pageBody: guide, ...variant });
+    if (variant.title) f.setPageTitle(variant.title);
+    assert.ok((await suggest(f)).question, JSON.stringify(variant));
+    f.setPageBody((variant.pageBody ?? guide).replace(before, after));
+    assert.ok((await keep(f)).question, JSON.stringify(variant));
+    assert.equal(f.records.size, 0);
+  }
+
+  const f = setup({ description: normalAdf, pageBody: guide });
+  const preview = await suggest(f);
+  await f.trial.save(config, 'account-a', viewed, preview.confirmation, preview.draft);
+  const published = guide.replace(before, after);
+  f.publish(published);
+  for (const text of [after, retained]) {
+    f.setPageBody(published.replace(text, '<s>' + text + '</s>'));
+    const refused = await f.trial.recheck(config, 'account-a', viewed);
+    assert.equal(refused.status, 'insufficient_evidence');
+    assert.equal(refused.verificationToken, undefined);
+  }
+  f.setPageBody(published);
+  const ready = await f.trial.recheck(config, 'account-a', viewed);
+  f.setDescription(adf({ type: 'blockquote', content: [businessParagraph] }));
+  await assert.rejects(f.trial.confirmPublication(config, 'account-a', viewed, ready.verificationToken), TrialSourceUnavailable);
+  assert.equal((await f.trial.recheck(config, 'account-a', viewed)).status, 'insufficient_evidence');
+  f.setDescription(normalAdf);
+  await f.trial.confirmPublication(config, 'account-a', viewed, ready.verificationToken);
+  const currentView = { ...viewed, pageVersion: viewed.pageVersion + 1 };
+  assert.equal((await f.trial.loadPublicationConfirmation(config, 'account-a', currentView)).status, 'resolved_verified');
+  f.setPageTitle('Archive de recette');
+  assert.equal((await f.trial.recheck(config, 'account-a', viewed)).status, 'confirmation_stale');
+  assert.equal(await f.trial.loadPublicationConfirmation(config, 'account-a', currentView), null);
+});
+
 test('A preview cannot authorize keep after the source changes or access is withdrawn', async () => {
   const fixture = agateFixture();
   const { displayed, guide, recommendation, records, settings, trial } = fixture;

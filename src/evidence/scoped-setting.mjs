@@ -1,8 +1,12 @@
-import { profileJiraChange } from '../discovery/change-profiler.mjs';
+import { readPublishedBlocks } from './published-page.mjs';
 
 const SERVICE = /^Service(?: id| name)?\s*:\s*([a-z0-9][a-z0-9._:-]{2,63})$/iu;
 const NOMINAL = /^(?:exploitation nominale|normal operations)$/iu;
-const DEPLOYED = /^deployed (?:to|in) production[.]?$/iu;
+const DEPLOYED = /^Deployment status\s*:\s*deployed (?:to|in) production[.]?$/iu;
+const PRODUCTION = /^(?:Environment|Env)\s*:\s*prod(?:uction)?[.]?$/iu;
+const NON_CURRENT_TITLE = /(?:^|[^\p{L}\p{N}])(?:archives?|archived|historical|history|historique|obsol[eè]te|retired|withdrawn|deprecated|draft|brouillon|retirée?)(?=$|[^\p{L}\p{N}])/iu;
+const NON_NOMINAL_TITLE = /(?:^|[^\p{L}\p{N}])(?:staging|sandbox|qa|recette|development|développement|pr[eé][- ]?prod(?:uction)?|non[- ]prod(?:uction)?|tests?|simulation|rollback|retour[ -]arri[eè]re)(?=$|[^\p{L}\p{N}])/iu;
+const FORMATTING_MARKS = new Set(['strong', 'em', 'underline']);
 const SETTINGS = [
   {
     family: 'configuration',
@@ -23,24 +27,28 @@ const SETTINGS = [
 
 const lower = value => value?.toLowerCase();
 
-function declaredSetting(jira) {
-  const { context, signals } = profileJiraChange({ fields: { description: jira } });
-  const services = signals.filter(signal => signal.family === 'service_identity');
-  const deployments = signals.filter(signal => signal.family === 'deployment_state');
-  if (context.environment !== 'production' || context.deploymentState !== 'deployed' || context.uncertainties.length ||
-      services.length !== 1 || deployments.length !== 1 || !DEPLOYED.test(deployments[0].rawValue)) return null;
+export function hasScopedJiraFormat(description) {
+  if (typeof description === 'string') return true;
+  return description?.type === 'doc' && Array.isArray(description.content) && description.content.every(block =>
+    block?.type === 'paragraph' && Array.isArray(block.content ?? []) && (block.content ?? []).every(inline =>
+      inline?.type === 'hardBreak' || (inline?.type === 'text' && typeof inline.text === 'string' &&
+        Array.isArray(inline.marks ?? []) && (inline.marks ?? []).every(mark => FORMATTING_MARKS.has(mark?.type)))));
+}
 
+export function scopedSettingDeclaration(jira) {
   const lines = jira.split(/\r?\n/u).map(line => line.trim()).filter(Boolean);
-  const candidates = lines.flatMap(line => SETTINGS.flatMap(setting => {
-    const match = line.match(setting.declaration);
-    return match ? [{ setting, match: match.groups, quote: line }] : [];
-  }));
-  if (candidates.length !== 1) return null;
-  const [candidate] = candidates;
-  const otherLines = lines.filter(line => line !== candidate.quote &&
-    !/^(?:service(?: id| name)?|environment|env|deployment status)\s*:/iu.test(line));
-  if (otherLines.length) return null;
-  return { ...candidate, service: services[0].normalizedValue };
+  const services = lines.map(line => line.match(SERVICE)).filter(Boolean);
+  const deployments = lines.filter(line => DEPLOYED.test(line));
+  const environments = lines.filter(line => PRODUCTION.test(line));
+  if (services.length !== 1 || deployments.length !== 1 || environments.length > 1) return null;
+  const changes = lines.filter(line => !SERVICE.test(line) && !DEPLOYED.test(line) && !PRODUCTION.test(line));
+  if (changes.length !== 1) return null;
+  const [quote] = changes;
+  for (const setting of SETTINGS) {
+    const match = quote.match(setting.declaration);
+    if (match) return { setting, match: match.groups, quote, service: lower(services[0][1]) };
+  }
+  return null;
 }
 
 function instructionFor(declared, text) {
@@ -53,15 +61,19 @@ function instructionFor(declared, text) {
 }
 
 export function scopedSettingReplacementFamily(draft, jira) {
-  const declared = declaredSetting(jira);
+  const declared = scopedSettingDeclaration(jira);
   if (!declared || !draft.jiraQuote?.includes(declared.quote)) return null;
   const instruction = instructionFor(declared, draft.before);
   return instruction && !instruction.aligned && draft.after === instruction.replacement ? declared.setting.family : null;
 }
 
-export function assessScopedSetting(jira, blocks) {
-  const declared = declaredSetting(jira);
-  if (!declared) return null;
+export function assessScopedSetting(jira, storage, { description, title } = {}) {
+  const declared = scopedSettingDeclaration(jira);
+  if (!declared || !hasScopedJiraFormat(description) || NON_CURRENT_TITLE.test(title ?? '') ||
+      NON_NOMINAL_TITLE.test(title ?? '')) return null;
+  const { blocks, gaps } = readPublishedBlocks(storage, { includeContext: true, requireActiveText: true });
+  const headings = blocks.filter(block => block.kind === 'heading');
+  if (gaps.length || headings.length !== 1 || !NOMINAL.test(headings[0].text)) return null;
   const content = blocks.filter(block => block.kind !== 'heading');
   const services = content.filter(block => block.kind === 'paragraph' && !block.table && SERVICE.test(block.text));
   if (services.length !== 1 || lower(services[0].text.match(SERVICE)[1]) !== declared.service ||

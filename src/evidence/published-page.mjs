@@ -67,7 +67,7 @@ function tablePositions(table, cellText) {
   return positions;
 }
 
-export function readPublishedBlocks(storage, { includeContext = false } = {}) {
+export function readPublishedBlocks(storage, { includeContext = false, requireActiveText = false } = {}) {
   if (typeof storage !== 'string' || !storage.trim()) return { blocks: [], gaps: ['empty_body'] };
   if (Buffer.byteLength(storage) > MAX_BODY_BYTES) return { blocks: [], gaps: ['body_too_large'] };
   const gaps = new Set();
@@ -81,6 +81,15 @@ export function readPublishedBlocks(storage, { includeContext = false } = {}) {
   const cellParts = new Map();
   const incompleteCells = new Set();
   let pending = null;
+
+  function contentGap(node) {
+    if (requireActiveText && (NOTE_CONTAINERS.has(node.tagName) || node.tagName === 'q')) return 'quoted_content';
+    if (requireActiveText && (['del', 's', 'strike'].includes(node.tagName) ||
+        node.attrs?.some(attr => attr.name === 'style' && /\bline-through\b/iu.test(attr.value)))) {
+      return 'withdrawn_content';
+    }
+    return unsupportedContent(node);
+  }
 
   function visibleText(value) {
     const text = normalizeEvidenceText(value);
@@ -123,7 +132,7 @@ export function readPublishedBlocks(storage, { includeContext = false } = {}) {
       reportGap('nesting_limit');
       return '';
     }
-    const gap = unsupportedContent(node);
+    const gap = contentGap(node);
     if (gap) {
       reportGap(gap);
       return '';
@@ -138,7 +147,7 @@ export function readPublishedBlocks(storage, { includeContext = false } = {}) {
       gaps.add(blocks.length >= MAX_BLOCKS ? 'block_limit' : 'nesting_limit');
       return;
     }
-    const gap = unsupportedContent(node);
+    const gap = contentGap(node);
     if (gap) {
       flush();
       gaps.add(gap);

@@ -7,7 +7,7 @@ import { flagReplacementStatus, hasUnresolvedFlagInstruction } from '../evidence
 import { procedureReplacementStatus } from '../evidence/procedure-replacement.mjs';
 import { endpointRegionQuestion, endpointReplacementStatus, preparePublicationReview, reviewPublishedReplacement } from '../evidence/publication-review.mjs';
 import { readPublishedBlocks } from '../evidence/published-page.mjs';
-import { assessScopedSetting, scopedSettingReplacementFamily } from '../evidence/scoped-setting.mjs';
+import { assessScopedSetting, hasScopedJiraFormat, scopedSettingDeclaration, scopedSettingReplacementFamily } from '../evidence/scoped-setting.mjs';
 import { containsUnverifiedPageReference, jiraDescriptionForEvidence, linkedAdfBlocks } from '../investigation/adf-source-guards.mjs';
 import { assertViewedSource } from '../investigation/viewed-source.mjs';
 import { verifiedCatalogueProof } from './catalogue-proof.mjs';
@@ -221,15 +221,19 @@ function replacementProof(draft, jira, body) {
   };
 }
 
+function scopedSource({ issue, page }) {
+  return { description: issue.fields?.description, title: page.title };
+}
+
 function evaluateDraft(draft, sources) {
   const jira = jiraDescriptionForEvidence(sources.issue);
   const body = sources.page.body.storage.value;
   const proof = replacementProof(draft, jira, body);
   if (proof.reason) return { question: replacementQuestions[proof.reason] };
-  const { blocks, gaps } = readPublishedBlocks(body, { includeContext: true });
+  const { blocks } = readPublishedBlocks(body, { includeContext: true });
   if (proof.scopedFamily) {
-    const setting = assessScopedSetting(jira, blocks);
-    if (gaps.length || nonCurrentGuideTitle.test(sources.page.title ?? '') || setting?.family !== proof.scopedFamily ||
+    const setting = assessScopedSetting(jira, body, scopedSource(sources));
+    if (setting?.family !== proof.scopedFamily ||
         setting.blocks[0].text !== draft.before || setting.replacement !== draft.after) {
       return { question: replacementQuestions[proof.baselineReason] };
     }
@@ -326,7 +330,8 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
     const service = declaredModelService(current.jira);
     const guideService = declaredModelService(current.confluence);
     if (!service || (guideService !== undefined && guideService !== service)) return { question: alignmentQuestion };
-    const alignment = assessInitialAlignment(jiraDescriptionForEvidence(sources.issue), sources.page.body.storage.value);
+    const alignment = assessInitialAlignment(jiraDescriptionForEvidence(sources.issue), sources.page.body.storage.value,
+      scopedSource(sources));
     if (!alignment) return { question: alignmentQuestion };
     const review = {
       source, ...alignment,
@@ -408,9 +413,12 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       reviewedVersion, publishedVersion: source.pageVersion,
       ...(source.catalogue ? { catalogueVersion: source.catalogue.pageVersion } : {}),
     };
+    const settingSource = scopedSource(current);
+    const snapshot = scopedSettingDeclaration(jira)
+      ? [jira, body, settingSource.title, hasScopedJiraFormat(settingSource.description)] : [jira, body];
     return {
-      versions, jira, body, pageTitle: current.page.title, catalogueQuote: current.catalogueProof?.quote,
-      proof: { reviewed, published: source, contentDigest: digest([jira, body]) },
+      versions, jira, body, settingSource, catalogueQuote: current.catalogueProof?.quote,
+      proof: { reviewed, published: source, contentDigest: digest(snapshot) },
       resolutionKey: 'rovo-trial:resolution:v1:' + sourceDigest(config, actor, reviewed),
     };
   }
@@ -448,10 +456,8 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
     if (published.pageVersion === reviewed.pageVersion) return { status: 'awaiting_publication' };
     const report = reviewPublishedReplacement(publication.body, saved.draft, saved.verification);
     if (proof.scopedFamily && report.status === 'ready_for_human_confirmation') {
-      const { blocks } = readPublishedBlocks(publication.body, { includeContext: true });
-      const setting = assessScopedSetting(publication.jira, blocks);
-      if (nonCurrentGuideTitle.test(publication.pageTitle ?? '') || setting?.family !== proof.scopedFamily ||
-          !setting.aligned || setting.replacement !== saved.draft.after) {
+      const setting = assessScopedSetting(publication.jira, publication.body, publication.settingSource);
+      if (setting?.family !== proof.scopedFamily || !setting.aligned || setting.replacement !== saved.draft.after) {
         return { ...report, status: 'insufficient_evidence', reasons: ['scoped_setting_unverified'] };
       }
     }

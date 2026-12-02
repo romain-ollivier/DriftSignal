@@ -64,7 +64,7 @@ function batchAlignment(jira, statements, blocks) {
   return { family: 'batch', blocks };
 }
 
-export function assessInitialAlignment(jira, storage) {
+export function assessInitialAlignment(jira, storage, scopedSource) {
   const { context } = profileJiraChange({ fields: { description: jira } });
   if (context.environment !== 'production' || context.uncertainties.length ||
       (context.deploymentState !== 'unknown' && context.deploymentState !== 'deployed')) return null;
@@ -74,7 +74,7 @@ export function assessInitialAlignment(jira, storage) {
   const blocks = content.filter(block =>
     !(block.kind === 'paragraph' && !block.section.length && /^Service(?: id| name)?\s*:\s*[\w.:-]+$/iu.test(block.text)));
   const statements = operationStatements(jira);
-  const setting = context.deploymentState === 'deployed' ? assessScopedSetting(jira, content) : null;
+  const setting = context.deploymentState === 'deployed' ? assessScopedSetting(jira, storage, scopedSource) : null;
   const deployedAlignment = context.deploymentState === 'deployed'
     ? batchAlignment(jira, statements, blocks) ?? (setting?.aligned ? setting : null) : null;
   const result = deployedAlignment ?? restartAlignment(statements, blocks);
