@@ -701,3 +701,9 @@ Read-only tenant preflight verified the Jira revisions and current v1 guides for
 | DSVOL-28 | A or B | Keep the already aligned South relay and preserve the North relay instruction. |
 
 Staging deployment and the live-model receipt are pending. The preflight used the connected Atlassian account for source reads and did not revalidate B's live access or run the model. No Atlassian writes or deploy were performed.
+
+### Forge staging 2.22.0 · Scoped setting candidate deployed
+
+The operator fast-forwarded to `ae0132d8b2692c53846a62e8cfca96bbcacdb523` and deployed DriftSignal to Forge staging as `2.22.0`. The supplied CLI transcript shows Node 22.23.5, a successful Custom UI build, clean Forge lint, and a successful staging deploy. The Developer Console independently shows a successful staging deployment on 2026-12-02. The CLI transcript supplies the full version. No dependency remediation was applied during this deployment.
+
+Read-only preflight with B opened DSVOL-12, DSVOL-25 and DSVOL-28 in the Jira browser session. The DriftSignal issue panel was unavailable on those three issues. This is a live panel-access blocker, with no proposal, Keep or confidentiality verdict for B on those issues. The live-model receipt with A is pending.
