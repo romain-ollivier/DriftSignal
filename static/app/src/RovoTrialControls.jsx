@@ -19,6 +19,7 @@ const publicationReasons = {
   endpoint_retirement_unverified: 'Retirement of the old route for nominal production traffic is unverified.',
   endpoint_production_unverified: 'Deployment of the replacement in the affected production scope is unverified.',
   endpoint_citation_unverified: 'The Jira citation does not establish retirement of the old route.',
+  scoped_setting_unverified: 'The publication needs a current instruction for the reviewed site or region.',
   procedure_prerequisite_unverified: 'Jira does not establish the proposed prerequisites for this procedure.',
   procedure_exception_unverified: 'A change to the existing recovery exception is unverified.',
   procedure_preflight_unverified: 'The required preflight or the evidence for its exception is unverified.',

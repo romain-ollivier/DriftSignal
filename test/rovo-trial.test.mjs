@@ -1654,6 +1654,91 @@ test('An aligned regional cache profile keeps both scoped instructions and recor
   assert.equal((await trial.checkAlignment(config, 'account-a', latest)).confirmedAt, undefined);
 });
 
+const scopedChanges = [
+  {
+    family: 'configuration', service: 'claims-cache', scope: 'Suisse', otherScope: 'Belgique',
+    jiraQuote: 'Basculer le cache du périmètre Suisse sur le profil fast.',
+    before: 'Utiliser le profil standard pour la Suisse.', after: 'Utiliser le profil fast pour la Suisse.',
+    retained: 'Conserver le profil standard pour les autres régions.',
+  },
+  {
+    family: 'network', service: 'clearing-link', scope: 'Lyon', otherScope: 'Nantes',
+    jiraQuote: 'Le site Lyon a basculé sur la nouvelle passerelle Iris.',
+    before: 'Pour le site Lyon, utiliser la passerelle Olympe.', after: 'Pour le site Lyon, utiliser la passerelle Iris.',
+    retained: 'Le site Nantes continue d’utiliser Olympe.',
+    conflictingRetained: 'Le site Lyon continue d’utiliser Olympe.',
+  },
+  {
+    family: 'network', service: 'freight-link', scope: 'Lille', otherScope: 'Pau',
+    jiraQuote: 'Le site Lille a basculé en production sur le relais Lambda.',
+    before: 'Utiliser le relais Sigma au site Lille.', after: 'Utiliser le relais Lambda au site Lille.',
+    retained: 'Maintenir le relais Sigma sur le site Pau.',
+    conflictingRetained: 'Maintenir le relais Sigma sur le site Lille.',
+  },
+];
+
+for (const scenario of scopedChanges) {
+  const { family, service, scope, otherScope, jiraQuote, before, after, retained, conflictingRetained } = scenario;
+  const description = ['Service: ' + service, 'Environment: production', 'Deployment status: Deployed to production', jiraQuote].join('\n');
+  const body = instruction => '<h2>Exploitation nominale</h2><p>Service: ' + service + '</p><p>' + instruction + '</p><p>' + retained + '</p>';
+  const pageBody = body(before);
+  const proposal = { jiraQuote, before, after };
+
+  test(`Scoped ${service} correction keeps unrelated instructions and verifies the published change`, async () => {
+    const { trial, records, publish, setPageTitle } = setup({ description, pageBody });
+    assert.ok((await trial.checkAlignment(config, 'account-a', viewed)).question);
+    const preview = await trial.suggest(config, 'account-a', viewed, async () => proposal);
+    assert.equal(preview.impact.family, family);
+    assert.deepEqual(preview.impact.passage.section, ['Exploitation nominale']);
+    assert.ok(preview.impact.retained.some(passage => passage.quote === retained));
+    assert.equal(records.size, 0);
+    await trial.save(config, 'account-a', viewed, preview.confirmation, preview.draft);
+    assert.equal(await trial.load(config, 'account-b', viewed), null);
+    const published = body(after);
+    publish(published.replace('<p>' + retained + '</p>', ''));
+    assert.ok((await trial.recheck(config, 'account-a', viewed)).reasons.includes('instruction_unverified'));
+    publish(published.replace('<p>' + after + '</p>', '<blockquote><p>' + after + '</p></blockquote>'));
+    assert.equal((await trial.recheck(config, 'account-a', viewed)).status, 'insufficient_evidence');
+    publish(published);
+    setPageTitle('Historique');
+    assert.deepEqual((await trial.recheck(config, 'account-a', viewed)).reasons, ['scoped_setting_unverified']);
+    setPageTitle('Runbook');
+    const report = await trial.recheck(config, 'account-a', viewed);
+    assert.equal(report.status, 'ready_for_human_confirmation');
+    assert.ok(report.preservedInstructions.some(passage => passage.quote === retained));
+    await assert.rejects(trial.confirmPublication(config, 'account-b', viewed, report.verificationToken));
+    const confirmed = await trial.confirmPublication(config, 'account-a', viewed, report.verificationToken);
+    assert.equal(confirmed.status, 'resolved_verified');
+    assert.deepEqual(await trial.recheck(config, 'account-a', viewed), confirmed);
+    const aligned = await trial.checkAlignment(config, 'account-b', { ...viewed, pageVersion: viewed.pageVersion + 3 });
+    assert.equal(aligned.family, family);
+    assert.deepEqual(aligned.passages.map(passage => passage.quote), [after, retained]);
+  });
+
+  test(`Scoped ${service} correction defers ambiguous or out-of-scope evidence`, async () => {
+    const variants = [
+      { description: description.replace('Deployed to production', 'Deployed to staging') },
+      { description: description + '\nDeployment status: Not deployed to production' },
+      { description: description + '\n' + jiraQuote.replace(scope, otherScope) },
+      { pageBody: pageBody.replace('Service: ' + service, 'Service: unrelated-service') },
+      { pageBody: pageBody.replace('<p>Service: ' + service + '</p>', '') },
+      { pageBody: pageBody.replace('Exploitation nominale', 'Historique') },
+      { pageBody: pageBody.replace('<p>' + retained + '</p>', '') },
+      { pageBody: pageBody + '<p>' + after + '</p>' },
+      { draft: { ...proposal, after: after.replace(scope, otherScope) } },
+      { draft: { ...proposal, jiraQuote: 'Service: ' + service } },
+    ];
+    if (conflictingRetained) variants.push({ pageBody: pageBody.replace(retained, conflictingRetained) });
+    for (const variant of variants) {
+      const { trial, records } = setup({ description, pageBody, ...variant });
+      const result = await trial.suggest(config, 'account-a', viewed, async () => variant.draft ?? proposal);
+      assert.ok(result.question, JSON.stringify(variant));
+      assert.equal(result.confirmation, undefined);
+      assert.equal(records.size, 0);
+    }
+  });
+}
+
 test('A preview cannot authorize keep after the source changes or access is withdrawn', async () => {
   const fixture = agateFixture();
   const { displayed, guide, recommendation, records, settings, trial } = fixture;
