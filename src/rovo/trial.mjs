@@ -517,11 +517,17 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
         throw error;
       }
     },
-    async suggest(config, actor, viewed, propose) {
+    async suggest(config, actor, viewed, propose, reportOutcome) {
+      const finish = (outcome, result) => {
+        reportOutcome?.(outcome);
+        return result;
+      };
       const sources = await currentSources(config, viewed);
       const initial = evidence(config, sources);
       const fallback = { question: replacementQuestions.baseline_unavailable };
-      if (initial.mode === 'question') return { question: initial.question ?? fallback.question };
+      if (initial.mode === 'question') {
+        return finish('initial_source_gate', { question: initial.question ?? fallback.question });
+      }
 
       const { jira, confluence } = initial;
       // Only verified excerpt text crosses the model boundary. Never send selection or confirmation tokens.
@@ -533,20 +539,24 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
         unavailable = true;
       }
       const latest = await currentSources(config, viewed);
-      if (unavailable) return { unavailable: true };
-      if (!proposal) return fallback;
+      if (unavailable) return finish('model_unavailable', { unavailable: true });
+      if (!proposal) return finish('model_abstained', fallback);
       const current = evidence(config, latest);
-      if (current.mode === 'question') return { question: current.question ?? fallback.question };
+      if (current.mode === 'question') {
+        return finish('refreshed_source_gate', { question: current.question ?? fallback.question });
+      }
       if (!jira.includes(proposal.jiraQuote) || !confluence.includes(proposal.before) ||
-          !current.jira.includes(proposal.jiraQuote) || !current.confluence.includes(proposal.before) ||
-          proposal.before.trim() === proposal.after.trim()) return fallback;
+          !current.jira.includes(proposal.jiraQuote) || !current.confluence.includes(proposal.before)) {
+        return finish('literal_quote_mismatch', fallback);
+      }
+      if (proposal.before.trim() === proposal.after.trim()) return finish('unchanged_proposal', fallback);
       const draft = draftFrom(proposal, current);
       const { question, impact } = evaluateDraft(draft, latest);
-      if (question) return { question };
-      return draftPreview(config, {
+      if (question) return finish('replacement_unverified', { question });
+      return finish('preview_ready', draftPreview(config, {
         ...tokenIdentity(config, actor), id: randomUUID(), source: current.source,
         expiresAt: now() + SESSION_MS, draft,
-      }, draft, impact);
+      }, draft, impact));
     },
     async start(config, actor, viewed) {
       const { source, mode, question } = await currentEvidence(config, viewed);

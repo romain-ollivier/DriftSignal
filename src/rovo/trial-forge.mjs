@@ -95,7 +95,7 @@ export function createForgeRovoTrial({ readSources, readCatalogue }) {
     define('suggestRovoTrialDraft', async (config, actor, { viewed }) => {
       const model = process.env.DRIFTSIGNAL_TRIAL_MODEL?.trim();
       if (!model) return { unavailable: true };
-      return trial.suggest(config, actor, viewed, async excerpts => {
+      const propose = async excerpts => {
         const { chat } = await import('@forge/llm');
         if (process.env.DRIFTSIGNAL_AGATE_MODEL_TRACE !== '1' || config.issueKey !== 'DSSTG-7') {
           return proposeModelDraft(excerpts, { model, chat });
@@ -126,7 +126,15 @@ export function createForgeRovoTrial({ readSources, readCatalogue }) {
           }));
           throw error;
         }
-      });
+      };
+      if (config.issueKey !== 'DSVOL-12') return trial.suggest(config, actor, viewed, propose);
+      // The staging receipt needs the stage only, with no source, proposal or actor data.
+      let outcome = 'request_failed';
+      try {
+        return await trial.suggest(config, actor, viewed, propose, code => { outcome = code; });
+      } finally {
+        console.info('DriftSignal scoped cache diagnostic', outcome);
+      }
     });
     define('startRovoTrial', (config, actor, { viewed }) => trial.start(config, actor, viewed));
     define('previewRovoTrialDraft', (config, actor, { viewed, proposal }) => trial.preview(config, actor, viewed, proposal));

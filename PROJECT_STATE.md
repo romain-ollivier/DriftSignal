@@ -720,3 +720,11 @@ The Jira browser was switched between the two existing test sessions. With A, th
 | DSVOL-28 A | Check current alignment returned Keep instruction with both the aligned South relay instruction and the separate North relay instruction from the published guide. |
 
 These were preview checks. No draft, Keep confirmation, Jira edit or Confluence publication was saved. The DSVOL-12 generic question can result from multiple stages in the resolver. Its exact cause remains open. The next diagnostic should distinguish an incomplete source before the call, a model abstention, a literal quote mismatch, and a rejected replacement, using aggregate stages without source text.
+
+### DSVOL-12 · Isolate the live cache proposal refusal
+
+A read-only replay used the current Jira rendered HTML converted into a local paragraph-and-hard-break fixture, and the v1 published Confluence body fetched from the tenant. The exact scoped replacement supplied to the actual resolver produced a preview and retained the other-regions instruction. An injected model abstention and a replacement with a changed sentence shape produced the same generic question as the live preview. This replay does not capture the original Jira ADF or the live proposal.
+
+The suggestion resolver now reports its terminal stage to an optional internal observer. Forge writes one fixed outcome code per DSVOL-12 suggestion invocation from the configured staging trial. The codes distinguish the initial or refreshed source gate, an unavailable or abstaining model, mismatching literal quotes, an unchanged proposal, an unverified replacement, and a ready preview. Other issue keys do not enter this diagnostic. No source text, generated text, model response, page identity, actor or token is logged by this change. Panel responses and approval behavior are unchanged.
+
+The focused regression covers eight outcomes and checks that the diagnostic is absent from the public result and no decision is saved. Under Node 22.23.5, 315 tests, the synthetic, Lot A and Lot B benchmarks and the UI build passed. The diagnostic is not deployed. After staging deployment, run one new A preview of DSVOL-12 and inspect the latest `DriftSignal scoped cache diagnostic` line before deciding whether to correct the prompt, source checks or replacement parser.

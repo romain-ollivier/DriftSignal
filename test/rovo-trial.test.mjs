@@ -1739,6 +1739,38 @@ for (const scenario of scopedChanges) {
   });
 }
 
+test('The staging proposal diagnostic separates generic question paths without exposing an outcome to Jira', async () => {
+  const { jiraQuote, before, after, retained, service } = scopedChanges[0];
+  const description = ['Service: ' + service, 'Environment: production', 'Deployment status: Deployed to production', jiraQuote].join('\n');
+  const pageBody = '<h2>Exploitation nominale</h2><p>Service: ' + service + '</p><p>' + before + '</p><p>' + retained + '</p>';
+  const proposal = { jiraQuote, before, after };
+  const ask = async ({ outcome, propose, initialBody = pageBody }) => {
+    const fixture = setup({ description, pageBody: initialBody });
+    const reported = [];
+    const result = await fixture.trial.suggest(config, 'account-a', viewed, () => propose(fixture),
+      code => reported.push(code));
+    assert.deepEqual(reported, [outcome]);
+    assert.equal(JSON.stringify(result).includes(outcome), false);
+    assert.equal(fixture.records.size, 0);
+    return result;
+  };
+  const unavailablePage = pageBody + '<p><a href="/wiki/pages/77">Other page</a></p>';
+  const question = await ask({ outcome: 'initial_source_gate', initialBody: unavailablePage,
+    propose: () => assert.fail('The model must not be called') });
+  for (const [outcome, propose] of [
+    ['refreshed_source_gate', f => { f.setPageBody(unavailablePage); return proposal; }],
+    ['model_abstained', () => null],
+    ['literal_quote_mismatch', () => ({ ...proposal, before: before.slice(0, -1) + '!' })],
+    ['unchanged_proposal', () => ({ ...proposal, after: before })],
+    ['replacement_unverified', () => ({ ...proposal, after: after.replace('Suisse', 'Belgique') })],
+  ]) {
+    assert.deepEqual(await ask({ outcome, propose }), question);
+  }
+  assert.deepEqual(await ask({ outcome: 'model_unavailable', propose: () => { throw new Error('fixture failure'); } }),
+    { unavailable: true });
+  assert.equal((await ask({ outcome: 'preview_ready', propose: () => proposal })).draft.after, after);
+});
+
 test('Scoped decision requires authoritative Jira text and a single current production section', async () => {
   const { jiraQuote, before, after, retained, service } = scopedChanges[1];
   const metadata = ['Service: ' + service, 'Environment: production', 'Deployment status: Deployed to production'];
