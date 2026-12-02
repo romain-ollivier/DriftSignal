@@ -53,6 +53,7 @@ export async function createTenant(caseName) {
   let body = guide.body;
   let delivery;
   let modelDecision = 'replace';
+  let secondGuide = false;
   const ticketId = '101';
   const issue = { id: ticketId, self: origin + '/rest/api/3/issue/' + ticketId, key: scenario.key,
     fields: { summary: ticket.summary, description: { version: 1, type: 'doc',
@@ -74,12 +75,17 @@ export async function createTenant(caseName) {
         // Ordinary guides are indexed by the Jira service. The Agate guide is reachable only by its catalogue.
         const service = ticket.description[0].slice('Service: '.length);
         const indexed = match && [service, alias].includes(match[1]);
-        const ids = !indexed ? [] : !viaCatalogue ? ['52'] : match[2] ? ['51'] : ['51', '61'];
+        const ids = !indexed ? [] : !viaCatalogue ? secondGuide ? ['52', '54'] : ['52'] : match[2] ? ['51'] : ['51', '61'];
         return Response.json({ _links: { base: origin }, results: ids.map(id =>
           ({ content: { id, title: viaCatalogue ? catalogue.title : title } })) });
       }
-      const id = url.pathname.match(/^\/wiki\/api\/v2\/pages\/(51|52|61|62)$/)?.[1];
+      const id = url.pathname.match(/^\/wiki\/api\/v2\/pages\/(51|52|54|61|62)$/)?.[1];
       assert.ok(id);
+      if (id === '54') {
+        if (account.getStore() === 'B') return new Response(null, { status: 403 });
+        return Response.json({ id, title: 'Second dispatch guide', status: 'current', type: 'page',
+          _links: { base: origin }, version: { number: 1 }, body: { storage: { value: guide.body } } });
+      }
       if (id === '52' && account.getStore() === 'B') return new Response(null, { status: 403 });
       const isGuide = id.endsWith('2');
       return Response.json({ id, title: isGuide ? title : catalogue.title, status: 'current', type: 'page',
@@ -141,6 +147,7 @@ export async function createTenant(caseName) {
       });
     },
     setDecision(value) { modelDecision = value; },
+    enableSecondGuide() { secondGuide = true; },
     publish(replacement, retainEvidence) {
       body = guide.body.replace(before, replacement);
       if (!retainEvidence) body = body.replace(preserved, '');

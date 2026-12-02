@@ -5,6 +5,7 @@ import { normalizeEvidenceText, readPublishedBlocks } from './published-page.mjs
 const MAX_PASSAGES = 4;
 const MAX_QUOTE = 260;
 const METADATA = /^(?:service(?:\s+id)?|environment|env|deployment status)\s*:/iu;
+const SERVICE_LINE = /^service(?:\s+(?:id|name))?\s*:\s*(\S+)$/iu;
 const ARCHIVED_SECTION = /^(?:history|historical|archived|archives|historique)\b/iu;
 const HISTORICAL_TEXT = /^(?:previously|formerly|historically|historical|auparavant|anciennement)\b/iu;
 const ROLLBACK = /\b(?:rollback|reversal drill|retour arri[eè]re)\b/iu;
@@ -88,9 +89,16 @@ export function createPassageReader(issue, profile, narrative) {
   const literalPatterns = (narrative.terms ?? []).filter(term => term.kind === 'literal')
     .map(term => literalPattern(normalizeEvidenceText(term.text), term.mode === 'path'));
   const isProduction = profile.context?.environment === 'production';
+  const declaredServices = new Set((profile.signals ?? [])
+    .filter(signal => signal.family === 'service_identity')
+    .map(signal => signal.normalizedValue));
 
   return function readPassages(page) {
     const { blocks, gaps } = readPublishedBlocks(page?.body?.storage?.value, { includeContext: true });
+    const pageServices = blocks.flatMap(block => {
+      const declaration = block.kind === 'paragraph' && !block.table && block.text.match(SERVICE_LINE);
+      return declaration ? [declaration[1].toLowerCase()] : [];
+    });
     const candidates = [];
     for (const [index, block] of blocks.entries()) {
       if (block.kind === 'heading' || block.table?.isHeader || METADATA.test(block.text)) continue;
@@ -134,6 +142,8 @@ export function createPassageReader(issue, profile, narrative) {
         : first?.matchedBy === 'jira_wording' ? 'literal_search_mention'
           : first?.matchedBy === 'page_context' ? 'page_preview_only' : first ? 'structured_passage' : 'none',
       passages,
+      serviceMatch: gaps.length === 0 && declaredServices.size === 1 &&
+        pageServices.length === 1 && declaredServices.has(pageServices[0]),
       passageCoverage: { gaps, limited: ordered.length > MAX_PASSAGES },
     };
   };

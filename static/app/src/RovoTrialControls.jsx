@@ -62,7 +62,7 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
   const [preview, setPreview] = useState(null);
   const [editedAfter, setEditedAfter] = useState(null);
   const [saved, setSaved] = useState(null);
-  const [reviewedVersion, setReviewedVersion] = useState(String(viewed.pageVersion ?? ''));
+  const [recoveryVersion, setRecoveryVersion] = useState('');
   const [publication, setPublication] = useState(null);
   const [alignment, setAlignment] = useState(null);
   const [question, setQuestion] = useState('');
@@ -196,8 +196,9 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
   const draft = activeDraft?.draft;
   const editing = editedAfter !== null;
   const editTooLong = editing && new TextEncoder().encode(editedAfter).length > 700;
-  const version = Number(reviewedVersion);
+  const version = saved ? saved.source.pageVersion : Number(recoveryVersion);
   const locked = busy || waiting || Boolean(preview);
+  const verify = () => run('recheckRovoTrialPublication', { reviewedVersion: version }, setPublication);
   return <div className="privateReview">
     <strong>Rovo staging trial</strong>
     <p className="note">Review the Jira evidence and proposed wording before saving a private draft.</p>
@@ -228,7 +229,6 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
       <button type="button" className="secondary" disabled={locked}
         onClick={() => run('loadRovoTrialDraft', {}, result => {
           setSaved(result);
-          if (result) setReviewedVersion(String(result.source.pageVersion));
           setStatus(result ? 'Saved draft loaded.' : 'No saved draft for these source versions.');
         })}>Load saved draft</button>
       {showModelCheck && <button type="button" className="secondary" disabled={locked}
@@ -269,7 +269,6 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
         <button type="button" className="secondary" disabled={busy}
           onClick={() => run('saveRovoTrialDraft', { confirmation: preview.confirmation, draft: preview.draft }, result => {
             setSaved(result);
-            setReviewedVersion(String(result.source.pageVersion));
             setPreview(null);
             setStatus('Private draft saved.');
           })}>Confirm and save this draft</button>
@@ -279,19 +278,18 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
       <button type="button" className="secondary" disabled={busy} onClick={discardDraft}>Cancel Rovo trial</button>
     </div>}
     {showVerification && <div className="investigationDetail">
-      <label className="note">Page version of your confirmed draft{' '}
-        <input type="number" min="1" step="1" value={reviewedVersion} disabled={locked}
-          onChange={event => {
-            setReviewedVersion(event.target.value);
-            setPublication(null);
-          }} />
-      </label>
-      <div className="investigationActions">
-        <button type="button" className="secondary" disabled={locked || !Number.isSafeInteger(version) || version < 1}
-          onClick={() => run('recheckRovoTrialPublication', { reviewedVersion: version }, setPublication)}>
-          Verify published page
-        </button>
-      </div>
+      {saved ? <button type="button" className="secondary" disabled={locked} onClick={verify}>Verify published page</button>
+        : <details>
+          <summary>Recover a previously approved draft</summary>
+          <div className="verifyControls">
+            <label>Approved draft version
+              <input type="number" min="1" step="1" value={recoveryVersion} disabled={locked}
+                onChange={event => { setRecoveryVersion(event.target.value); setPublication(null); }} />
+            </label>
+            <button type="button" className="secondary" disabled={locked || !Number.isSafeInteger(version) || version < 1}
+              onClick={verify}>Verify published page</button>
+          </div>
+        </details>}
       {publication && <div>
         <p role="status">{publicationStatus[publication.status]}</p>
         <p className="note">Reviewed v{publication.reviewedVersion} · Published v{publication.publishedVersion}

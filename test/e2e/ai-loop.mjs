@@ -54,10 +54,10 @@ export async function exerciseAiLoop(t, caseName) {
   const button = (tab, name) => tab.getByRole('button', { name, exact: true });
   const tools = tab => tab.locator('.reviewTools');
   async function start(tab) {
-    if ((await tools(tab).getAttribute('open')) === null) await tools(tab).locator('summary').click();
+    if ((await tools(tab).getAttribute('open')) === null) await tools(tab).getByText('Investigation tools', { exact: true }).click();
     await button(tab, 'Start investigation →').click();
   }
-  const text = (tab, value) => tab.getByText(value, { exact: true }).first().waitFor();
+  const text = (tab, value) => tab.getByText(value, { exact: true }).filter({ visible: true }).first().waitFor();
   const doc = tab => tab.locator('.investigationDoc').filter({ has: tab.getByText(title, { exact: true }) });
   const impact = tab => tab.getByRole('region', { name: 'Documentation impact' });
   const inspect = tab => doc(tab).getByRole('button', { name: 'Inspect passages' }).click();
@@ -75,7 +75,10 @@ export async function exerciseAiLoop(t, caseName) {
   await accept().waitFor();
   assert.equal(await tools(a).getAttribute('open'), null);
   for (const wording of [scenario.before, after]) await review.getByText(wording, { exact: true }).waitFor();
-  assert.equal(await review.getByText(preserved, { exact: true }).count(), 0);
+  assert.equal(await review.getByText(preserved, { exact: true }).isVisible(), false);
+  assert.equal(await review.getByRole('spinbutton').isVisible(), false);
+  const legacyControls = a.getByRole('button', { name: /Scan documentation|Run B0|Run B1/ });
+  assert.equal(await legacyControls.count(), 0);
   await accept().click();
   const dialog = a.getByRole('dialog', { name: 'Confirm documentation update' });
   await dialog.waitFor();
@@ -121,10 +124,12 @@ export async function exerciseAiLoop(t, caseName) {
   assert.match(await card.innerText(), /v1/);
   if (viaCatalogue) assert.match(await card.innerText(), /Catalogue evidence/);
   assert.equal(tenant.records.size, 0);
-  await tools(a).locator('summary').click();
+  await tools(a).getByText('Investigation tools', { exact: true }).click();
   await accept().click();
   await dialog.getByRole('button', { name: 'Confirm and save', exact: true }).click();
   await review.getByRole('heading', { name: 'Update approved' }).waitFor();
+  await review.getByRole('button', { name: 'Verify publication', exact: true }).waitFor();
+  assert.equal(await review.getByRole('spinbutton').count(), 0);
   assert.equal(tenant.records.size, 1);
 
   await a.reload();
@@ -163,6 +168,7 @@ export async function exerciseAiLoop(t, caseName) {
   await review.getByText('Reviewed v1 · Published v3', { exact: true }).waitFor();
   await start(a);
   await inspect(a);
+  await doc(a).getByText('Recover a previously approved draft', { exact: true }).click();
   await tools(a).getByRole('spinbutton').fill('1');
   await verify();
   await text(a, 'Your account confirmed the published correction.');
@@ -185,6 +191,19 @@ export async function exerciseAiLoop(t, caseName) {
     await alignment();
     await text(a, 'Your account confirmed the current instruction for this version.');
     assert.equal(await button(a, 'Confirm keep instruction').count(), 0);
+    assert.equal(tenant.records.size, 4);
+  }
+  if (caseName === 'dispatch') {
+    tenant.enableSecondGuide();
+    await a.reload();
+    const first = review.getByRole('article', { name: title, exact: true });
+    const second = review.getByRole('article', { name: 'Second dispatch guide', exact: true });
+    await first.getByText('Published update verified.', { exact: true }).waitFor();
+    await second.getByRole('button', { name: 'Reject change', exact: true }).click();
+    const reject = a.getByRole('dialog', { name: 'Reject proposed update' });
+    await reject.getByRole('button', { name: 'Confirm rejection', exact: true }).click();
+    await second.getByText('Proposal rejected.', { exact: true }).waitFor();
+    assert.equal(await first.getByText('Published update verified.', { exact: true }).count(), 1);
     assert.equal(tenant.records.size, 4);
   }
   assert.deepEqual(browserErrors, []);

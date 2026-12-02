@@ -54,8 +54,13 @@
 .reviewComparison {display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0;}
 .reviewComparison > div {min-width: 0; border: 1px solid #334b60; border-radius: 9px; padding: 13px; background: #111b28;}
 .reviewComparison > div + div {border-color: #477466; background: #142820;}
-.reviewComparison h3 {margin: 0 0 7px; font-size: 13px;}
+.reviewComparison h4 {margin: 0 0 7px; font-size: 13px;}
 .reviewComparison p,.reviewDialog blockquote {margin: 0; white-space: pre-wrap; overflow-wrap: anywhere;}
+.guideReview {padding: 15px; margin: 0 0 14px; border: 1px solid #334b60; border-radius: 10px;}
+.guideReview h2 {overflow-wrap: anywhere;}
+.guideReview h3 {font-size: 15px; color: #edf3f7;}
+.reviewRecovery,.reviewRetained,.reviewCandidates {margin: 12px 0;}
+.reviewRecovery summary,.reviewRetained summary,.reviewCandidates summary {cursor: pointer; color: #cde9e5;}
 .reviewError {color: #ffc9c2;}
 .reviewTextButton {display: block; padding: 0; margin: 12px 0; background: none; color: #93d6cd; text-decoration: underline;}
 .reviewTextButton:hover:not(:disabled) {background: none; color: #c5f4ed;}

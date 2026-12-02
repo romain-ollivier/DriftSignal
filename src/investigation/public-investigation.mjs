@@ -157,6 +157,7 @@ export function toPublicInvestigation({ profile, issue, plan, retrieval, authori
           ...(narrative && !scoped && verified.passages ? {
             passages: verified.passages,
             passageCoverage: verified.passageCoverage,
+            ...(verified.serviceMatch ? { serviceMatch: true } : {}),
           } : {}),
         },
         reviewStatus: 'NOT_ASSESSED',
