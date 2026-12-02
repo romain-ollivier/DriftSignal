@@ -707,3 +707,16 @@ Staging deployment and the live-model receipt are pending. The preflight used th
 The operator fast-forwarded to `ae0132d8b2692c53846a62e8cfca96bbcacdb523` and deployed DriftSignal to Forge staging as `2.22.0`. The supplied CLI transcript shows Node 22.23.5, a successful Custom UI build, clean Forge lint, and a successful staging deploy. The Developer Console independently shows a successful staging deployment on 2026-12-02. The CLI transcript supplies the full version. No dependency remediation was applied during this deployment.
 
 Read-only preflight with B opened DSVOL-12, DSVOL-25 and DSVOL-28 in the Jira browser session. The DriftSignal issue panel was unavailable on those three issues. This is a live panel-access blocker, with no proposal, Keep or confidentiality verdict for B on those issues. The live-model receipt with A is pending.
+
+### Forge staging 2.22.0 · Scoped setting live preview
+
+The Jira browser was switched between the two existing test sessions. With A, the issue app actions opened the STG panel on DSVOL-12, DSVOL-25 and DSVOL-28. B subsequently could use the panels already opened on DSVOL-12 and DSVOL-25. No access or permission changes were made. This supersedes the initial panel-access blocker for those two B checks.
+
+| Ticket/profile | Live preview result |
+| --- | --- |
+| DSVOL-12 A | The expected v1 guide was present and disclosed the correct published passages to A. Both the main review and the named guide's AI action returned the generic More information needed question. Discovery succeeded and the expected correction did not. |
+| DSVOL-12 B | The restricted guide's title and quoted instruction were absent from the picker and the panel investigation. Selecting the visible archive resulted in More information needed. No correction was proposed on that tested alternative. |
+| DSVOL-25 A and B | The principal panel proposed the Atlas-to-Lumen change for the East site on both accounts. The detailed A review included the current v1 passage and explicitly retained the West site's existing Atlas instruction. |
+| DSVOL-28 A | Check current alignment returned Keep instruction with both the aligned South relay instruction and the separate North relay instruction from the published guide. |
+
+These were preview checks. No draft, Keep confirmation, Jira edit or Confluence publication was saved. The DSVOL-12 generic question can result from multiple stages in the resolver. Its exact cause remains open. The next diagnostic should distinguish an incomplete source before the call, a model abstention, a literal quote mismatch, and a rejected replacement, using aggregate stages without source text.
