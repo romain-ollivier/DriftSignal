@@ -640,3 +640,27 @@ The operator's staging capture showed Keep instruction for DSVOL-10, citing the 
 ### DSVOL-10 · Live A/B keep receipt closed
 
 The operator confirmed that A still saw the private keep confirmation after reloading. B independently received Keep instruction with the same two v1 passages and still had its own Confirm keep instruction action. The revision and the guide version matched across the captures, and search coverage remained partial. This closes the focused DSVOL-10 Forge receipt for alignment, persistence, and account isolation. The operator did not confirm B or publish in Confluence as part of the check.
+
+### DSVOL 5,000 · Campaign replay across eight change families
+
+Measured against `7ca9f1994b94f60413b5da62f5587eeb555a8151` (application code at `2b7518d`) under Node 22.23.5. The frozen corpus contains 48 Jira tickets and 5,000 pages. The source and annotation SHA-256 checks passed before and after the replay. We ran 96 simulations with A/B access rules and 48 additional local replays with A's captured Confluence CQL results. Page bodies were supplied locally. Discovery used structured queries, up to four searches of 50 hits and ten read attempts per execution. The campaign replay did not call the live model.
+
+Counts below are exact versioned target passages cited out of accessible targets for discovery, and accepted proposals or alignment checks out of expected guides for the decision replay.
+
+| Family | A · Captured CQL | A · Simulated | B · Simulated | Correction · A+B | Keep · A+B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| API and versions | 5/6 | 5/6 | 5/6 | 0/10 | 0/2 |
+| Configuration and flags | 5/6 | 6/6 | 5/5 | 4/9 | 2/2 |
+| Batch and scheduling | 4/6 | 5/6 | 5/5 | 0/8 | 0/2 |
+| Data and schemas | 6/6 | 6/6 | 5/5 | 0/9 | 0/2 |
+| Network and infrastructure | 4/6 | 5/6 | 5/6 | 0/10 | 0/2 |
+| Identity and certificates | 6/6 | 6/6 | 4/4 | 0/7 | 0/2 |
+| Recovery and backup | 4/6 | 5/6 | 5/6 | 0/10 | 0/2 |
+| Monitoring and on-call | 5/6 | 6/6 | 5/5 | 0/9 | 0/2 |
+| **Total** | **39/48** | **44/48** | **39/42** | **4/72** | **2/16** |
+
+With captured CQL, 33 targets appeared in the search results and all were read. Catalogue links added six more. The remaining nine were absent from both paths in this replay. All targets were cited for 31/40 cases with expected guides with captured CQL, 36/40 in simulated A, and 33/36 in simulated B. Six restricted-source markers were checked in replayed B responses with zero disclosures observed.
+
+The decision replay supplied the authorized reference guides and the annotated replacement wording directly to the resolver. The four accepted scoped flag proposals preserved all expected instructions, covering all corrections in 2/58 ticket/profile cases. The two keep checks were DSVOL-10 for A and B. Of the 68 correction divergences, 11 stopped at evidence or service relationship checks, four at endpoint retirement, three at batch completion, four at procedure prerequisites and 46 at the combined proof or passage check. A separate wording control restored “du lot” in three annotated batch proposals and produced 7/72 accepted corrections overall. The primary replay retains the frozen wording. Review the evidence and expected decision before classifying refusals as product errors. The 22 ticket/profile cases annotated Request evidence were outside automated decision scoring.
+
+On Forge staging with B, DSVOL-1, DSVOL-7 and DSVOL-13 each displayed the reference guide at positions 6, 9 and 10, respectively, in a ten-document investigation limited to the 24 campaign spaces. These checks measured guide discovery. Six other sampled Jira issues opened, but the DriftSignal panel could not be launched with the available session. Live campaign-wide discovery and model decision scores remain pending. No Atlassian content, settings, rights or storage were changed during this measurement. Only aggregates are recorded here.
