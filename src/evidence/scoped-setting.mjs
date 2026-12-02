@@ -95,6 +95,6 @@ export function assessScopedSetting(jira, storage, { description, title } = {}) 
         (resource && lower(resource) !== lower(declared.match.resource))) return null;
   }
 
-  return { family: declared.setting.family, blocks: [current, retained],
+  return { family: declared.setting.family, jiraQuote: declared.quote, blocks: [current, retained],
     ...instructionFor(declared, current.text) };
 }

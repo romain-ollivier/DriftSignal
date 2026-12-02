@@ -1759,16 +1759,66 @@ test('The staging proposal diagnostic separates generic question paths without e
     propose: () => assert.fail('The model must not be called') });
   for (const [outcome, propose] of [
     ['refreshed_source_gate', f => { f.setPageBody(unavailablePage); return proposal; }],
-    ['model_abstained', () => null],
     ['literal_quote_mismatch', () => ({ ...proposal, before: before.slice(0, -1) + '!' })],
     ['unchanged_proposal', () => ({ ...proposal, after: before })],
     ['replacement_unverified', () => ({ ...proposal, after: after.replace('Suisse', 'Belgique') })],
   ]) {
     assert.deepEqual(await ask({ outcome, propose }), question);
   }
+  assert.deepEqual(await ask({ outcome: 'model_abstained', initialBody: pageBody.replace(before, after),
+    propose: () => null }), question);
   assert.deepEqual(await ask({ outcome: 'model_unavailable', propose: () => { throw new Error('fixture failure'); } }),
     { unavailable: true });
   assert.equal((await ask({ outcome: 'preview_ready', propose: () => proposal })).draft.after, after);
+});
+
+test('A model abstention yields a source-based preview only for an unchanged, provable regional cache correction', async () => {
+  const { jiraQuote, before, after, retained, service } = scopedChanges[0];
+  const description = ['Service: ' + service, 'Environment: production', 'Deployment status: Deployed to production', jiraQuote].join('\n');
+  const pageBody = '<h2>Exploitation nominale</h2><p>Service: ' + service + '</p><p>' + before + '</p><p>' + retained + '</p>';
+  const f = setup({ description, pageBody });
+  const outcomes = [];
+  const preview = await f.trial.suggest(config, 'account-a', viewed, async () => null, code => outcomes.push(code));
+  assert.deepEqual(outcomes, ['preview_ready_scoped_fallback']);
+  assert.equal(preview.proposedBy, 'source_rule');
+  assert.deepEqual(preview.draft, { jiraQuote, before, after });
+  assert.ok(preview.impact.retained.some(passage => passage.quote === retained));
+  assert.ok(preview.confirmation);
+  assert.equal(f.records.size, 0);
+  await assert.rejects(f.trial.save(config, 'account-b', viewed, preview.confirmation, preview.draft));
+
+  for (const body of [
+    pageBody.replace('Exploitation nominale', 'Recette'),
+    pageBody.replace(before, '<s>' + before + '</s>'),
+    pageBody.replace(retained, 'Une autre instruction.'),
+    pageBody.replace(before, after),
+    pageBody + '<p>' + before + '</p>',
+  ]) {
+    const variant = setup({ description, pageBody: body });
+    assert.ok((await variant.trial.suggest(config, 'account-a', viewed, async () => null)).question);
+  }
+  const net = scopedChanges[1];
+  const network = setup({
+    description: description.replace(service, net.service).replace(jiraQuote, net.jiraQuote),
+    pageBody: pageBody.replace(service, net.service).replace(before, net.before).replace(retained, net.retained),
+  });
+  assert.ok((await network.trial.suggest(config, 'account-a', viewed, async () => null)).question);
+  const altered = await f.trial.suggest(config, 'account-a', viewed, async () => {
+    f.setPageBody(pageBody.replace(retained, retained.replace('standard', 'slow')));
+    return null;
+  });
+  assert.ok(altered.question);
+  await assert.rejects(f.trial.save(config, 'account-a', viewed, preview.confirmation, preview.draft),
+    TrialSourceUnavailable);
+  assert.equal(f.records.size, 0);
+  f.setPageBody(pageBody);
+  const saved = await f.trial.save(config, 'account-a', viewed, preview.confirmation, preview.draft);
+  assert.equal(saved.draft.after, after);
+  assert.equal(f.records.size, 1);
+  await assert.rejects(f.trial.suggest(config, 'account-a', viewed, async () => {
+    f.setAccess(false);
+    return null;
+  }), TrialSourceUnavailable);
 });
 
 test('Scoped decision requires authoritative Jira text and a single current production section', async () => {

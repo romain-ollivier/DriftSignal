@@ -218,7 +218,9 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
             else if (result.question) setQuestion(result.question);
             else {
               setPreview(result);
-              setStatus('AI suggestion ready. Review the evidence and exact wording before saving.');
+              setStatus(result.proposedBy === 'source_rule'
+                ? 'Source-based suggestion ready. Review the evidence and exact wording before saving.'
+                : 'AI suggestion ready. Review the evidence and exact wording before saving.');
             }
           });
         }}>Suggest a correction with AI</button>}

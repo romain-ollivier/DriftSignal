@@ -225,6 +225,18 @@ function scopedSource({ issue, page }) {
   return { description: issue.fields?.description, title: page.title };
 }
 
+function scopedProposalSnapshot(sources) {
+  return [scopedSource(sources), sources.page.body.storage.value];
+}
+
+function regionalCacheProposal(sources) {
+  const jira = jiraDescriptionForEvidence(sources.issue);
+  const setting = assessScopedSetting(jira, sources.page.body.storage.value, scopedSource(sources));
+  if (setting?.family !== 'configuration' || setting.aligned) return null;
+  const proposal = { jiraQuote: setting.jiraQuote, before: setting.blocks[0].text, after: setting.replacement };
+  return Object.values(proposal).every(text => Buffer.byteLength(text) <= 700) ? proposal : null;
+}
+
 function evaluateDraft(draft, sources) {
   const jira = jiraDescriptionForEvidence(sources.issue);
   const body = sources.page.body.storage.value;
@@ -346,6 +358,9 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
     const sources = await currentSources(config, viewed);
     const current = evidence(config, sources);
     assertTrialSource(current.source, incoming.source);
+    if (incoming.scopedProofDigest && incoming.scopedProofDigest !== digest(scopedProposalSnapshot(sources))) {
+      throw new TrialSourceUnavailable();
+    }
     return { incoming, sources, current };
   }
 
@@ -540,6 +555,10 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       }
       const latest = await currentSources(config, viewed);
       if (unavailable) return finish('model_unavailable', { unavailable: true });
+      const modelAbstained = proposal === null;
+      if (modelAbstained && isDeepStrictEqual(scopedProposalSnapshot(sources), scopedProposalSnapshot(latest))) {
+        proposal = regionalCacheProposal(latest);
+      }
       if (!proposal) return finish('model_abstained', fallback);
       const current = evidence(config, latest);
       if (current.mode === 'question') {
@@ -553,10 +572,14 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       const draft = draftFrom(proposal, current);
       const { question, impact } = evaluateDraft(draft, latest);
       if (question) return finish('replacement_unverified', { question });
-      return finish('preview_ready', draftPreview(config, {
+      const preview = draftPreview(config, {
         ...tokenIdentity(config, actor), id: randomUUID(), source: current.source,
         expiresAt: now() + SESSION_MS, draft,
-      }, draft, impact));
+        ...(modelAbstained ? { scopedProofDigest: digest(scopedProposalSnapshot(latest)) } : {}),
+      }, draft, impact);
+      return modelAbstained
+        ? finish('preview_ready_scoped_fallback', { ...preview, proposedBy: 'source_rule' })
+        : finish('preview_ready', preview);
     },
     async start(config, actor, viewed) {
       const { source, mode, question } = await currentEvidence(config, viewed);
