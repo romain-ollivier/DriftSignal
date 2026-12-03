@@ -788,3 +788,9 @@ The calibration candidate verifies one literal scoped replacement of an operatio
 The matched 5,000-page replay yielded identical aggregate results for the previous and the new candidate. With the captured account A search results, both read and cited 39 of 48 accessible targets, six through a catalogue. Nine never appeared in the captured CQL results and remained unread. This replay used captured or simulated searches and no fresh model call.
 
 Node 22.23.5 passed 332 tests, the synthetic, Lot A and Lot B benchmarks, and the build. Independent technical review replayed the positive case and verified fail-closed behavior for conflicting scope, conditional operands and misplaced or withdrawn publication text. The local browser suite could not start because the Chromium executable was missing. No tenant changes or Forge deployment were performed. The next checkpoint is the same handoff through the normal Jira panel with the real model, followed by a fresh reserved case to test transfer.
+
+### DSSTG-23 · Live downstream fixture prepared
+
+With the operator's approval, created the synthetic Marseille records handoff ticket and its dedicated guide and catalogue in the DSSTG space. Account A read back the ticket and both published v1 pages. The local verifier applied to the returned content found one catalogue relation to the intended guide, verified the nominal paragraph and preserved the separate manual recovery instruction in the reference correction. The post-creation CQL checks for `stone-manifest` returned no results at the time of inspection. Recheck index visibility before scoring discovery.
+
+The Forge console still showed staging 2.24.0. The `8578c62` implementation awaits an authenticated staging deployment, then a preview through the normal Jira panel with the configured real model. No draft or corrected page version was published for this case.
