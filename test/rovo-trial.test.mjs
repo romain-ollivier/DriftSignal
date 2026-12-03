@@ -2,8 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { importBundle } from '../scripts/calibration-lot-a.mjs';
-import { findCatalogueLink } from '../src/discovery/catalogue-link.mjs';
+import { profileJiraChange } from '../src/discovery/change-profiler.mjs';
+import { planDiscoveryQueries } from '../src/discovery/query-planner.mjs';
+import { runInvestigation } from '../src/investigation/run-investigation.mjs';
+import { findCatalogueLink, inspectCatalogue } from '../src/discovery/catalogue-link.mjs';
 import { catalogueSnapshot } from '../src/rovo/catalogue-proof.mjs';
+import { proposeModelDraft } from '../src/rovo/model-draft.mjs';
 import {
   createRovoTrial, isTrialTarget, trialActor, trialConfig,
   TrialDecisionConflict, TrialQuestionOnly, TrialSourceUnavailable,
@@ -46,6 +50,7 @@ function setup({
   let body = pageBody;
   let title = 'Runbook';
   let jiraDescription = description;
+  let summary;
   let catalogueAccessible = true;
   let currentCatalogue = catalogue;
   const trial = createRovoTrial({
@@ -55,7 +60,7 @@ function setup({
       if (additionalSource?.source.issueKey === issueKey && additionalSource.source.pageId === pageId) return additionalSource;
       return {
         source: { ...viewed, jiraUpdated: updated, pageVersion: version },
-        issue: { self: origin + '/rest/api/3/issue/441', fields: { description: jiraDescription } },
+        issue: { self: origin + '/rest/api/3/issue/441', fields: { description: jiraDescription, summary } },
         page: { id: pageId, title, status: 'current', version: { number: version }, body: { storage: { value: body } } },
       };
     },
@@ -97,6 +102,7 @@ function setup({
     setVersion: value => { version = value; },
     setUpdated: value => { updated = value; },
     setDescription: value => { jiraDescription = value; },
+    setSummary: value => { summary = value; },
     setPageBody: value => { body = value; },
     setPageTitle: value => { title = value; },
     setCatalogueAccess: value => { catalogueAccessible = value; },
@@ -2008,4 +2014,200 @@ test('Keep requires the four ordered restart steps and the exact declared region
     assert.ok((await check()).question);
   }
   assert.equal(fixture.records.size, 0);
+});
+
+const downstreamConfig = { ...config, cataloguePageId: '53' };
+const downstreamChange = {
+  jiraQuote: 'For the Marseille records handoff, register the folio in the Archive ledger instead of the Intake ledger.',
+  before: 'For the Marseille records handoff, register the folio in the Intake ledger.',
+  after: 'For the Marseille records handoff, register the folio in the Archive ledger.',
+};
+const downstreamRecovery = 'For manual recovery, record the folio in the Intake ledger.';
+
+function downstreamFixture({
+  change = downstreamChange,
+  title = 'Records desk handoff',
+  summary = 'Marseille records handoff',
+  catalogueParent = '',
+  catalogueExtra = '',
+  description = 'Service: stone-manifest\nEnvironment: production\nDeployment status: Deployed to production\n' + change.jiraQuote,
+  guide = '<h2>Normal operations</h2><p>' + change.before + '</p><h2>Manual recovery</h2><p>' + downstreamRecovery + '</p>',
+} = {}) {
+  const catalogue = {
+    id: '53', type: 'page', status: 'current', title: 'Stone manifest catalogue', version: { number: 4 },
+    body: { storage: { value: '<p>Service: stone-manifest</p>' + catalogueParent + '<h2>Downstream consumers</h2>' +
+      '<p>The records desk registers folios using <a href="/wiki/pages/42">Records desk handoff</a>.</p>' + catalogueExtra } },
+  };
+  const link = findCatalogueLink(catalogue, { siteId: origin, pageId: catalogue.id });
+  const source = { ...viewed, catalogue: catalogueSnapshot({
+    pageId: catalogue.id, pageVersion: link.sourceVersion, section: link.section, quote: link.quote, url: origin,
+  }) };
+  const fixture = setup({ description, pageBody: guide, catalogue });
+  fixture.setPageTitle(title);
+  fixture.setSummary(summary);
+  return { ...fixture, source, description, guide, catalogue };
+}
+
+test('a declared downstream instruction keeps its literal scope and recovery through consent and publication', async () => {
+  const { trial, calls, source, publish, guide } = downstreamFixture();
+  const outcomes = [];
+  const capture = outcome => outcomes.push(outcome);
+
+  const preview = await trial.suggest(downstreamConfig, 'account-a', source, excerpts => proposeModelDraft(excerpts, {
+    model: 'fixture-model',
+    async chat(request) {
+      const evidence = JSON.parse(request.messages[1].content);
+      assert.ok(evidence.jira.includes(downstreamChange.jiraQuote));
+      assert.ok(evidence.confluence.includes(downstreamChange.before));
+      assert.ok(evidence.confluence.includes(downstreamRecovery));
+      assert.match(evidence.catalogue.quote, /Records desk handoff/u);
+      return { choices: [{ finish_reason: 'tool_use', message: { tool_calls: [{
+        type: 'function', function: { name: request.tool_choice.function.name,
+          arguments: JSON.stringify({ decision: 'replace', ...downstreamChange }) },
+      }] } }] };
+    },
+  }), capture);
+
+  assert.deepEqual(outcomes, ['preview_ready']);
+  assert.equal(preview.draft.after, downstreamChange.after);
+  assert.deepEqual(preview.impact.scope, { environment: 'production', operation: 'the Marseille records handoff' });
+  assert.deepEqual(preview.impact.passage, { section: ['Normal operations'], path: '/p[2]/' });
+  assert.equal(preview.impact.retained[0].quote, downstreamRecovery);
+  assert.equal(preview.impact.retained[0].role, 'recovery');
+  assert.deepEqual(calls.creates, []);
+  await assert.rejects(trial.save(downstreamConfig, 'account-b', source, preview.confirmation, preview.draft));
+  const saved = await trial.save(downstreamConfig, 'account-a', source, preview.confirmation, preview.draft);
+  assert.equal(saved.draft.after, downstreamChange.after);
+  assert.equal(await trial.load(downstreamConfig, 'account-b', source), null);
+  assert.equal((await trial.recheck(downstreamConfig, 'account-a', source)).status, 'awaiting_publication');
+
+  publish(guide.replace(downstreamChange.before, downstreamChange.after).replace(downstreamRecovery, 'Retain the folio.'));
+  const changedRecovery = await trial.recheck(downstreamConfig, 'account-a', source);
+  assert.equal(changedRecovery.status, 'insufficient_evidence');
+  assert.ok(changedRecovery.reasons.includes('instruction_unverified'));
+  assert.deepEqual(calls.resolutions, []);
+
+  publish(guide.replace(downstreamChange.before, '<s>' + downstreamChange.after + '</s>'));
+  assert.equal((await trial.recheck(downstreamConfig, 'account-a', source)).status, 'insufficient_evidence');
+  publish(guide.replace(downstreamChange.before, downstreamChange.after));
+  const checked = await trial.recheck(downstreamConfig, 'account-a', source);
+  assert.equal(checked.status, 'ready_for_human_confirmation');
+  assert.equal(checked.preservedInstructions[0].quote, downstreamRecovery);
+  assert.equal((await trial.confirmPublication(downstreamConfig, 'account-a', source, checked.verificationToken)).status,
+    'resolved_verified');
+});
+
+test('the same fully sourced downstream change can be prepared by a reviewer without a model', async () => {
+  const fixture = downstreamFixture();
+  const preview = await prepare(fixture, downstreamChange, downstreamConfig, fixture.source);
+  assert.equal(preview.draft?.after, downstreamChange.after);
+  assert.deepEqual(fixture.calls.creates, []);
+});
+
+test('downstream replacement declines other scopes, ambiguous evidence and non-nominal passages', async () => {
+  const cases = [
+    { change: { ...downstreamChange, after: downstreamChange.after.replace('Marseille', 'Lyon') } },
+    { change: { ...downstreamChange, jiraQuote: downstreamChange.jiraQuote.replace('instead of the Intake ledger', 'instead of the Reserve ledger') } },
+    { description: 'Service: stone-manifest\nEnvironment: production\n' + downstreamChange.jiraQuote },
+    { description: 'Service: stone-manifest\nEnvironment: production\nDeployment status: Deployed to production\n' +
+      downstreamChange.jiraQuote + '\nWait for approval before carrying out the handoff.' },
+    { title: 'Guide archivé' },
+    { summary: 'Keep the Intake ledger for the Marseille records handoff.' },
+    { catalogueParent: '<h1>Exercice isolé</h1>' },
+    { catalogueExtra: '<h2>QA</h2><p>Use <a href="/wiki/pages/42">this guide</a> only in QA.</p>' },
+    { guide: '<h2>Normal operations</h2><p>' + downstreamChange.before + '</p>' +
+      '<h2>Additional operating instructions</h2>' +
+      '<p>Register the folio in the Reserve ledger for the Marseille records handoff.</p>' },
+    { guide: '<h2>Normal operations</h2><p>' + downstreamChange.before +
+      '</p><h2>Manual recovery</h2><p>For normal operations, use the Reserve ledger for the Marseille records handoff.</p>' },
+    { guide: '<p>Service: unrelated-service</p><h2>Normal operations</h2><p>' + downstreamChange.before + '</p>' },
+    { guide: '<h2>Normal operations</h2><p><s>' + downstreamChange.before + '</s></p>' },
+    ...['if approved', 'when approved', 'once authorized', 'maybe'].map(condition => {
+      const qualifiedLabel = 'Archive ledger ' + condition;
+      return { change: { ...downstreamChange,
+        jiraQuote: downstreamChange.jiraQuote.replace('Archive ledger', qualifiedLabel),
+        after: downstreamChange.after.replace('Archive ledger', qualifiedLabel),
+      } };
+    }),
+    { change: { ...downstreamChange,
+      jiraQuote: downstreamChange.jiraQuote.replace('Archive ledger', 'Archive ledger instead of the Reserve ledger'),
+      after: downstreamChange.after.replace('Archive ledger', 'Archive ledger instead of the Reserve ledger'),
+    } },
+    { guide: '<h2>Normal operations</h2><p>' + downstreamChange.before +
+      '</p><p>Register the folio in the Reserve ledger for the Marseille records handoff.</p>' },
+    { guide: '<h2>Historical instructions</h2><h3>Normal operations</h3><p>' + downstreamChange.before + '</p>' },
+    { guide: '<h2>Normal operations</h2><p>' + downstreamChange.before + '</p><p>' + downstreamChange.before + '</p>' },
+    { guide: '<h2>Normal operations</h2><p>' + downstreamChange.before + '</p><p>' +
+      downstreamChange.after.replace('Archive ledger', 'Reserve ledger') + '</p>' },
+    { change: {
+      jiraQuote: 'For the Marseille records handoff, do not register the folio in the Archive ledger instead of the Intake ledger.',
+      before: 'For the Marseille records handoff, do not register the folio in the Intake ledger.',
+      after: 'For the Marseille records handoff, do not register the folio in the Archive ledger.',
+    } },
+  ];
+  for (const options of cases) {
+    const { trial, calls, source } = downstreamFixture(options);
+    const result = await trial.suggest(downstreamConfig, 'account-a', source, async () => options.change ?? downstreamChange);
+    assert.equal(typeof result.question, 'string', JSON.stringify(options));
+    assert.equal(result.confirmation, undefined);
+    assert.deepEqual(calls.creates, []);
+  }
+});
+
+test('fresh permission and exact source evidence are required when previewing and accepting a downstream replacement', async () => {
+  const fixture = downstreamFixture();
+  const { trial, source, calls } = fixture;
+  const preview = await prepare(fixture, downstreamChange, downstreamConfig, source);
+  fixture.setCatalogueAccess(false);
+  await assert.rejects(trial.save(downstreamConfig, 'account-a', source, preview.confirmation, preview.draft), TrialSourceUnavailable);
+  await assert.rejects(
+    trial.suggest(downstreamConfig, 'account-b', source, () => assert.fail('The catalogue is inaccessible.')),
+    TrialSourceUnavailable,
+  );
+  fixture.setCatalogueAccess(true);
+  fixture.setSummary('Use the Intake ledger for the Marseille records handoff.');
+  await assert.rejects(trial.preview(downstreamConfig, 'account-a', source, preview.proposal), TrialSourceUnavailable);
+  await assert.rejects(trial.save(downstreamConfig, 'account-a', source, preview.confirmation, preview.draft), TrialSourceUnavailable);
+  fixture.setSummary('Marseille records handoff');
+  fixture.setPageBody(fixture.guide.replace(downstreamRecovery, 'Record the folio in another ledger.'));
+  await assert.rejects(trial.preview(downstreamConfig, 'account-a', source, preview.proposal), TrialSourceUnavailable);
+  await assert.rejects(trial.save(downstreamConfig, 'account-a', source, preview.confirmation, preview.draft), TrialSourceUnavailable);
+  assert.deepEqual(calls.creates, []);
+});
+
+test('assisted discovery already finds the downstream guide through the published catalogue', async () => {
+  const { source, description, guide, catalogue } = downstreamFixture();
+  const issue = { key: source.issueKey, fields: { description, updated: source.jiraUpdated } };
+  const profile = profileJiraChange(issue);
+  const plan = planDiscoveryQueries(profile, { maxCqlQueries: 4 });
+  const page = { id: source.pageId, title: 'Records desk handoff', status: 'current',
+    version: { number: source.pageVersion }, body: { storage: { value: guide } } };
+  async function investigate(allowed) {
+    const reads = [];
+    const { report } = await runInvestigation({
+      issue, profile, plan, narrative: { status: 'ready', declarations: [] },
+      options: { now: () => 0, inspectCatalogue },
+      gateway: {
+        async searchConfluence({ searchText }) {
+          assert.equal(searchText, 'stone-manifest');
+          return { siteId: origin, results: [catalogue], hasMore: false };
+        },
+        async readPage(id) {
+          reads.push(id);
+          if (id === catalogue.id) return catalogue;
+          if (allowed && id === page.id) return page;
+          throw new Error('Unavailable.');
+        },
+      },
+    });
+    assert.deepEqual(reads, [catalogue.id, page.id]);
+    return report;
+  }
+  const authorized = await investigate(true);
+  const target = authorized.documents.find(doc => doc.pageId === page.id);
+  assert.equal(target?.via.pageId, catalogue.id);
+  assert.equal(target.contentEvidence.pageVersion, page.version.number);
+  const unavailable = await investigate(false);
+  assert.equal(unavailable.documents.some(doc => doc.pageId === page.id), false);
+  assert.doesNotMatch(JSON.stringify(unavailable), /Records desk handoff|Intake ledger/u);
 });

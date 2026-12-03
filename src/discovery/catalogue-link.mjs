@@ -82,7 +82,7 @@ function internalTarget(href, siteId) {
 }
 
 /** Use only visible published paragraphs inside supported Confluence structure. */
-export function inspectCatalogue(page, { siteId, pageId }) {
+export function inspectCatalogue(page, { siteId, pageId, includeContext = false }) {
   const version = page.version?.number;
   const storage = page.body?.storage?.value;
   const named = isCatalogueTitle(page.title);
@@ -91,7 +91,7 @@ export function inspectCatalogue(page, { siteId, pageId }) {
       version < 1 || typeof storage !== 'string') return result;
   if (Buffer.byteLength(storage) > 64000) return { ...result, incomplete: named };
   const links = new Map();
-  const mentioned = new Set();
+  const mentions = new Map();
   const declarations = [];
   const proseByTarget = new Map();
   const headings = [];
@@ -126,8 +126,11 @@ export function inspectCatalogue(page, { siteId, pageId }) {
         continue;
       }
       if (!named && !DOWNSTREAM_SECTION.test(section)) continue;
-      const targets = new Set(hrefs.map(href => internalTarget(href, siteId)));
-      for (const target of targets) if (target && target !== pageId) mentioned.add(target);
+      const resolved = hrefs.map(href => internalTarget(href, siteId));
+      const targets = new Set(resolved);
+      for (const target of resolved) {
+        if (target && target !== pageId) mentions.set(target, (mentions.get(target) ?? 0) + 1);
+      }
       if (targets.size > 1 && !targets.has(null)) {
         result.ambiguous = true;
         continue;
@@ -149,19 +152,24 @@ export function inspectCatalogue(page, { siteId, pageId }) {
       }
       if (!links.has(target) || (proseService && !links.get(target).proseService)) {
         links.set(target, { pageId: target, siteId, sourcePageId: pageId, sourceVersion: version,
-          section: section.slice(0, 160) || null, quote: text, proseService });
+          section: section.slice(0, 160) || null, quote: text, proseService,
+          ...(includeContext ? { sectionPath: headings.map(heading => heading.text) } : {}),
+        });
       }
     }
   }
   visit(parseFragment(storage).childNodes, 0);
-  result.ambiguous ||= mentioned.size > 1;
-  result.incomplete ||= [...mentioned].some(id => !links.has(id));
+  result.ambiguous ||= mentions.size > 1;
+  result.incomplete ||= [...mentions.keys()].some(id => !links.has(id));
   const header = parseRunbook(declarations.join('\n')).serviceId;
   const hasHeader = declarations.some(declaration => /^service(?:\s+id)?\s*:/iu.test(declaration));
   result.links = [...links.values()].map(({ proseService, ...link }) => {
     const conflict = (proseByTarget.get(link.pageId)?.size ?? 0) > 1 ||
       (hasHeader && proseService && proseService !== header);
-    return { ...link, serviceId: conflict ? null : hasHeader ? header : proseService };
+    return {
+      ...link, serviceId: conflict ? null : hasHeader ? header : proseService,
+      ...(includeContext ? { references: mentions.get(link.pageId) } : {}),
+    };
   });
   return result;
 }

@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID }
 import { isDeepStrictEqual } from 'node:util';
 import { adfToText, validIssueKey, validPageId } from '../core.mjs';
 import { batchReplacementStatus, hasCurrentBatchDateCondition, hasDeclaredBatchStart, isCalendarBatchReplacement, isModelBatchReplacement, needsBatchCompletion } from '../evidence/batch-completion.mjs';
+import { anchoredOperationalPassage, explicitOperationalDeclaration, scopedOperationalReplacement } from '../evidence/operational-impact.mjs';
 import { assessInitialAlignment } from '../evidence/initial-alignment.mjs';
 import { flagReplacementStatus, hasUnresolvedFlagInstruction } from '../evidence/flag-replacement.mjs';
 import { procedureReplacementStatus } from '../evidence/procedure-replacement.mjs';
@@ -201,7 +202,7 @@ function draftFrom(input, evidence) {
   return { jiraQuote, before, after, ...(evidence.catalogue ? { catalogueQuote: evidence.catalogue.quote } : {}) };
 }
 
-function replacementProof(draft, jira, body) {
+function replacementProof(draft, jira, body, context) {
   const batchStatus = batchReplacementStatus(draft, jira, body);
   if (batchStatus && batchStatus !== 'qualified') return { reason: batchStatus };
   const endpointStatus = endpointReplacementStatus(draft, jira);
@@ -213,17 +214,22 @@ function replacementProof(draft, jira, body) {
   const scopedFamily = batchStatus || endpointStatus || flagStatus || procedureStatus ? null
     : scopedSettingReplacementFamily(draft, jira);
   const orderedInstruction = procedureStatus === 'qualified';
+  const operational = context && !batchStatus && !endpointStatus && !flagStatus && !procedureStatus && !scopedFamily &&
+      !scopedSettingDeclaration(jira)
+    ? scopedOperationalReplacement(draft, context.settingSource, context.catalogueProof) : null;
   const baselineReason = batchStatus ? 'batch_completion_unverified'
     : endpointStatus ? 'endpoint_passage_unverified'
       : flagStatus ? 'flag_scope_unverified'
         : orderedInstruction ? 'procedure_prerequisite_unverified'
           : scopedFamily ? 'scoped_setting_unverified' : 'baseline_unavailable';
   return {
-    family: batchStatus ? 'batch' : endpointStatus ? 'endpoint' : flagStatus ? 'flag' : procedureStatus ? 'procedure' : scopedFamily,
+    family: batchStatus ? 'batch' : endpointStatus ? 'endpoint' : flagStatus ? 'flag' : procedureStatus ? 'procedure' : scopedFamily ?? (operational ? 'operational_instruction' : null),
+    operational,
     scopedFamily,
     orderedInstruction,
-    literalInstruction: flagStatus === 'qualified' || Boolean(scopedFamily),
-    preserveRemainingInstructions: orderedInstruction || flagStatus === 'qualified' || Boolean(scopedFamily) || Boolean(draft.catalogueQuote) ||
+    literalInstruction: flagStatus === 'qualified' || Boolean(scopedFamily || operational),
+    anchoredInstruction: Boolean(operational),
+    preserveRemainingInstructions: orderedInstruction || flagStatus === 'qualified' || Boolean(scopedFamily || operational) || Boolean(draft.catalogueQuote) ||
       endpointStatus === 'qualified' ||
       (batchStatus === 'qualified' && (hasDeclaredBatchStart(jira) || hasCurrentBatchDateCondition(draft.after))),
     baselineReason,
@@ -231,11 +237,13 @@ function replacementProof(draft, jira, body) {
 }
 
 function scopedSource({ issue, page }) {
-  return { description: issue.fields?.description, title: page.title };
+  return { description: issue.fields?.description, summary: issue.fields?.summary, title: page.title };
 }
 
 function scopedProposalSnapshot(sources) {
-  return [scopedSource(sources), sources.page.body.storage.value];
+  const { catalogueProof } = sources;
+  return [scopedSource(sources), sources.page.body.storage.value,
+    catalogueProof?.title, catalogueProof?.sectionPath, catalogueProof?.references];
 }
 
 function regionalCacheProposal(sources) {
@@ -249,7 +257,9 @@ function regionalCacheProposal(sources) {
 function evaluateDraft(draft, sources) {
   const jira = jiraDescriptionForEvidence(sources.issue);
   const body = sources.page.body.storage.value;
-  const proof = replacementProof(draft, jira, body);
+  const proof = replacementProof(draft, jira, body, {
+    settingSource: scopedSource(sources), catalogueProof: sources.catalogueProof,
+  });
   if (proof.reason) return { question: replacementQuestions[proof.reason] };
   const { blocks } = readPublishedBlocks(body, { includeContext: true });
   if (proof.scopedFamily) {
@@ -266,7 +276,10 @@ function evaluateDraft(draft, sources) {
     block.section.length && block.section.every(heading => nominal.test(heading) ||
       (['batch', 'flag'].includes(proof.family) && /^exploitation nominale$/iu.test(heading)));
   const calendarInstruction = block && proof.family === 'batch' && isCalendarBatchReplacement(draft, jira, block);
-  if (!proof.scopedFamily && !calendarInstruction && (!normalInstruction || !proof.family ||
+  if (proof.operational && !anchoredOperationalPassage(body, draft.before, proof.operational.service)) {
+    return { question: replacementQuestions[proof.baselineReason] };
+  }
+  if (!proof.operational && !proof.scopedFamily && !calendarInstruction && (!normalInstruction || !proof.family ||
       (proof.family === 'batch' && !isModelBatchReplacement(draft, jira)) ||
       (proof.family === 'flag' && hasUnresolvedFlagInstruction(blocks, block)) ||
       (proof.family === 'endpoint' && !/^(?:send|call|use|request|invoke|route)\b/iu.test(draft.before)))) {
@@ -276,7 +289,10 @@ function evaluateDraft(draft, sources) {
   if (!review) return { question: replacementQuestions[proof.baselineReason] };
   return {
     verification: { ...review.baseline, reviewedScopeVersion: 1 },
-    impact: { family: proof.family, passage: review.passage, retained: review.retained },
+    impact: {
+      family: proof.family, passage: review.passage, retained: review.retained,
+      ...(proof.operational ? { scope: proof.operational.scope, declaredState: 'deployed' } : {}),
+    },
   };
 }
 
@@ -440,10 +456,13 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       ...(source.catalogue ? { catalogueVersion: source.catalogue.pageVersion } : {}),
     };
     const settingSource = scopedSource(current);
-    const snapshot = scopedSettingDeclaration(jira)
-      ? [jira, body, settingSource.title, hasScopedJiraFormat(settingSource.description)] : [jira, body];
+    const snapshot = current.catalogueProof && explicitOperationalDeclaration(settingSource.description)
+      ? [jira, body, settingSource, current.catalogueProof.title, current.catalogueProof.sectionPath,
+        current.catalogueProof.references]
+      : scopedSettingDeclaration(jira)
+        ? [jira, body, settingSource.title, hasScopedJiraFormat(settingSource.description)] : [jira, body];
     return {
-      versions, jira, body, settingSource, catalogueQuote: current.catalogueProof?.quote,
+      versions, jira, body, settingSource, catalogueProof: current.catalogueProof,
       proof: { reviewed, published: source, contentDigest: digest(snapshot) },
       resolutionKey: 'rovo-trial:resolution:v1:' + sourceDigest(config, actor, reviewed),
     };
@@ -468,15 +487,16 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
     }
     if (typeof saved.draft?.jiraQuote !== 'string' ||
         !boundedEvidence(publication.jira).includes(saved.draft.jiraQuote) ||
-        saved.draft.catalogueQuote !== publication.catalogueQuote) {
+        saved.draft.catalogueQuote !== publication.catalogueProof?.quote) {
       throw new TrialSourceUnavailable();
     }
-    const proof = replacementProof(saved.draft, publication.jira);
+    const proof = replacementProof(saved.draft, publication.jira, undefined, publication);
     if (proof.reason) return { status: 'insufficient_evidence', reasons: [proof.reason], findings: [] };
     if (saved.verification?.reviewedScopeVersion !== 1 ||
         (proof.preserveRemainingInstructions && !Array.isArray(saved.verification?.remainingInstructions)) ||
         (proof.literalInstruction && saved.verification?.literalInstruction !== true) ||
-        (proof.orderedInstruction && typeof saved.verification?.procedureSequence !== 'string')) {
+        (proof.orderedInstruction && typeof saved.verification?.procedureSequence !== 'string') ||
+        (proof.anchoredInstruction !== (typeof saved.verification?.anchoredSequence === 'string'))) {
       return { status: 'insufficient_evidence', reasons: ['baseline_unavailable'], findings: [] };
     }
     if (published.pageVersion === reviewed.pageVersion) return { status: 'awaiting_publication' };
@@ -584,10 +604,13 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       const draft = draftFrom({ ...proposal, jiraQuote, before }, current);
       const { question, impact } = evaluateDraft(draft, latest);
       if (question) return finish('replacement_unverified', { question });
+      if (impact.scope && !isDeepStrictEqual(scopedProposalSnapshot(sources), scopedProposalSnapshot(latest))) {
+        throw new TrialSourceUnavailable();
+      }
       const preview = draftPreview(config, {
         ...tokenIdentity(config, actor), id: randomUUID(), source: current.source,
         expiresAt: now() + SESSION_MS, draft,
-        ...(modelAbstained ? { scopedProofDigest: digest(scopedProposalSnapshot(latest)) } : {}),
+        ...(modelAbstained || impact.scope ? { scopedProofDigest: digest(scopedProposalSnapshot(latest)) } : {}),
       }, draft, impact);
       return modelAbstained
         ? finish('preview_ready_scoped_fallback', { ...preview, proposedBy: 'source_rule' })
@@ -619,8 +642,11 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       const sources = await currentSources(selected, session.source);
       if (session.question) throw new TrialQuestionOnly(session.question);
       const draft = draftFrom(input, evidence(selected, sources));
-      const { question } = evaluateDraft(draft, sources);
-      const proposal = seal(config.key, 'proposal', { ...session, ...(question ? { question } : { draft }) });
+      const { question, impact } = evaluateDraft(draft, sources);
+      const proposal = seal(config.key, 'proposal', {
+        ...session, ...(question ? { question } : { draft }),
+        ...(impact?.scope ? { scopedProofDigest: digest(scopedProposalSnapshot(sources)) } : {}),
+      });
       const token = await signChannel(channel(session), claims(session), 'publish');
       await publish(channel(session), { proposal }, token);
       return question;
@@ -630,6 +656,9 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       const sources = await currentSources(config, viewed);
       const current = evidence(config, sources);
       assertTrialSource(current.source, incoming.source);
+      if (incoming.scopedProofDigest && incoming.scopedProofDigest !== digest(scopedProposalSnapshot(sources))) {
+        throw new TrialSourceUnavailable();
+      }
       if (current.question || incoming.question) return { question: current.question ?? incoming.question };
       const draft = draftFrom(incoming.draft, current);
       const { question, impact } = evaluateDraft(draft, sources);
@@ -653,7 +682,8 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       const record = { source: current.source, proposalId: incoming.id, draft, amended, verification, expiresAt: now() + DRAFT_MS };
       const saved = await recordDecision(config, actor, current.source, record, existing =>
         existing?.expiresAt > now() && isDeepStrictEqual(existing.source, current.source)
-        && isDeepStrictEqual(existing.draft, draft) && Boolean(existing.amended) === amended);
+        && isDeepStrictEqual(existing.draft, draft) && Boolean(existing.amended) === amended &&
+        (!verification.anchoredSequence || isDeepStrictEqual(existing.verification, verification)));
       return displayDraft(saved, impact);
     },
     async reject(config, actor, viewed, confirmation) {
@@ -672,8 +702,9 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       const { record: saved } = await currentDecision(config, actor, source);
       if (!(saved?.expiresAt > now()) || !isDeepStrictEqual(saved.source, source)) return null;
       const draft = draftFrom(saved.draft, current);
-      const { question, impact } = evaluateDraft(draft, sources);
-      return question ? null : displayDraft({ ...saved, draft }, impact);
+      const { question, impact, verification } = evaluateDraft(draft, sources);
+      if (question || (verification.anchoredSequence && !isDeepStrictEqual(saved.verification, verification))) return null;
+      return displayDraft({ ...saved, draft }, impact);
     },
     async loadPublicationConfirmation(config, actor, viewed) {
       if (config?.mode === 'question') return null;

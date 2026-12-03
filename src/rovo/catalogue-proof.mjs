@@ -22,12 +22,15 @@ export function verifiedCatalogueProof(current, catalogue, catalogueId) {
   if (origins.size !== 1 || typeof catalogue?.body?.storage?.value !== 'string'
       || (catalogue.type != null && catalogue.type !== 'page')) return null;
   const [siteId] = origins;
-  const link = findCatalogueLink(catalogue, { siteId, pageId: catalogueId });
+  const link = findCatalogueLink(catalogue, { siteId, pageId: catalogueId, includeContext: true });
   if (link?.pageId !== current.source.pageId) return null;
   const jiraService = parseChange(jiraDescriptionForEvidence(current.issue)).serviceId;
   if (!jiraService || jiraService !== link.serviceId) return null;
   const snapshot = catalogueSnapshot({
     pageId: catalogueId, pageVersion: link.sourceVersion, section: link.section, quote: link.quote, url: siteId,
   });
-  return snapshot ? { snapshot, service: jiraService, section: link.section, quote: link.quote } : null;
+  return snapshot ? {
+    snapshot, service: jiraService, title: catalogue.title,
+    section: link.section, sectionPath: link.sectionPath, references: link.references, quote: link.quote,
+  } : null;
 }

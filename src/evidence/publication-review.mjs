@@ -151,6 +151,7 @@ function hasOld(text, change) {
 /** Capture the scope of a confirmed replacement while the old page is still current. */
 export function preparePublicationReview(storage, draft, jiraDescription, {
   preserveRemainingInstructions = false, orderedInstruction = false, literalInstruction = false,
+  anchoredInstruction = false,
 } = {}) {
   const change = proposedChange(draft, orderedInstruction || literalInstruction);
   if (!change || typeof jiraDescription !== 'string') return null;
@@ -159,7 +160,9 @@ export function preparePublicationReview(storage, draft, jiraDescription, {
   if (values(change.after, change.kind).some(item =>
     (change.kind === 'utc_clock' && !item.utc) ||
     !jiraValues.some(source => source.value === item.value))) return null;
-  const { blocks, gaps } = readPublishedBlocks(storage, { includeContext: orderedInstruction || literalInstruction });
+  const { blocks, gaps } = readPublishedBlocks(storage, {
+    includeContext: orderedInstruction || literalInstruction, requireActiveText: anchoredInstruction,
+  });
   if (gaps.length) return null;
   const matches = blocks.filter(block => block.kind !== 'heading' &&
     (orderedInstruction || !blockRole(block)) && block.text === change.before);
@@ -184,6 +187,7 @@ export function preparePublicationReview(storage, draft, jiraDescription, {
     otherValues: [...new Set(otherValues.map(signature))],
     ...(preserve ? { remainingInstructions: remaining.map(signature) } : {}),
     ...(literalInstruction ? { literalInstruction: true } : {}),
+    ...(anchoredInstruction ? { anchoredSequence: procedureSequence(blocks, matches[0], change.after) } : {}),
     ...(orderedInstruction ? { procedureSequence: procedureSequence(blocks, matches[0], change.after) } : {}),
   };
   const instruction = matches[0];
@@ -193,7 +197,7 @@ export function preparePublicationReview(storage, draft, jiraDescription, {
     passage: { section: instruction.section, path: instruction.path },
     retained: retained.map(block => ({
       section: block.section, path: block.path, quote: block.text,
-      role: protectedBlocks.includes(block) ? blockRole(block) : 'instruction',
+      role: (anchoredInstruction || protectedBlocks.includes(block) ? blockRole(block) : null) ?? 'instruction',
     })),
   };
 }
@@ -214,12 +218,15 @@ function finding(block, offset = 0) {
 export function reviewPublishedReplacement(storage, draft, baseline) {
   const orderedInstruction = typeof baseline?.procedureSequence === 'string';
   const literalInstruction = orderedInstruction || baseline?.literalInstruction === true;
+  const anchoredInstruction = typeof baseline?.anchoredSequence === 'string';
   const change = proposedChange(draft, literalInstruction);
   if (baseline?.schemaVersion !== 1 || typeof baseline.sectionDigest !== 'string' ||
       !Array.isArray(baseline.exceptions) || !Array.isArray(baseline.otherValues) || !change) {
     return { status: 'insufficient_evidence', reasons: ['baseline_unavailable'], findings: [] };
   }
-  const { blocks, gaps } = readPublishedBlocks(storage, { includeContext: literalInstruction });
+  const { blocks, gaps } = readPublishedBlocks(storage, {
+    includeContext: literalInstruction, requireActiveText: anchoredInstruction,
+  });
   const signatures = new Set();
   const allowedExceptions = new Set(baseline.exceptions);
   const allowedOtherValues = new Set(baseline.otherValues);
@@ -280,6 +287,8 @@ export function reviewPublishedReplacement(storage, draft, baseline) {
   if (orderedInstruction && !reasons.size && !active && procedureSequence(blocks) !== baseline.procedureSequence) {
     reasons.add('procedure_order_unverified');
   }
+
+  if (anchoredInstruction && !reasons.size && !active && procedureSequence(blocks) !== baseline.anchoredSequence) reasons.add('instruction_anchor_unverified');
 
   const status = active ? 'still_active'
     : reasons.size ? 'insufficient_evidence' : 'ready_for_human_confirmation';
