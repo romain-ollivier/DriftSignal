@@ -115,6 +115,24 @@ async function prepare(fixture, recommendation = input, settings = config, displ
   return { started, proposal, ...preview };
 }
 
+test('explicit non-live Jira statuses block direct Rovo draft and publication requests before calling the model', async () => {
+  const request = () => assert.fail('The model must not run for a planned rollout.');
+  for (const status of ['Planned for production', 'Not deployed to production', 'In progress', 'Rolled back', 'May be deployed to production',
+    'Might already be deployed to production', 'Deployment pending in production', 'Unknown']) {
+    const { trial, calls } = setup({ description: `Environment: production\nDeployment status: ${status}\n${input.jiraQuote}` });
+    const result = await trial.suggest(config, 'account-a', viewed, request);
+    assert.match(result.question, /deployment record.*live in production/u);
+    assert.equal(result.draft, undefined);
+    const session = await trial.start(config, 'account-a', viewed);
+    assert.equal(session.mode, 'question');
+    await assert.rejects(trial.prepare(config, 'account-a', { reference: session.reference, ...input }), TrialQuestionOnly);
+    await assert.rejects(trial.recheck(config, 'account-a', viewed, viewed.pageVersion), TrialQuestionOnly);
+    assert.deepEqual(calls.creates, []);
+    assert.deepEqual(calls.resolutions, []);
+    assert.deepEqual(calls.events, []);
+  }
+});
+
 function agateFixture() {
   const description = calibration.tickets.find(item => item.id === 'batch-indirect').description;
   const guide = calibration.pages.find(item => item.id === 'agate-dependent-guide').body;
@@ -546,7 +564,12 @@ test('Dispatch needs production deployment, the retirement citation and a nomina
   const { guide, jira, recommendation, records, trial } = fixture;
   for (const status of ['May be deployed to production', 'Not deployed to production', 'Deployed to staging']) {
     const unconfirmed = dispatchFixture({ description: jira.replace('Deployed to production', status) });
-    assert.match((await prepare(unconfirmed, recommendation)).question, /confirms that the replacement route is deployed/);
+    const session = await unconfirmed.trial.start(config, 'account-a', viewed);
+    assert.equal(session.mode, 'question');
+    assert.match(session.question, status === 'Deployed to staging'
+      ? /deployment record.*live in the intended environment/u : /deployment record.*live in production/u);
+    await assert.rejects(prepare(unconfirmed, recommendation), TrialQuestionOnly);
+    assert.deepEqual(unconfirmed.calls.events, []);
   }
   const pending = await prepare(fixture, { ...recommendation, jiraQuote: 'New endpoint: /dispatch/v2/labels' });
   assert.match(pending.question, /exact Jira statement/);
@@ -570,6 +593,19 @@ test('Dispatch needs production deployment, the retirement citation and a nomina
   await assert.rejects(trial.amend(config, 'account-a', viewed, preview.confirmation,
     'Delete dispatch labels via /dispatch/v2/labels.'), TrialQuestionOnly);
   assert.equal(records.size, 0);
+});
+
+test('a previously issued publication token cannot confirm a correction once the draft becomes inapplicable', async () => {
+  const fixture = dispatchFixture();
+  const { trial, calls, jira, guide, recommendation } = fixture;
+  const preview = await prepare(fixture, recommendation);
+  await trial.save(config, 'account-a', viewed, preview.confirmation, preview.draft);
+  fixture.publish(guide.replace(recommendation.before, recommendation.after));
+  const verified = await trial.recheck(config, 'account-a', viewed);
+  assert.ok(verified.verificationToken);
+  fixture.setDescription(jira.replace('Deployed to production', 'Planned for production'));
+  await assert.rejects(trial.confirmPublication(config, 'account-a', viewed, verified.verificationToken), TrialQuestionOnly);
+  assert.deepEqual(calls.resolutions, []);
 });
 
 test('a regional retirement with an unscoped guide asks for applicability and preserves the documented rollback', async () => {

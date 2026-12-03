@@ -147,6 +147,11 @@ export async function createTenant(caseName) {
       });
     },
     setDecision(value) { modelDecision = value; },
+    setDescription(description, summary = issue.fields.summary) {
+      issue.fields.summary = summary;
+      issue.fields.description = { version: 1, type: 'doc',
+        content: description.map(text => ({ type: 'paragraph', content: [{ type: 'text', text }] })) };
+    },
     enableSecondGuide() { secondGuide = true; },
     publish(replacement, retainEvidence) {
       body = guide.body.replace(before, replacement);

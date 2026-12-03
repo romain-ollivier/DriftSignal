@@ -13,7 +13,7 @@ export default function ChangeReview({ issueKey, sourceUnverified, onReviewStart
     setState({ loading: true });
     async function start() {
       try {
-        const result = await invoke('startInvestigation', { issueKey });
+        const result = await invoke('startInvestigation', { issueKey, reviewOnly: true });
         if (!active) return;
         if (!result?.ok) throw new Error(result?.message || 'The investigation could not be completed.');
         const report = result.data;
@@ -48,7 +48,13 @@ export default function ChangeReview({ issueKey, sourceUnverified, onReviewStart
           <p role="alert" className="reviewError">{state.error}</p>
           <button type="button" onClick={restart}>Run a new review</button>
         </>}
-        {report && <>
+        {report?.ticketDecision && <div role="status" className="impactCard">
+          <h2>{report.ticketDecision.action === 'none' ? 'No documentation update indicated' : 'Deployment confirmation needed'}</h2>
+          {report.ticketDecision.question && <p>{report.ticketDecision.question}</p>}
+          {report.ticketDecision.jiraQuotes.map((quote, index) => <blockquote key={index}>{quote}</blockquote>)}
+          <button type="button" className="reviewTextButton" onClick={restart}>Run a new review</button>
+        </div>}
+        {report && !report.ticketDecision && <>
           {report.coverage?.partial && <p className="note">Search coverage is partial.</p>}
           {!eligible.length && <div role="status"><h2>More information needed</h2>
             <p>Use the investigation tools to check which published guide applies to this Jira change.</p></div>}

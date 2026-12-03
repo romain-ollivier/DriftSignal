@@ -205,6 +205,22 @@ export async function exerciseAiLoop(t, caseName) {
     await second.getByText('Proposal rejected.', { exact: true }).waitFor();
     assert.equal(await first.getByText('Published update verified.', { exact: true }).count(), 1);
     assert.equal(tenant.records.size, 4);
+    const readsBefore = tenant.searches.length;
+    const modelsBefore = tenant.models.length;
+    const planned = 'Operations in Lyon will use the new route.';
+    tenant.setDescription(['Service: dispatch', 'Deployment status: Planned for production', planned]);
+    await a.reload();
+    await review.getByRole('heading', { name: 'Deployment confirmation needed', exact: true }).waitFor();
+    await review.getByText(planned, { exact: true }).waitFor();
+    assert.equal(await accept().count(), 0);
+    tenant.setDescription(['Service: dispatch', 'Documentation impact: none'], 'Rename the dashboard title');
+    await a.reload();
+    await review.getByRole('heading', { name: 'No documentation update indicated', exact: true }).waitFor();
+    await review.getByText('Documentation impact: none', { exact: true }).waitFor();
+    assert.equal(await accept().count(), 0);
+    assert.equal(tenant.models.length, modelsBefore);
+    assert.equal(tenant.searches.length, readsBefore);
+    assert.equal(tenant.records.size, 4);
   }
   assert.deepEqual(browserErrors, []);
 }

@@ -7,6 +7,7 @@ import { addNarrativeQueries, profileNarrative } from '../discovery/narrative-pr
 import { planDiscoveryQueries } from '../discovery/query-planner.mjs';
 import { automaticReviews } from '../investigation/automatic-review.mjs';
 import { runInvestigation } from '../investigation/run-investigation.mjs';
+import { ticketDecision } from '../investigation/ticket-decision.mjs';
 import { proposeModelDraft } from '../rovo/model-draft.mjs';
 import { createRovoTrial, trialActor } from '../rovo/trial.mjs';
 
@@ -52,6 +53,15 @@ function published(page) {
 
 async function discover({ issue, pages, profiles }, config, chat) {
   const profile = profileJiraChange(issue);
+  const budget = { queryLimit: maxCqlCalls, readLimit: readBudget, hitLimit: searchLimit, directLinkLimit: maxDirectLinks };
+  const decision = ticketDecision(issue, profile);
+  if (decision) return {
+    id: issue.key, proposal: null, interpretation: { status: 'ticket_decision', impacts: [] }, budget,
+    profiles: profiles.map(id => ({
+      id, ticketAction: decision.action, ticketDecision: decision, planStatus: 'NOT_RUN', reviewStatus: decision.code,
+      status: 'NOT_RUN', complete: false, candidateIds: [], cqlIds: [], readIds: [], reviewIds: [], shownIds: [], citations: [], readAttempts: 0, queriesRun: 0,
+    })),
+  };
   const basePlan = planDiscoveryQueries(profile, { maxCqlQueries: maxCqlCalls, maxDirectLinks });
   let proposal = null;
   let diagnostic;
@@ -99,7 +109,7 @@ async function discover({ issue, pages, profiles }, config, chat) {
       readAttempts: retrieval.coverage.fetchedPages + retrieval.coverage.failedReads, queriesRun: retrieval.coverage.cqlCallsAttempted });
   }
   return { id: issue.key, proposal, diagnostic, interpretation: { status: narrative.status, impacts: narrative.impacts },
-    budget: { queryLimit: maxCqlCalls, readLimit: readBudget, hitLimit: searchLimit, directLinkLimit: maxDirectLinks }, profiles: observedProfiles };
+    budget, profiles: observedProfiles };
 }
 
 async function decide({ issue, pages, profiles }, { role, pageId }, config, chat) {

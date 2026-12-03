@@ -17,6 +17,7 @@ import { createB1Gateway } from './discovery/confluence-gateway.mjs';
 import { LIVE_BENCHMARK, isBenchmarkIssueKey, scopedBenchmarkCql } from './benchmark/live-scope.mjs';
 import { toPublicLiveBenchmark } from './benchmark/public-live-report.mjs';
 import { runInvestigation } from './investigation/run-investigation.mjs';
+import { ticketDecision } from './investigation/ticket-decision.mjs';
 import {
   investigationScope, isVolumeIssue, readDiagnosticIssue, trialSearchSpace, volumeInvestigationScope,
 } from './investigation/scope.mjs';
@@ -173,11 +174,15 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
     const target = { environmentType, cloudId: context?.cloudId,
       issueKey: payload.issueKey, issue, profile, scoped, env: process.env };
     const receipt = catalogueReceiptConfig(target);
+    const volumeScope = volumeInvestigationScope({ issueKey: issue.key, appContext, env: process.env });
+    if (payload?.reviewOnly === true && !scoped && !receipt && issue.key === payload.issueKey && profile.sourceUpdated?.trim()) {
+      const decision = ticketDecision(issue, profile);
+      if (decision) return { ok: true, data: { issueKey: issue.key, jiraUpdated: profile.sourceUpdated, ticketDecision: decision, documents: [] } };
+    }
     const searchTrace = process.env.DRIFTSIGNAL_CATALOGUE_RECEIPT_TRACE === 'true' &&
       isCatalogueReceiptTarget(target) ? [] : null;
     const assisted = Boolean(!receipt && model && !scoped && environmentType === 'STAGING');
     const planImpacts = assisted && process.env.DRIFTSIGNAL_IMPACT_DISCOVERY === 'true';
-    const volumeScope = volumeInvestigationScope({ issueKey: issue.key, appContext, env: process.env });
     const traceImpact = planImpacts && volumeScope && issue.key === 'DSVOL-1' &&
       process.env.DRIFTSIGNAL_IMPACT_DISCOVERY_TRACE === 'true';
     const searchSpace = volumeScope ? null : trialSearchSpace({ assisted, issueKey: issue.key, env: process.env });

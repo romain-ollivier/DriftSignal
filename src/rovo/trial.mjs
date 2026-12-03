@@ -10,6 +10,7 @@ import { readPublishedBlocks } from '../evidence/published-page.mjs';
 import { assessScopedSetting, hasScopedJiraFormat, scopedSettingDeclaration, scopedSettingReplacementFamily } from '../evidence/scoped-setting.mjs';
 import { containsUnverifiedPageReference, jiraDescriptionForEvidence, linkedAdfBlocks } from '../investigation/adf-source-guards.mjs';
 import { assertViewedSource } from '../investigation/viewed-source.mjs';
+import { ticketDecision } from '../investigation/ticket-decision.mjs';
 import { verifiedCatalogueProof } from './catalogue-proof.mjs';
 
 const SESSION_MS = 10 * 60 * 1000;
@@ -146,6 +147,11 @@ function boundedEvidence(text) {
     .filter(Boolean).slice(0, 12).join('\n').slice(0, 1400);
 }
 
+function ticketReviewHold(issue) {
+  const decision = ticketDecision(issue);
+  return decision && (decision.question ?? 'Jira declares no documentation impact for this change.');
+}
+
 function evidence(config, { issue, page, source, catalogueProof }) {
   const { mode } = config;
   const body = page.body.storage.value;
@@ -159,7 +165,9 @@ function evidence(config, { issue, page, source, catalogueProof }) {
   const ticketService = declaredModelService(ticket);
   const guideService = declaredModelService(guide);
   let question;
-  if (needsCompletion) question = batchCompletionQuestion;
+  const hold = mode === 'draft' ? ticketReviewHold(issue) : null;
+  if (hold) question = hold;
+  else if (needsCompletion) question = batchCompletionQuestion;
   else if (published.gaps.length || !ticket || !guide || boundedEvidence(ticket) !== ticket ||
       boundedEvidence(guide) !== guide || linkedAdfBlocks(issue).size ||
       containsUnverifiedPageReference(typeof description === 'string' ? description : adfToText(description))) {
@@ -420,6 +428,8 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
     if (!Number.isSafeInteger(reviewedVersion) || reviewedVersion < 1 || reviewedVersion > source.pageVersion) {
       throw new Error('Choose a valid reviewed page version.');
     }
+    const hold = ticketReviewHold(current.issue);
+    if (hold) throw new TrialQuestionOnly(hold);
     const jira = jiraDescriptionForEvidence(current.issue);
     const body = current.page.body.storage.value;
     if (needsBatchCompletion(jira, body)) throw new TrialQuestionOnly(batchCompletionQuestion);

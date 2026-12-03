@@ -211,8 +211,13 @@ export function profileJiraChange(issue) {
       const hasNegation = /\b(?:not|never|no|without)\b/i.test(value);
       const withoutNegatedDeployment = value.replace(/\b(?:not|never)\s+(?:(?:yet|currently|ever)\s+)?deployed\b/gi, '');
       const explicitlyNotDeployed = withoutNegatedDeployment !== value;
+      const withoutFutureDeployment = withoutNegatedDeployment.replace(/\b(?:(?:planned|scheduled)\s+to|will)\s+be\s+deployed\b/gi, '');
+      const explicitlyFutureDeployment = withoutFutureDeployment !== withoutNegatedDeployment;
+      const hasCompletedDeployment = /\bdeployed\b/i.test(withoutFutureDeployment);
+      const conditionalDeployment = /\b(?:may|might|could|should|would)\s+(?:be|have been)\s+deployed\b/i.test(value);
       const ambiguous = scopes.size > 1
-        || (explicitlyNotDeployed && /\bdeployed\b/i.test(withoutNegatedDeployment));
+        || conditionalDeployment
+        || ((explicitlyNotDeployed || explicitlyFutureDeployment || /^(?:planned|scheduled)\b/i.test(value)) && hasCompletedDeployment);
 
       let state = 'unknown';
       if (ambiguous) {
@@ -221,9 +226,9 @@ export function profileJiraChange(issue) {
         state = 'not_deployed';
       } else if (!hasNegation) {
         state = /\brolled\s*back\b/i.test(value) ? 'rolled_back'
-          : /\bdeployed\b/i.test(value) ? 'deployed'
+          : hasCompletedDeployment ? 'deployed'
             : /\b(in.progress|deploying)\b/i.test(value) ? 'in_progress'
-              : /\b(planned|scheduled)\b/i.test(value) ? 'planned' : 'unknown';
+              : explicitlyFutureDeployment || /\b(planned|scheduled)\b/i.test(value) ? 'planned' : 'unknown';
       }
       deploymentDeclarations.push(state);
       add('deployment_state', 'unknown', value, state, ...source);
