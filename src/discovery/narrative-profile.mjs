@@ -1,4 +1,5 @@
 import { jiraDescriptionForEvidence } from '../investigation/adf-source-guards.mjs';
+import { sourceQuote } from '../evidence/source-quotes.mjs';
 import { profileJiraChange } from './change-profiler.mjs';
 import { cqlFromIntent } from './confluence-cql.mjs';
 
@@ -37,8 +38,10 @@ function jiraExcerpts(issue, profile) {
 function verifiedPhrase(item, excerpts) {
   const source = excerpts.get(item?.line);
   if (!source || typeof item.text !== 'string') return null;
-  const text = item.text.trim();
-  if (text.length < 2 || text.length > 120 || !source.quote.includes(text)) return null;
+  const phrase = item.text.trim();
+  if (phrase.length < 2 || phrase.length > 120) return null;
+  const text = sourceQuote(source.quote, phrase);
+  if (!text) return null;
   const words = value => (value.toLowerCase().match(/[\p{L}\p{M}\p{N}._:/-]+/gu) ?? [])
     .map(word => word.replace(/[.:]+$/u, ''));
   // Prevent a phrase from being grounded on a fragment of a different identifier.
@@ -108,7 +111,7 @@ export async function profileNarrative(issue, propose, { planImpacts = false, pr
   for (const item of proposedDeclarations.slice(0, MAX_DECLARATIONS)) {
     const source = byLine.get(item?.line);
     // Keep the complete source line so a qualifier or negation stays visible.
-    if (source && item.quote === source.quote) declarations.set(source.line, source);
+    if (source && sourceQuote(source.quote, item.quote) === source.quote) declarations.set(source.line, source);
   }
 
   const terms = [];

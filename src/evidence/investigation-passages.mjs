@@ -14,7 +14,11 @@ const CONTROL = /^(?:check|verify|compare|reconcile|validate|record|confirm|cont
 const CONTROL_SECTION = /\b(?:checks?|checklist|verification|contr[oô]les?|v[ée]rifications?)\b/iu;
 const OPERATE = /^(?:send|call|use|run|start|restart|stop|drain|wait|submit|attach|envoyer|lancer|red[ée]marrer|attendre|utiliser)\b/iu;
 const NOMINAL = /\b(?:normal (?:operations|traffic)|nominal|standard operation|production)\b/iu;
-const OTHER_ENVIRONMENT = /\b(?:staging|pre[- ]?prod(?:uction)?|sandbox|development|test environment|qa environment|recette)\b/iu;
+const FRENCH_OPERATOR_SECTION = /^(?:(?:exploitation|opérations) nominale?s?|consignes? d['’]exploitation)$/iu;
+const FRENCH_OPERATION = /^(?:sélectionner|utiliser|envoyer|appeler|lancer|redémarrer|attendre)\b/iu;
+const SCOPE_PREFIX = /^(pour [^,.;!?]{1,90}),\s+/iu;
+const INACTIVE_LABEL = /(?:^|[^\p{L}])(?:archives?|archived|archiv[ée]e?s?|history|historical|historique|brouillon|draft)(?=$|[^\p{L}])/iu;
+const OTHER_ENVIRONMENT = /\b(?:staging|pr[eé][- ]?prod(?:uction)?|sandbox|development|test environment|qa|recette)\b/iu;
 const PRESERVATION = /\b(?:retains?|preserv(?:e|es)|keeps?|unchanged|remains? valid|still use|continue(?:s)? to use|conserv(?:er|e|ent)|maintien(?:t|nent)|inchang[ée]e?s?)\b/iu;
 const SAFEGUARDS = new Set(['recovery', 'rollback']);
 const ROLE_PRIORITY = { nominal: 12, control: 12, recovery: 2, rollback: -4, historical: -16, unknown: 0 };
@@ -61,6 +65,7 @@ function passageResult(entry) {
   };
   return {
     position, role, kind: block.kind, matchedBy: entry.matchedBy,
+    ...(entry.otherEnvironment ? { outsideEnvironment: true } : {}),
     quote: literal.slice(start, start + MAX_QUOTE),
     truncated: start > 0 || start + MAX_QUOTE < literal.length,
     section: block.section.slice(-6).map(title => title.slice(0, 160)),
@@ -102,13 +107,22 @@ export function createPassageReader(issue, profile, narrative) {
     const candidates = [];
     for (const [index, block] of blocks.entries()) {
       if (block.kind === 'heading' || block.table?.isHeader || METADATA.test(block.text)) continue;
-      const role = passageRole(block);
+      const labels = [...block.section, block.table?.rowLabel].filter(Boolean).join(' ');
+      const prefix = block.text.match(SCOPE_PREFIX);
+      const scopeLabels = [labels, block.table?.columnHeader, prefix?.[1]].filter(Boolean).join(' ');
+      const otherEnvironment = isProduction && OTHER_ENVIRONMENT.test(scopeLabels);
+      const baseRole = passageRole(block);
+      const inactiveGuide = INACTIVE_LABEL.test([page?.title, scopeLabels].filter(Boolean).join(' '));
+      const safeguardScope = RECOVERY.test(prefix?.[1] ?? '') || ROLLBACK.test(prefix?.[1] ?? '');
+      const operational = baseRole === 'unknown' && !otherEnvironment && ['paragraph', 'list_item', 'table_cell'].includes(block.kind) &&
+        !inactiveGuide && !safeguardScope && block.section.some(label => FRENCH_OPERATOR_SECTION.test(label)) &&
+        FRENCH_OPERATION.test(block.text.slice(prefix?.[0].length ?? 0));
+      const role = operational ? 'nominal' : baseRole;
       const endpoint = endpointPatterns.find(({ pattern }) => pattern.test(block.text));
       const literal = literalPatterns.find(pattern => pattern.test(block.text));
       const clock = clockValues(block.text).some(item => item.utc && knownClocks.has(item.value));
       const batchCheck = batchStart && role === 'control' && timedResultCheck(block.text);
       const shared = new Set(terms(block.text).filter(word => changeTerms.has(word))).size;
-      const labels = [...block.section, block.table?.rowLabel].filter(Boolean).join(' ');
       const labelTerms = terms(labels);
       const sharedLabel = labelTerms.some(word => changeTerms.has(word));
       const preservedLabel = labelTerms.some(word => preservationTerms.has(word));
@@ -117,7 +131,6 @@ export function createPassageReader(issue, profile, narrative) {
           : shared || sharedLabel ? 'shared_words' : 'page_context';
       const relevance = (endpoint ? endpoint.old ? 32 : 26 : 0) + (literal ? 18 : 0) +
         (clock ? 12 : 0) + (batchCheck ? 8 : 0) + Math.min(shared, 5) * 2 + (sharedLabel ? 4 : 0);
-      const otherEnvironment = isProduction && OTHER_ENVIRONMENT.test(labels);
       candidates.push({
         block, role, position: index + 1, matchedBy, relevant: relevance > 0,
         score: relevance + ROLE_PRIORITY[role] - (otherEnvironment ? 14 : 0) - (preservedLabel ? 8 : 0),

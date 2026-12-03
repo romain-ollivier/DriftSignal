@@ -7,6 +7,7 @@ import { flagReplacementStatus, hasUnresolvedFlagInstruction } from '../evidence
 import { procedureReplacementStatus } from '../evidence/procedure-replacement.mjs';
 import { endpointRegionQuestion, endpointReplacementStatus, preparePublicationReview, reviewPublishedReplacement } from '../evidence/publication-review.mjs';
 import { readPublishedBlocks } from '../evidence/published-page.mjs';
+import { sourceQuote } from '../evidence/source-quotes.mjs';
 import { assessScopedSetting, hasScopedJiraFormat, scopedSettingDeclaration, scopedSettingReplacementFamily } from '../evidence/scoped-setting.mjs';
 import { containsUnverifiedPageReference, jiraDescriptionForEvidence, linkedAdfBlocks } from '../investigation/adf-source-guards.mjs';
 import { assertViewedSource } from '../investigation/viewed-source.mjs';
@@ -574,12 +575,13 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       if (current.mode === 'question') {
         return finish('refreshed_source_gate', { question: current.question ?? fallback.question });
       }
-      if (!jira.includes(proposal.jiraQuote) || !confluence.includes(proposal.before) ||
-          !current.jira.includes(proposal.jiraQuote) || !current.confluence.includes(proposal.before)) {
+      const jiraQuote = sourceQuote(jira, proposal.jiraQuote);
+      const before = sourceQuote(confluence, proposal.before);
+      if (!jiraQuote || !before || !current.jira.includes(jiraQuote) || !current.confluence.includes(before)) {
         return finish('literal_quote_mismatch', fallback);
       }
-      if (proposal.before.trim() === proposal.after.trim()) return finish('unchanged_proposal', fallback);
-      const draft = draftFrom(proposal, current);
+      if (sourceQuote(before.trim(), proposal.after.trim()) === before.trim()) return finish('unchanged_proposal', fallback);
+      const draft = draftFrom({ ...proposal, jiraQuote, before }, current);
       const { question, impact } = evaluateDraft(draft, latest);
       if (question) return finish('replacement_unverified', { question });
       const preview = draftPreview(config, {

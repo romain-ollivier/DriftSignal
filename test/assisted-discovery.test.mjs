@@ -10,6 +10,8 @@ import { createNarrativeProposer } from '../src/discovery/narrative-forge.mjs';
 import { inspectCatalogue } from '../src/discovery/catalogue-link.mjs';
 import { verifiedCatalogueProof } from '../src/rovo/catalogue-proof.mjs';
 import { runInvestigation } from '../src/investigation/run-investigation.mjs';
+import { createPassageReader } from '../src/evidence/investigation-passages.mjs';
+import { automaticReviews } from '../src/investigation/automatic-review.mjs';
 
 const corpus = JSON.parse(readFileSync(new URL('../fixtures/lot-a/corpus.json', import.meta.url)));
 const bundle = importBundle(corpus);
@@ -174,6 +176,32 @@ test('Assisted discovery locates a batch check in its table and a restart instru
   assert.equal(step.role, 'recovery');
   assert.equal(step.kind, 'list_item');
   assert.match(step.path, /\/ol\[\d+\]\/li\[\d+\]\/$/);
+});
+
+test('automatic review picks active French instructions in cells and scope-prefixed paragraphs', () => {
+  const issue = { key: 'FIX-9', fields: { description: 'Service: fort-export\nEnvironment: production\nLes auditeurs de Lormont changent de registre.' } };
+  const evidence = createPassageReader(issue, profileJiraChange(issue), empty);
+  const instruction = 'Pour les auditeurs de Lormont, sélectionner le registre Quartz.';
+  function guide(pageId, section, contents, title = 'Guide actif') {
+    const value = `<p>Service: fort-export</p><h2>${section}</h2>${contents}`;
+    return { pageId, contentEvidence: evidence({ title, version: { number: 3 }, body: { storage: { value } } }) };
+  }
+  const table = guide('1', 'Exploitation nominale', `<table><tr><th>Instruction</th></tr><tr><td>${instruction}</td></tr></table>`);
+  const paragraph = guide('2', 'Consignes d’exploitation', `<p>${instruction}</p>`);
+  const archived = guide('3', 'Historique', `<p>${instruction}</p>`);
+  const recovery = guide('4', 'Plan de secours', `<p>${instruction}</p>`);
+  const staging = guide('5', 'Consignes d’exploitation', '<p>Pour la recette de Lormont, envoyer le registre.</p>');
+  const snapshot = guide('6', 'Consignes d’exploitation', '<p>Les auditeurs ont des attentes sur ce registre.</p>');
+  const exceptions = ['le secours', 'le retour arrière', 'la préproduction', 'la QA'].map((scope, index) =>
+    guide(String(index + 7), 'Consignes d’exploitation', `<p>Pour ${scope} de Lormont, sélectionner le registre.</p>`));
+  const archiveTitle = guide('11', 'Consignes d’exploitation', `<p>${instruction}</p>`, 'Archive du guide');
+  const archiveAncestor = guide('12', 'Guide archivé', `<h3>Consignes d’exploitation</h3><p>${instruction}</p>`);
+  assert.equal(table.contentEvidence.passages[0].kind, 'table_cell');
+  assert.equal(table.contentEvidence.passages[0].quote, instruction);
+  assert.equal(paragraph.contentEvidence.passages[0].role, 'nominal');
+  assert.equal(staging.contentEvidence.passages[0].outsideEnvironment, true);
+  const guides = [table, paragraph, archived, recovery, staging, snapshot, ...exceptions, archiveTitle, archiveAncestor];
+  assert.deepEqual(automaticReviews({}, guides).map(doc => doc.pageId), ['1', '2']);
 });
 
 test('An old route in active instructions and rollback outranks history, with bounded command and note evidence', async () => {

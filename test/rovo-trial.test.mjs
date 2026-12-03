@@ -1808,6 +1808,23 @@ test('The staging proposal diagnostic separates generic question paths without e
   assert.equal((await ask({ outcome: 'preview_ready', propose: () => proposal })).draft.after, after);
 });
 
+test('the model quote is re-anchored before replacement validation and must be exact at the second read', async () => {
+  const jiraQuote = 'L’agence Est doit changer son registre.';
+  const before = 'Utiliser l’ancien registre.';
+  const pageBody = '<h2>Normal operations</h2><p>' + before + '</p>';
+  const proposed = { jiraQuote: jiraQuote.replace('’', "'"), before: before.replace('’', "'"), after: 'Modifier le registre sans preuve.' };
+  const fixture = setup({ description: jiraQuote, pageBody });
+  const outcomes = [];
+  const run = propose => fixture.trial.suggest(config, 'account-a', viewed, propose, status => outcomes.push(status));
+  assert.ok((await run(async () => proposed)).question);
+  assert.ok((await run(async () => {
+    fixture.setPageBody(pageBody.replace('’', "'"));
+    return proposed;
+  })).question);
+  assert.deepEqual(outcomes, ['replacement_unverified', 'literal_quote_mismatch']);
+  assert.equal(fixture.records.size, 0);
+});
+
 test('A model abstention yields a source-based preview only for an unchanged, provable regional cache correction', async () => {
   const { jiraQuote, before, after, retained, service } = scopedChanges[0];
   const description = ['Service: ' + service, 'Environment: production', 'Deployment status: Deployed to production', jiraQuote].join('\n');

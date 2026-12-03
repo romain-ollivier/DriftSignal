@@ -7,6 +7,7 @@ import { createNarrativeProposer } from '../src/discovery/narrative-forge.mjs';
 import { cqlFromIntent, normalizeCqlResponse } from '../src/discovery/confluence-cql.mjs';
 import { runInvestigation } from '../src/investigation/run-investigation.mjs';
 import { rankForRead } from '../src/discovery/read-priority.mjs';
+import { sourceQuote } from '../src/evidence/source-quotes.mjs';
 
 const siteId = 'https://fixture.atlassian.net';
 const issue = { key: 'FIX-9', fields: { description: [
@@ -18,6 +19,23 @@ const issue = { key: 'FIX-9', fields: { description: [
 ].join('\n') } };
 const profile = profileJiraChange(issue);
 const base = planDiscoveryQueries(profile, { maxCqlQueries: 4 });
+
+test('apostrophe-only grounding restores the source and refuses ambiguous or reconstructed quotes', async () => {
+  assert.equal(sourceQuote('À l’agence Est, conserver l’archive.', "l'agence Est"), 'l’agence Est');
+  assert.equal(sourceQuote("À l'agence Est", 'l’agence Est'), "l'agence Est");
+  assert.equal(sourceQuote('l’agence Est, l’agence Est', "l'agence Est"), null);
+  assert.equal(sourceQuote('L’agence Est reste active. Exception. Conserver l’archive.', "L'agence Est reste active. Conserver l'archive."), null);
+  assert.equal(sourceQuote('Commande ‘activer’', "Commande 'activer'"), null);
+
+  const text = 'Pour l’agence Est, attendre le reçu d’audit.';
+  const jira = { ...issue, fields: { description: 'Service: mast-export\n' + text } };
+  const result = await profileNarrative(jira, async () => ({
+    declarations: [{ line: 2, quote: text.replaceAll('’', "'") }],
+    impacts: [{ kind: 'nominal', line: 2, instruction: { line: 2, text: "attendre le reçu d'audit" }, searchTerms: ['reçu audit'] }],
+  }), { planImpacts: true });
+  assert.deepEqual(result.declarations, [{ line: 2, quote: text }]);
+  assert.deepEqual(result.impacts[0].instruction, { line: 2, text: 'attendre le reçu d’audit' });
+});
 
 test('the model proposes distinct search hypotheses from intact Jira lines within the query cap', async () => {
   const model = createNarrativeProposer({ model: 'fixture', planImpacts: true, async chat(request) {
