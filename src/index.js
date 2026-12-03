@@ -26,10 +26,17 @@ import { privateReviewStorage } from './investigation/forge-kvs-storage.mjs';
 import { assertViewedSource } from './investigation/viewed-source.mjs';
 import { createForgeRovoTrial } from './rovo/trial-forge.mjs';
 import { catalogueReceiptConfig, catalogueSearchSummary, isCatalogueReceiptTarget } from './a01/catalogue-receipt.mjs';
+import { createStagingIntelligence } from './benchmark/intelligence-staging.mjs';
 
 const Resolver = ResolverModule.default ?? ResolverModule;
 const resolver = new Resolver();
 
+resolver.define('runStagingIntelligence', createStagingIntelligence({ getAppContext, env: process.env,
+  chat: async request => {
+    const { chat } = await import('@forge/llm');
+    return chat(request);
+  },
+}));
 
 const gateway = {
   async readIssue(key) {

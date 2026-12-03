@@ -1,14 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { invoke } from '@forge/bridge';
 import GuideReviewCard from './GuideReviewCard.jsx';
-
-function automaticReviews(report, documents) {
-  if (report.coverage?.catalogueAmbiguous) return [];
-  if (documents.length === 1) return documents;
-  return documents.filter(doc => doc.via || doc.sourceFamilies?.includes('explicit_link') ||
-    (doc.contentEvidence?.serviceMatch && doc.contentEvidence.passages?.some(passage =>
-      ['nominal', 'control'].includes(passage.role) && passage.matchedBy !== 'page_context')));
-}
+import { automaticReviews } from '../../../src/investigation/automatic-review.mjs';
 
 export default function ChangeReview({ issueKey, sourceUnverified, onReviewStart, onAccessUnverified }) {
   const [attempt, setAttempt] = useState(0);
