@@ -25,6 +25,17 @@ const storage = {
   putNewResolution: (key, record) => kvs.set(key, record, { keyPolicy: 'FAIL_IF_EXISTS' }),
 };
 
+function reportDownstreamRecheck(error, operation, config, viewed, context) {
+  if (!(error instanceof TrialSourceUnavailable) || viewed?.issueKey !== 'DSSTG-23' ||
+      context?.extension?.issue?.key !== 'DSSTG-23' ||
+      (config?.projectKey !== 'DSSTG' && config?.issueKey !== 'DSSTG-23')) return;
+  const status = error.status;
+  console.warn('DriftSignal downstream source recheck', JSON.stringify({
+    operation, stage: error.stage ?? 'source_unavailable',
+    ...(Number.isInteger(status) && status >= 400 && status <= 599 ? { status } : {}),
+  }));
+}
+
 function failure(error) {
   if (error instanceof TrialSourceUnavailable) {
     return { ok: false, sourceUnavailable: true, message: 'Jira or Confluence sources changed or are unavailable. Run a new investigation.' };
@@ -76,13 +87,14 @@ export function createForgeRovoTrial({ readSources, readCatalogue }) {
   function register(resolver) {
     function define(name, run) {
       resolver.define(name, async ({ payload, context }) => {
+        const config = configuredTrial();
         try {
-          const config = configuredTrial();
           if (!config) throw new Error('Rovo staging trial disabled.');
           const actor = trialActor(context);
           const selected = trial.configForPanel(config, actor, payload?.viewed);
           return { ok: true, data: await run(selected, actor, payload) };
         } catch (error) {
+          reportDownstreamRecheck(error, name, config, payload?.viewed, context);
           return failure(error);
         }
       });

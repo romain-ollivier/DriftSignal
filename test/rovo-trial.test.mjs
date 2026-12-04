@@ -2211,3 +2211,27 @@ test('assisted discovery already finds the downstream guide through the publishe
   assert.equal(unavailable.documents.some(doc => doc.pageId === page.id), false);
   assert.doesNotMatch(JSON.stringify(unavailable), /Records desk handoff|Intake ledger/u);
 });
+
+test('source recheck diagnostics distinguish HTTP failure, proof and snapshot without changing the user error', async () => {
+  const { trial, source, catalogue, setCatalogue, setVersion } = downstreamFixture();
+  const original = 'Recheck the current Jira and Confluence sources.';
+  const check = (request, stage, status) => assert.rejects(request, error =>
+    error instanceof TrialSourceUnavailable && error.message === original &&
+    error.stage === stage && (status === undefined || error.status === status));
+  const remoteFailure = createRovoTrial({
+    async readSources() { throw Object.assign(new Error('Read failed'), { status: 429 }); },
+  });
+  await check(remoteFailure.currentEvidence(downstreamConfig, source), 'source_read', 429);
+  const catalogueFailure = createRovoTrial({
+    async readSources() { return { source, issue: { self: origin } }; },
+    async readCatalogue() { throw Object.assign(new Error('Read failed'), { status: 429 }); },
+  });
+  await check(catalogueFailure.currentEvidence(downstreamConfig, source), 'catalogue_read', 429);
+  setVersion(source.pageVersion + 1);
+  await check(trial.currentEvidence(downstreamConfig, source), 'viewed_source');
+  setVersion(source.pageVersion);
+  setCatalogue({ ...catalogue, body: { storage: { value: '<p>No eligible relation.</p>' } } });
+  await check(trial.currentEvidence(downstreamConfig, source), 'catalogue_proof');
+  setCatalogue({ ...catalogue, version: { number: catalogue.version.number + 1 } });
+  await check(trial.currentEvidence(downstreamConfig, source), 'catalogue_snapshot');
+});

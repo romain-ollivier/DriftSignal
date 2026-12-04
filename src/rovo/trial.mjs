@@ -39,8 +39,10 @@ const replacementQuestions = {
 };
 
 export class TrialSourceUnavailable extends Error {
-  constructor() {
+  constructor(stage, status) {
     super('Recheck the current Jira and Confluence sources.');
+    this.stage = stage;
+    this.status = status;
   }
 }
 
@@ -338,20 +340,28 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
   async function currentSources(config, viewed, allowNewerPublication = false) {
     if (!isTrialTarget(config, viewed) || !Number.isSafeInteger(viewed?.pageVersion) ||
         viewed.pageVersion < 1 ||
-        (viewed.catalogue?.pageId ?? null) !== (config.cataloguePageId ?? null)) throw new TrialSourceUnavailable();
+        (viewed.catalogue?.pageId ?? null) !== (config.cataloguePageId ?? null)) {
+      throw new TrialSourceUnavailable('viewed_source');
+    }
+    let stage = 'source_read';
     try {
       const current = await readSources(viewed.issueKey, viewed.pageId);
       const expected = allowNewerPublication && current.source.pageVersion >= viewed.pageVersion
         ? { ...viewed, pageVersion: current.source.pageVersion }
         : viewed;
+      stage = 'viewed_source';
       assertViewedSource(current.source, expected);
       if (!config.cataloguePageId) return current;
+      stage = 'catalogue_read';
       const catalogue = await readCatalogue(config.cataloguePageId, config.issueKey, trustedConfluenceOrigin(current.issue.self));
+      stage = 'catalogue_proof';
       const proof = verifiedCatalogueProof(current, catalogue, config.cataloguePageId);
-      if (!proof || !isDeepStrictEqual(proof.snapshot, viewed.catalogue)) throw new TrialSourceUnavailable();
+      if (!proof) throw new TrialSourceUnavailable();
+      stage = 'catalogue_snapshot';
+      if (!isDeepStrictEqual(proof.snapshot, viewed.catalogue)) throw new TrialSourceUnavailable();
       return { ...current, source: { ...current.source, catalogue: proof.snapshot }, catalogueProof: proof };
-    } catch {
-      throw new TrialSourceUnavailable();
+    } catch (error) {
+      throw new TrialSourceUnavailable(stage, error?.status);
     }
   }
 
@@ -529,7 +539,7 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
         assertTrialSource(source, viewed);
         return configForCase(config, source);
       } catch {
-        throw new TrialSourceUnavailable();
+        throw new TrialSourceUnavailable('panel_selection');
       }
     },
     async checkAlignment(config, actor, viewed) {
