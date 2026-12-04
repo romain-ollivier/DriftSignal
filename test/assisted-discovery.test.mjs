@@ -8,6 +8,7 @@ import { planDiscoveryQueries } from '../src/discovery/query-planner.mjs';
 import { addNarrativeQueries, profileNarrative } from '../src/discovery/narrative-profile.mjs';
 import { createNarrativeProposer } from '../src/discovery/narrative-forge.mjs';
 import { inspectCatalogue } from '../src/discovery/catalogue-link.mjs';
+import { attachCatalogueAdf } from '../src/discovery/confluence-gateway.mjs';
 import { verifiedCatalogueProof } from '../src/rovo/catalogue-proof.mjs';
 import { runInvestigation } from '../src/investigation/run-investigation.mjs';
 import { createPassageReader } from '../src/evidence/investigation-passages.mjs';
@@ -522,4 +523,110 @@ test('an active registry in the last ordinary slot can contradict a catalogue, e
     assert.doesNotMatch(JSON.stringify(report), /98295/);
     if (blocked) assert.doesNotMatch(JSON.stringify(report), /98294|Registre de contrôle Agate/);
   }
+});
+
+test('native Confluence catalogue links use the matching published ADF and stay within the read budget', async () => {
+  const issue = fixtureIssue('batch-indirect');
+  const tenant = stagingFixtures();
+  const catalogue = tenant.pages.get('agate-catalogue');
+  const guide = tenant.pages.get('agate-dependent-guide');
+  const ordinary = tenant.pages.get('settlement-archive-guide');
+  catalogue.spaceId = guide.spaceId = '123';
+  const linkLabel = 'Operator guide';
+  const prefix = 'The ledger team follows ';
+  const localId = 'published-link-paragraph';
+  catalogue.body.storage.value = '<p>Service: agate-sweep</p><h2>Downstream consumers</h2>' +
+    '<p local-id="' + localId + '">' + prefix + '<ac:link><ri:page ri:content-title="' + guide.title +
+    '" ri:version-at-save="1" /><ac:link-body>' + linkLabel + '</ac:link-body></ac:link>.</p>';
+  const ref = { ...catalogue, body: { atlas_doc_format: { value: JSON.stringify({ type: 'doc', version: 1, content: [
+    { type: 'paragraph', attrs: { localId }, content: [
+      { type: 'text', text: prefix },
+      { type: 'text', text: linkLabel, marks: [{ type: 'link', attrs: { href: siteId + '/wiki/pages/' + guide.id } }] },
+      { type: 'text', text: '.' },
+    ] },
+  ] }) } } };
+  const calls = tenant.calls.reads;
+  tenant.searchConfluence = async () => ({ siteId, results: [catalogue, ordinary] });
+  tenant.readCatalogueAdf = async (page, context) => {
+    assert.equal(page.id, catalogue.id);
+    assert.equal(context, siteId);
+    calls.push('adf');
+    return attachCatalogueAdf(page, ref, context);
+  };
+
+  const report = await investigate(issue, tenant, emptyProposal, { readBudget: 3 });
+  assert.deepEqual(calls, [catalogue.id, 'adf', guide.id]);
+  const via = report.documents.find(doc => doc.pageId === guide.id).via;
+  assert.equal(via.pageId, catalogue.id);
+  assert.equal(via.quote, prefix + linkLabel + '.');
+  assert.equal(via.section, 'Downstream consumers');
+
+  calls.length = 0;
+  const exhausted = await investigate(issue, tenant, emptyProposal, { readBudget: 2 });
+  assert.deepEqual(calls, [catalogue.id, 'adf']);
+  assert.equal(exhausted.coverage.catalogueIncomplete, true);
+  assert.ok(exhausted.documents.every(doc => !doc.via && doc.pageId !== guide.id));
+
+  // The source representation is checked again even if CQL already found the target.
+  calls.length = 0;
+  tenant.searchConfluence = async () => ({ siteId, results: [guide, catalogue, ordinary] });
+  const independentlyFound = await investigate(issue, tenant, emptyProposal, { readBudget: 3 });
+  assert.deepEqual(calls, [guide.id, catalogue.id, 'adf']);
+  assert.deepEqual(independentlyFound.documents.find(doc => doc.pageId === guide.id).via, via);
+
+  const current = { issue: { ...issue, self: siteId }, page: guide, source: { pageId: guide.id } };
+  assert.equal(verifiedCatalogueProof(current, attachCatalogueAdf(catalogue, ref, siteId), catalogue.id)?.quote, via.quote);
+  for (const other of [
+    { ...ref, id: ordinary.id },
+    { ...ref, version: { number: catalogue.version.number + 1 } },
+    { ...ref, status: 'draft' },
+    { ...ref, _links: { base: 'https://elsewhere.atlassian.net' } },
+  ]) assert.throws(() => attachCatalogueAdf(catalogue, other, siteId));
+
+  for (const modified of [
+    ref.body.atlas_doc_format.value.replace(localId, 'different-paragraph'),
+    ref.body.atlas_doc_format.value.replace(linkLabel, 'Different link text'),
+    ref.body.atlas_doc_format.value.replace(siteId, 'https://elsewhere.atlassian.net'),
+  ]) {
+    const alternate = { ...ref, body: { atlas_doc_format: { value: modified } } };
+    assert.equal(verifiedCatalogueProof(current, attachCatalogueAdf(catalogue, alternate, siteId), catalogue.id), null);
+  }
+
+  for (const contradicted of [
+    { ...guide, title: 'Another published guide' },
+    { ...guide, spaceId: '124' },
+  ]) {
+    assert.equal(verifiedCatalogueProof({ ...current, page: contradicted },
+      attachCatalogueAdf(catalogue, ref, siteId), catalogue.id), null);
+  }
+  for (const attr of ['ri:space-key="OTHER"', 'ri:content-id="' + ordinary.id + '"']) {
+    const contradicted = { ...catalogue, body: { storage: {
+      value: catalogue.body.storage.value.replace('ri:version-at-save="1"', attr),
+    } } };
+    assert.equal(verifiedCatalogueProof(current, attachCatalogueAdf(contradicted, ref, siteId), catalogue.id), null);
+  }
+
+  const competingLink = { ...catalogue, body: { storage: { value: catalogue.body.storage.value +
+    '<p>See <a href="/wiki/pages/' + ordinary.id + '">a second guide</a>.</p>' } } };
+  const foreignRef = { ...ref, body: { atlas_doc_format: {
+    value: ref.body.atlas_doc_format.value.replace(siteId, 'https://elsewhere.atlassian.net'),
+  } } };
+  const foreign = inspectCatalogue(attachCatalogueAdf(competingLink, foreignRef, siteId), {
+    siteId, pageId: catalogue.id,
+  });
+  assert.equal(foreign.incomplete, true);
+  assert.equal(foreign.nativeLinksUnverified, true);
+
+  tenant.searchConfluence = async () => ({ siteId, results: [catalogue, ordinary] });
+  const read = tenant.readPage;
+  tenant.readPage = async (id, origin) => {
+    if (id === guide.id) { calls.push(id); throw new Error('Page unavailable.'); }
+    return read(id, origin);
+  };
+  calls.length = 0;
+  const restricted = await investigate(issue, tenant, emptyProposal, { readBudget: 3 });
+  assert.deepEqual(calls, [catalogue.id, 'adf', guide.id]);
+  assert.ok(restricted.coverage.someReadsFailed);
+  assert.equal(restricted.documents.some(doc => doc.via || doc.pageId === guide.id), false);
+  assert.doesNotMatch(JSON.stringify(restricted), /Operator guide/u);
 });

@@ -13,6 +13,7 @@ import { assessScopedSetting, hasScopedJiraFormat, scopedSettingDeclaration, sco
 import { containsUnverifiedPageReference, jiraDescriptionForEvidence, linkedAdfBlocks } from '../investigation/adf-source-guards.mjs';
 import { assertViewedSource } from '../investigation/viewed-source.mjs';
 import { ticketDecision } from '../investigation/ticket-decision.mjs';
+import { trustedConfluenceOrigin } from '../discovery/confluence-cql.mjs';
 import { verifiedCatalogueProof } from './catalogue-proof.mjs';
 
 const SESSION_MS = 10 * 60 * 1000;
@@ -345,7 +346,7 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
         : viewed;
       assertViewedSource(current.source, expected);
       if (!config.cataloguePageId) return current;
-      const catalogue = await readCatalogue(config.cataloguePageId, config.issueKey);
+      const catalogue = await readCatalogue(config.cataloguePageId, config.issueKey, trustedConfluenceOrigin(current.issue.self));
       const proof = verifiedCatalogueProof(current, catalogue, config.cataloguePageId);
       if (!proof || !isDeepStrictEqual(proof.snapshot, viewed.catalogue)) throw new TrialSourceUnavailable();
       return { ...current, source: { ...current.source, catalogue: proof.snapshot }, catalogueProof: proof };

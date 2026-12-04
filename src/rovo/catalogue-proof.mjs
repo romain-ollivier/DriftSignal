@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { parseChange, validPageId } from '../core.mjs';
-import { findCatalogueLink } from '../discovery/catalogue-link.mjs';
+import { catalogueLinkMatchesTarget, findCatalogueLink } from '../discovery/catalogue-link.mjs';
 import { trustedConfluenceOrigin } from '../discovery/confluence-cql.mjs';
 import { jiraDescriptionForEvidence } from '../investigation/adf-source-guards.mjs';
 
@@ -23,7 +23,7 @@ export function verifiedCatalogueProof(current, catalogue, catalogueId) {
       || (catalogue.type != null && catalogue.type !== 'page')) return null;
   const [siteId] = origins;
   const link = findCatalogueLink(catalogue, { siteId, pageId: catalogueId, includeContext: true });
-  if (link?.pageId !== current.source.pageId) return null;
+  if (link?.pageId !== current.source.pageId || !catalogueLinkMatchesTarget(link, current.page)) return null;
   const jiraService = parseChange(jiraDescriptionForEvidence(current.issue)).serviceId;
   if (!jiraService || jiraService !== link.serviceId) return null;
   const snapshot = catalogueSnapshot({

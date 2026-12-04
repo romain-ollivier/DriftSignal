@@ -13,7 +13,7 @@ import { addNarrativeQueries, profileNarrative } from './discovery/narrative-pro
 import { createNarrativeProposer } from './discovery/narrative-forge.mjs';
 import { inspectCatalogue } from './discovery/catalogue-link.mjs';
 import { toPublicB1Retrieval } from './discovery/public-retrieval-b1.mjs';
-import { createB1Gateway } from './discovery/confluence-gateway.mjs';
+import { attachCatalogueAdf, createB1Gateway } from './discovery/confluence-gateway.mjs';
 import { LIVE_BENCHMARK, isBenchmarkIssueKey, scopedBenchmarkCql } from './benchmark/live-scope.mjs';
 import { toPublicLiveBenchmark } from './benchmark/public-live-report.mjs';
 import { runInvestigation } from './investigation/run-investigation.mjs';
@@ -68,6 +68,13 @@ const gateway = {
         : null,
     }));
   },
+  async readCatalogueAdf(id) {
+    const response = await api.asUser().requestConfluence(
+      route`/wiki/api/v2/pages/${id}?body-format=atlas_doc_format`,
+      { headers: { Accept: 'application/json' } },
+    );
+    return requireOk(response, 'Confluence catalogue representation');
+  },
   async readPage(id) {
     const response = await api.asUser().requestConfluence(
       route`/wiki/api/v2/pages/${id}?body-format=storage`,
@@ -81,7 +88,7 @@ const gateway = {
  * Forge-only adapter: Confluence operations run as the invoking user.
  * Every resolver invocation creates its own verified-tenant scope.
  */
-function createForgeB1Gateway({ issue, scoped = false, searchTrace, searchSpace, volumeScope } = {}) {
+function createForgeB1Gateway({ issue, scoped = false, searchTrace, searchSpace, volumeScope, assisted } = {}) {
   return createB1Gateway({
     issue: scoped ? undefined : issue,
     async search(baseCql, { limit }) {
@@ -99,6 +106,7 @@ function createForgeB1Gateway({ issue, scoped = false, searchTrace, searchSpace,
       if (probe && Array.isArray(data?.results)) probe.received = data.results.length;
       return data;
     },
+    ...(assisted ? { readCatalogueAdf: gateway.readCatalogueAdf } : {}),
     readPage: volumeScope ? async id => volumeScope.checkPage(await gateway.readPage(id)) : gateway.readPage,
   });
 }
@@ -203,7 +211,7 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
     const plan = narrative ? addNarrativeQueries(basePlan, narrative) : basePlan;
     const { report, retrieval } = await runInvestigation({
       issue, profile, plan, scoped, narrative, receipt,
-      gateway: createForgeB1Gateway({ issue, scoped, searchTrace, searchSpace, volumeScope }),
+      gateway: createForgeB1Gateway({ issue, scoped, searchTrace, searchSpace, volumeScope, assisted }),
       readAncestors: reviewSourceGateway.readAncestors,
       options: {
         maxCqlCalls: scoped ? LIVE_BENCHMARK.maxCqlCalls : 4,
@@ -229,7 +237,7 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
         verifiedImpacts: narrative.impacts?.length ?? 0,
         searches: coverage.cqlCallsAttempted,
         hits: coverage.rawHits,
-        readAttempts: coverage.fetchedPages + coverage.failedReads,
+        readAttempts: coverage.fetchedPages + coverage.failedReads + (coverage.catalogueRepresentationReads ?? 0),
       }));
     }
     return {
@@ -288,7 +296,11 @@ const currentAuthorizedReviewSource = (issueKey, pageId) =>
 
 const rovoTrial = createForgeRovoTrial({
   readSources: (issueKey, pageId) => readAuthorizedReviewSources(reviewSourceOptions(issueKey, pageId)),
-  readCatalogue: readCampaignCheckedPage,
+  async readCatalogue(pageId, issueKey, siteId) {
+    const page = await readCampaignCheckedPage(pageId, issueKey);
+    if (!inspectCatalogue(page, { siteId, pageId }).nativeLinksUnverified) return page;
+    return attachCatalogueAdf(page, await gateway.readCatalogueAdf(pageId), siteId);
+  },
 });
 rovoTrial.register(resolver);
 function authenticatedReviewActor(context) {
