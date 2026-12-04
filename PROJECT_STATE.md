@@ -816,3 +816,9 @@ The operator deployed `bd338d1` as staging 2.27.0. One normal Jira panel review 
 The catalogue reread previously relied on a Jira `self` URL to validate the two Confluence representations. The proof could independently establish the same site from fresh Confluence metadata. The candidate uses the same origin check for both operations, including when Jira provides a non-site URL. Missing or conflicting origins still fail closed. The ADF read and representation verification have separate diagnostic stages. The existing page identity, version, service match and snapshot checks still apply.
 
 The new test exercises the sealed panel selection, publication lookup and proposal with a native catalogue link and no tenant host in Jira metadata. It also verifies rejection for missing or conflicting origins and for a changed catalogue version. Node 22.23.5 passed 336 tests, the build and the synthetic, Lot A and Lot B benchmarks. The live cause within the combined read stage is not independently confirmed. A new staging receipt is needed for DSSTG-23.
+
+### DSSTG-23 · Staging 2.28.0 review preview verified
+
+The operator deployed `1367315` as Forge staging 2.28.0. The normal DSSTG-23 panel under account A opened Records desk handoff v1 and displayed a suggested documentation update. The proposal replaces Intake with Archive for the Marseille records handoff. The separate manual recovery instruction still names Intake under Instructions to preserve.
+
+This receipt validates discovery and proposal display on the live Forge path for this fixture. The preview was left at human review and no change was accepted or published.
