@@ -69,9 +69,9 @@ async function checkModel() {
   };
 }
 
-export function createForgeRovoTrial({ readSources, readCatalogue }) {
+export function createForgeRovoTrial({ readSources, readCatalogue, readCatalogueAdf }) {
   const trial = createRovoTrial({
-    readSources, readCatalogue,
+    readSources, readCatalogue, readCatalogueAdf,
     storage,
     async signChannel(channel, claims, permission) {
       const result = await signRealtimeToken(channel, claims, [permission]);

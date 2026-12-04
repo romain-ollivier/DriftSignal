@@ -13,7 +13,7 @@ import { addNarrativeQueries, profileNarrative } from './discovery/narrative-pro
 import { createNarrativeProposer } from './discovery/narrative-forge.mjs';
 import { inspectCatalogue } from './discovery/catalogue-link.mjs';
 import { toPublicB1Retrieval } from './discovery/public-retrieval-b1.mjs';
-import { attachCatalogueAdf, createB1Gateway } from './discovery/confluence-gateway.mjs';
+import { createB1Gateway } from './discovery/confluence-gateway.mjs';
 import { LIVE_BENCHMARK, isBenchmarkIssueKey, scopedBenchmarkCql } from './benchmark/live-scope.mjs';
 import { toPublicLiveBenchmark } from './benchmark/public-live-report.mjs';
 import { runInvestigation } from './investigation/run-investigation.mjs';
@@ -296,11 +296,8 @@ const currentAuthorizedReviewSource = (issueKey, pageId) =>
 
 const rovoTrial = createForgeRovoTrial({
   readSources: (issueKey, pageId) => readAuthorizedReviewSources(reviewSourceOptions(issueKey, pageId)),
-  async readCatalogue(pageId, issueKey, siteId) {
-    const page = await readCampaignCheckedPage(pageId, issueKey);
-    if (!inspectCatalogue(page, { siteId, pageId }).nativeLinksUnverified) return page;
-    return attachCatalogueAdf(page, await gateway.readCatalogueAdf(pageId), siteId);
-  },
+  readCatalogue: readCampaignCheckedPage,
+  readCatalogueAdf: gateway.readCatalogueAdf,
 });
 rovoTrial.register(resolver);
 function authenticatedReviewActor(context) {

@@ -15,13 +15,20 @@ export function catalogueSnapshot({ pageId, pageVersion, section, quote, url } =
   return { pageId, pageVersion, digest };
 }
 
+export function verifiedCatalogueOrigin(current, catalogue) {
+  const confluenceOrigins = [current.page._links?.base, catalogue?._links?.base]
+    .filter(base => base != null).map(trustedConfluenceOrigin);
+  if (confluenceOrigins.some(origin => !origin)) return null;
+  const jiraOrigin = trustedConfluenceOrigin(current.issue.self);
+  const origins = new Set(confluenceOrigins);
+  if (jiraOrigin) origins.add(jiraOrigin);
+  return origins.size === 1 ? origins.values().next().value : null;
+}
+
 export function verifiedCatalogueProof(current, catalogue, catalogueId) {
-  // These origins come from product API metadata returned by authenticated GETs.
-  const origins = new Set([current.issue.self, current.page._links?.base, catalogue?._links?.base]
-    .map(trustedConfluenceOrigin).filter(Boolean));
-  if (origins.size !== 1 || typeof catalogue?.body?.storage?.value !== 'string'
+  const siteId = verifiedCatalogueOrigin(current, catalogue);
+  if (!siteId || typeof catalogue?.body?.storage?.value !== 'string'
       || (catalogue.type != null && catalogue.type !== 'page')) return null;
-  const [siteId] = origins;
   const link = findCatalogueLink(catalogue, { siteId, pageId: catalogueId, includeContext: true });
   if (link?.pageId !== current.source.pageId || !catalogueLinkMatchesTarget(link, current.page)) return null;
   const jiraService = parseChange(jiraDescriptionForEvidence(current.issue)).serviceId;

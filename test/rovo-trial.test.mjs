@@ -2235,3 +2235,73 @@ test('source recheck diagnostics distinguish HTTP failure, proof and snapshot wi
   setCatalogue({ ...catalogue, version: { number: catalogue.version.number + 1 } });
   await check(trial.currentEvidence(downstreamConfig, source), 'catalogue_snapshot');
 });
+
+test('native catalogue recheck can establish the tenant from fresh Confluence metadata', async () => {
+  const { source, description, guide, catalogue } = downstreamFixture();
+  const storageLink = '<a href="/wiki/pages/42">Records desk handoff</a>';
+  const nativeLink = '<ac:link><ri:page ri:content-title="Records desk handoff" />' +
+    '<ac:link-body>Records desk handoff</ac:link-body></ac:link>';
+  const localId = 'link-paragraph';
+  const currentCatalogue = {
+    ...catalogue, spaceId: '123', _links: { base: origin + '/wiki' },
+    body: { storage: { value: catalogue.body.storage.value
+      .replace('<p>The records', '<p local-id="' + localId + '">The records')
+      .replace(storageLink, nativeLink) } },
+  };
+  const currentGuide = {
+    id: source.pageId, title: 'Records desk handoff', spaceId: currentCatalogue.spaceId,
+    body: { storage: { value: guide } },
+  };
+  const alternate = { ...currentCatalogue, body: { atlas_doc_format: { value: JSON.stringify({
+    type: 'doc', version: 1, content: [{ type: 'paragraph', attrs: { localId }, content: [
+      { type: 'text', text: 'The records desk registers folios using ' },
+      { type: 'text', text: 'Records desk handoff', marks: [{ type: 'link', attrs: { href: origin + '/wiki/pages/42' } }] },
+      { type: 'text', text: '.' },
+    ] }],
+  }) } } };
+  let issueSelf = 'https://api.atlassian.com/ex/jira/fixture/rest/api/3/issue/441';
+  let raw = currentCatalogue;
+  let adf = alternate;
+  let adfReads = 0;
+  const trial = createRovoTrial({
+    async readSources() {
+      return { source, page: currentGuide,
+        issue: { self: issueSelf, fields: { summary: 'Marseille records handoff', description } } };
+    },
+    async readCatalogue(pageId) {
+      assert.equal(pageId, catalogue.id);
+      return raw;
+    },
+    async readCatalogueAdf(pageId) {
+      assert.equal(pageId, catalogue.id);
+      adfReads++;
+      return adf;
+    },
+    storage: { async get() { return null; } },
+  });
+  const selected = { ...source, trialSelection: trial.issueSelection(project, 'account-a', source) };
+  const config = trial.configForPanel(project, 'account-a', selected);
+
+  assert.equal(await trial.loadPublicationConfirmation(config, 'account-a', selected), null);
+  const preview = await trial.suggest(config, 'account-a', selected, async () => downstreamChange);
+  assert.equal(preview.draft.after, downstreamChange.after);
+  assert.equal(preview.impact.retained[0].quote, downstreamRecovery);
+  assert.equal(adfReads, 3);
+
+  issueSelf = 'https://foreign.atlassian.net/rest/api/3/issue/441';
+  await assert.rejects(trial.loadPublicationConfirmation(config, 'account-a', selected), { stage: 'catalogue_origin' });
+  issueSelf = undefined;
+  raw = { ...currentCatalogue, _links: {} };
+  await assert.rejects(trial.loadPublicationConfirmation(config, 'account-a', selected), { stage: 'catalogue_origin' });
+  assert.equal(adfReads, 3);
+
+  raw = currentCatalogue;
+  currentGuide._links = { base: 'https://unrelated.example/wiki' };
+  await assert.rejects(trial.loadPublicationConfirmation(config, 'account-a', selected), { stage: 'catalogue_origin' });
+  assert.equal(adfReads, 3);
+  delete currentGuide._links;
+
+  adf = { ...alternate, version: { number: currentCatalogue.version.number + 1 } };
+  await assert.rejects(trial.loadPublicationConfirmation(config, 'account-a', selected), { stage: 'catalogue_adf_verify' });
+  assert.equal(adfReads, 4);
+});

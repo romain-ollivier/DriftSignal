@@ -13,8 +13,9 @@ import { assessScopedSetting, hasScopedJiraFormat, scopedSettingDeclaration, sco
 import { containsUnverifiedPageReference, jiraDescriptionForEvidence, linkedAdfBlocks } from '../investigation/adf-source-guards.mjs';
 import { assertViewedSource } from '../investigation/viewed-source.mjs';
 import { ticketDecision } from '../investigation/ticket-decision.mjs';
-import { trustedConfluenceOrigin } from '../discovery/confluence-cql.mjs';
-import { verifiedCatalogueProof } from './catalogue-proof.mjs';
+import { inspectCatalogue } from '../discovery/catalogue-link.mjs';
+import { attachCatalogueAdf } from '../discovery/confluence-gateway.mjs';
+import { verifiedCatalogueOrigin, verifiedCatalogueProof } from './catalogue-proof.mjs';
 
 const SESSION_MS = 10 * 60 * 1000;
 const DRAFT_MS = 24 * 60 * 60 * 1000;
@@ -336,7 +337,7 @@ function assertTrialSource(current, expected) {
   if (!isDeepStrictEqual(current.catalogue, expected.catalogue)) throw new TrialSourceUnavailable();
 }
 
-export function createRovoTrial({ readSources, readCatalogue, storage, signChannel, publish, now = Date.now }) {
+export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, storage, signChannel, publish, now = Date.now }) {
   async function currentSources(config, viewed, allowNewerPublication = false) {
     if (!isTrialTarget(config, viewed) || !Number.isSafeInteger(viewed?.pageVersion) ||
         viewed.pageVersion < 1 ||
@@ -353,7 +354,17 @@ export function createRovoTrial({ readSources, readCatalogue, storage, signChann
       assertViewedSource(current.source, expected);
       if (!config.cataloguePageId) return current;
       stage = 'catalogue_read';
-      const catalogue = await readCatalogue(config.cataloguePageId, config.issueKey, trustedConfluenceOrigin(current.issue.self));
+      const pageId = config.cataloguePageId;
+      let catalogue = await readCatalogue(pageId, config.issueKey);
+      stage = 'catalogue_origin';
+      const siteId = verifiedCatalogueOrigin(current, catalogue);
+      if (!siteId) throw new TrialSourceUnavailable();
+      if (readCatalogueAdf && inspectCatalogue(catalogue, { pageId, siteId }).nativeLinksUnverified) {
+        stage = 'catalogue_adf_read';
+        const alternate = await readCatalogueAdf(pageId);
+        stage = 'catalogue_adf_verify';
+        catalogue = attachCatalogueAdf(catalogue, alternate, siteId);
+      }
       stage = 'catalogue_proof';
       const proof = verifiedCatalogueProof(current, catalogue, config.cataloguePageId);
       if (!proof) throw new TrialSourceUnavailable();
