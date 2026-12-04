@@ -822,3 +822,9 @@ The new test exercises the sealed panel selection, publication lookup and propos
 The operator deployed `1367315` as Forge staging 2.28.0. The normal DSSTG-23 panel under account A opened Records desk handoff v1 and displayed a suggested documentation update. The proposal replaces Intake with Archive for the Marseille records handoff. The separate manual recovery instruction still names Intake under Instructions to preserve.
 
 This receipt validates discovery and proposal display on the live Forge path for this fixture. The preview was left at human review and no change was accepted or published.
+
+### DSSTG-23 · Published correction verified in staging
+
+On 2026-12-04, account A's Jira panel on Forge staging 2.28.0 showed the approved private draft for Records desk handoff v1. With the operator's approval, the nominal Marseille handoff sentence was published in Confluence v2 with Archive as the ledger. A fresh read of the published body matched the intended one-sentence edit exactly and confirmed that the separate manual recovery still uses Intake.
+
+In the same Jira review, Verify publication returned “The published update matches the approved wording” and showed Reviewed v1 · Published v2. The Confirm published update action was available for the operator. Final acknowledgement and its persistence after reload were not part of this check. This receipt covers the single live fixture under account A.
