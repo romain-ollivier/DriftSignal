@@ -2,6 +2,7 @@ import { parseChange } from '../core.mjs';
 import { jiraDescriptionForEvidence } from './adf-source-guards.mjs';
 import { runB1Retrieval } from '../discovery/retrieval-b1.mjs';
 import { createPassageReader } from '../evidence/investigation-passages.mjs';
+import { operationalScopes } from '../evidence/operational-impact.mjs';
 import { authorizeInvestigationPage } from './authorize-investigation-page.mjs';
 import { evidenceFromReadablePage, toPublicInvestigation } from './public-investigation.mjs';
 import { applyCatalogueReceipt } from '../a01/catalogue-receipt.mjs';
@@ -26,6 +27,7 @@ export async function runInvestigation({ issue, profile, plan, gateway, scoped =
     },
   }, options?.inspectCatalogue ? {
     ...options, catalogueService: parseChange(jiraDescriptionForEvidence(issue)).serviceId,
+    catalogueOperations: narrative && !scoped ? operationalScopes(issue.fields?.description, issue.fields?.summary) : [],
   } : options);
 
   const report = toPublicInvestigation({ profile, issue, plan, retrieval, authorizedPageEvidence, scoped, narrative, receipt });

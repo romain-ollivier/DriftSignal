@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID }
 import { isDeepStrictEqual } from 'node:util';
 import { adfToText, validIssueKey, validPageId } from '../core.mjs';
 import { batchReplacementStatus, hasCurrentBatchDateCondition, hasDeclaredBatchStart, isCalendarBatchReplacement, isModelBatchReplacement, needsBatchCompletion } from '../evidence/batch-completion.mjs';
-import { anchoredOperationalPassage, explicitOperationalDeclaration, scopedOperationalReplacement } from '../evidence/operational-impact.mjs';
+import { anchoredOperationalPassage, explicitOperationalDeclarations, scopedOperationalReplacement } from '../evidence/operational-impact.mjs';
 import { assessInitialAlignment } from '../evidence/initial-alignment.mjs';
 import { flagReplacementStatus, hasUnresolvedFlagInstruction } from '../evidence/flag-replacement.mjs';
 import { procedureReplacementStatus } from '../evidence/procedure-replacement.mjs';
@@ -246,7 +246,9 @@ function scopedSource({ issue, page }) {
 
 function scopedProposalSnapshot(sources) {
   const { catalogueProof } = sources;
-  return [scopedSource(sources), sources.page.body.storage.value,
+  const settingSource = scopedSource(sources);
+  return [settingSource, sources.page.body.storage.value,
+    ...(explicitOperationalDeclarations(settingSource.description).length > 1 ? [catalogueProof?.operationScope] : []),
     catalogueProof?.title, catalogueProof?.sectionPath, catalogueProof?.references];
 }
 
@@ -478,9 +480,10 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
       ...(source.catalogue ? { catalogueVersion: source.catalogue.pageVersion } : {}),
     };
     const settingSource = scopedSource(current);
-    const snapshot = current.catalogueProof && explicitOperationalDeclaration(settingSource.description)
+    const operations = current.catalogueProof ? explicitOperationalDeclarations(settingSource.description) : [];
+    const snapshot = operations.length
       ? [jira, body, settingSource, current.catalogueProof.title, current.catalogueProof.sectionPath,
-        current.catalogueProof.references]
+        current.catalogueProof.references, ...(operations.length > 1 ? [current.catalogueProof.operationScope] : [])]
       : scopedSettingDeclaration(jira)
         ? [jira, body, settingSource.title, hasScopedJiraFormat(settingSource.description)] : [jira, body];
     return {

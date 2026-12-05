@@ -9,6 +9,7 @@ const DOWNSTREAM_SECTION = /\b(?:downstream|dependen[ct]\w*|consumers?|consommat
 const PROSE_SERVICE = /^le service ([a-z0-9][a-z0-9._:-]{2,63}) utilise l[ea](?: (guide|proc[ée]dure|runbook))?$/iu;
 const PROSE_PURPOSE = /^pour (?:rapprocher|contr[oô]ler|v[ée]rifier|comparer|valider)\s+\S/iu;
 const PROSE_DOCUMENT = /^(?:guide|proc[ée]dure|runbook)(?:\s|$)/iu;
+const SCOPED_RELATION = /^For (?:the )?(?<scope>[^,!:;?.]+), use$/iu;
 const NON_NOMINAL_RELATION = /\b(?:staging|sandbox|recette|qa|pr[ée][- ]?production|hors production|simulat\w*|essais?|exercices?|historiques?|archives?|ficti\w*|exemples?|pr[ée]c[ée]dent\w*|ancien\w*|seulement|uniquement|sauf|si|formation|provisoire)\b/iu;
 const CONTAINERS = new Set(['div', 'section', 'article', 'main', 'ul', 'ol', 'li', 'dl', 'dd', 'dt',
   'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'ac:layout', 'ac:layout-section', 'ac:layout-cell']);
@@ -23,6 +24,11 @@ function hidden(node) {
   return node.attrs?.some(({ name, value }) => name === 'hidden' ||
     name === 'aria-hidden' && value.trim().toLowerCase() === 'true' ||
     name === 'style' && /display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse)/iu.test(value));
+}
+
+function withdrawn(node) {
+  return ['del', 's', 'strike'].includes(node.tagName) || node.attrs?.some(({ name, value }) =>
+    name === 'style' && /\bline-through\b/iu.test(value));
 }
 
 function nativeParagraphs(page) {
@@ -51,6 +57,7 @@ function nativeParagraphs(page) {
       label: normalizeEvidenceText(linked[0].text),
       before: normalizeEvidenceText(nodes.slice(0, nodes.indexOf(linked[0])).map(node => node.text).join('')),
       href: mark[0].attrs.href,
+      active: !nodes.some(node => node.marks?.some(item => item?.type === 'strike')),
     } : null);
   }
   return groups;
@@ -60,8 +67,10 @@ function inlineContent(node, nativeParagraph, siteId) {
   const parts = [];
   const anchors = [];
   let complete = true;
+  let active = true;
   function read(child, depth) {
     if (hidden(child) || INERT.has(child.tagName) || child.nodeName === '#comment') return;
+    if (withdrawn(child)) active = false;
     if (depth > 32) {
       complete = false;
       return;
@@ -76,6 +85,7 @@ function inlineContent(node, nativeParagraph, siteId) {
       // The HTML parser nests following content in Confluence's self-closing ri:page.
       const referenceChildren = page?.childNodes?.filter(item => item.tagName || item.value?.trim()) ?? [];
       const body = siblingBody ?? referenceChildren[0];
+      if (page && withdrawn(page) || body && withdrawn(body)) active = false;
       const nativeShape = (children.length === 1 && referenceChildren.length === 1) ||
         (children.length === 2 && !referenceChildren.length);
       const attribute = name => page?.attrs?.find(attr => attr.name === name)?.value;
@@ -120,6 +130,7 @@ function inlineContent(node, nativeParagraph, siteId) {
   }
   return {
     text, hrefs: anchors.map(anchor => anchor.href), complete,
+    active: active && (!unresolvedNative || nativeParagraph?.active === true),
     nativeLink: unresolvedNative,
     nativeTitle: anchors.find(anchor => anchor.native && anchor.href)?.title,
     unresolvedNative: anchors.some(anchor => anchor.native && !anchor.href),
@@ -175,38 +186,43 @@ export function inspectCatalogue(page, { siteId, pageId, includeContext = false 
   const links = new Map();
   const mentions = new Map();
   const declarations = [];
+  const activeDeclarations = [];
   const proseByTarget = new Map();
   const headings = [];
-  function visit(nodes, depth, citable = true) {
+  function visit(nodes, depth, citable = true, activeParent = true) {
     if (depth > 32) {
       result.incomplete = true;
       return;
     }
     for (const node of nodes) {
       if (hidden(node) || INERT.has(node.tagName) || !node.tagName) continue;
+      const activeNode = activeParent && !withdrawn(node);
       if (CONTAINERS.has(node.tagName)) {
-        visit(node.childNodes, depth + 1, citable);
+        visit(node.childNodes, depth + 1, citable, activeNode);
         continue;
       }
       const heading = /^h([1-6])$/u.exec(node.tagName);
       if (!heading && node.tagName !== 'p' && node.tagName !== 'a') {
         // Other visible structures can contradict a citation but cannot produce one.
-        visit(node.childNodes ?? [], depth + 1, false);
+        visit(node.childNodes ?? [], depth + 1, false, activeNode);
         continue;
       }
       const standalone = node.tagName === 'a';
       const localId = node.attrs?.find(attr => attr.name === 'local-id')?.value;
-      const { text, hrefs, complete, relation, nativeLink, nativeTitle, unresolvedNative } =
+      const { text, hrefs, complete, active, relation, nativeLink, nativeTitle, unresolvedNative } =
         inlineContent(standalone ? { childNodes: [node] } : node, native.get(localId), siteId);
       if (heading) {
         const level = Number(heading[1]);
         while (headings.at(-1)?.level >= level) headings.pop();
-        headings.push({ level, text: citable && complete && !hrefs.length ? text : '' });
+        headings.push({ level, text: citable && complete && !hrefs.length ? text : '', active: active && activeNode });
         continue;
       }
       const section = headings.at(-1)?.text ?? '';
       if (!hrefs.length) {
-        if (citable && complete) declarations.push(text);
+        if (citable && complete) {
+          declarations.push(text);
+          if (active && activeNode) activeDeclarations.push(text);
+        }
         continue;
       }
       if (!named && !DOWNSTREAM_SECTION.test(section)) continue;
@@ -240,8 +256,11 @@ export function inspectCatalogue(page, { siteId, pageId, includeContext = false 
         proseByTarget.get(target).add(proseService);
       }
       if (!links.has(target) || (proseService && !links.get(target).proseService)) {
+        const operationScope = active && activeNode && headings.length === 1 && headings[0].active &&
+          relation?.label && relation.after === '.' && relation.before.match(SCOPED_RELATION)?.groups.scope;
         links.set(target, { pageId: target, siteId, sourcePageId: pageId, sourceVersion: version,
           section: section.slice(0, 160) || null, quote: text, proseService,
+          ...(operationScope ? { operationScope } : {}),
           ...(nativeTitle ? { nativeTarget: { title: nativeTitle, spaceId: String(page.spaceId) } } : {}),
           ...(includeContext ? { sectionPath: headings.map(heading => heading.text) } : {}),
         });
@@ -252,12 +271,14 @@ export function inspectCatalogue(page, { siteId, pageId, includeContext = false 
   result.ambiguous ||= mentions.size > 1;
   result.incomplete ||= [...mentions.keys()].some(id => !links.has(id));
   const header = parseRunbook(declarations.join('\n')).serviceId;
+  const activeHeader = parseRunbook(activeDeclarations.join('\n')).serviceId;
   const hasHeader = declarations.some(declaration => /^service(?:\s+id)?\s*:/iu.test(declaration));
-  result.links = [...links.values()].map(({ proseService, ...link }) => {
+  result.links = [...links.values()].map(({ proseService, operationScope, ...link }) => {
     const conflict = (proseByTarget.get(link.pageId)?.size ?? 0) > 1 ||
       (hasHeader && proseService && proseService !== header);
     return {
       ...link, serviceId: conflict ? null : hasHeader ? header : proseService,
+      ...(operationScope && header && activeHeader === header ? { operationScope } : {}),
       ...(includeContext ? { references: mentions.get(link.pageId) } : {}),
     };
   });

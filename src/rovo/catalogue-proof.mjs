@@ -39,5 +39,6 @@ export function verifiedCatalogueProof(current, catalogue, catalogueId) {
   return snapshot ? {
     snapshot, service: jiraService, title: catalogue.title,
     section: link.section, sectionPath: link.sectionPath, references: link.references, quote: link.quote,
+    ...(link.operationScope ? { operationScope: link.operationScope } : {}),
   } : null;
 }

@@ -1,5 +1,6 @@
 import { validPageId } from '../core.mjs';
 import { catalogueLinkMatchesTarget, isCatalogueTitle } from './catalogue-link.mjs';
+import { catalogueOperationScopes } from '../evidence/operational-impact.mjs';
 import { rankForRead } from './read-priority.mjs';
 
 /**
@@ -112,6 +113,35 @@ function chooseCatalogueHop(links, assisted, serviceId) {
   const sources = matched.length ? matched : origins;
   const link = sources.reduce((prior, next) => next.sourcePageId < prior.sourcePageId ? next : prior);
   return { link };
+}
+
+function chooseOperationalHops(links, scopes, service) {
+  const matches = new Map();
+  const targetScopes = new Map();
+  let ambiguous = false;
+  if (!service || links.some(link => link.siteId !== links[0].siteId)) return { hops: [], ambiguous: true };
+  for (const link of links) {
+    if (link.serviceId !== service) continue;
+    const linked = catalogueOperationScopes(link, scopes);
+    const assigned = targetScopes.get(link.pageId) ?? new Set();
+    for (const scope of linked) {
+      assigned.add(scope);
+      const destinations = matches.get(scope) ?? new Map();
+      const previous = destinations.get(link.pageId);
+      if (!previous || link.sourcePageId < previous.sourcePageId) destinations.set(link.pageId, link);
+      matches.set(scope, destinations);
+    }
+    targetScopes.set(link.pageId, assigned);
+  }
+  const hops = [];
+  for (const scope of scopes) {
+    const destinations = matches.get(scope);
+    if (!destinations) continue;
+    const [link] = destinations.values();
+    if (destinations.size !== 1 || targetScopes.get(link.pageId).size !== 1) ambiguous = true;
+    else hops.push(link);
+  }
+  return { hops, ambiguous };
 }
 
 export async function runB1Retrieval(plan, gateway, options = {}) {
@@ -313,6 +343,8 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
   }
 
   const assisted = !options.findRelatedPages;
+  const catalogueOperations = options.catalogueOperations ?? [];
+  const independentOperations = assisted && Boolean(options.inspectCatalogue) && catalogueOperations.length > 1;
   const reserveForCatalogue = readBudget > 1 &&
     Boolean(options.findRelatedPages || options.inspectCatalogue || options.findRelatedPage);
   const primary = reserveForCatalogue ? selected.slice(0, readBudget - 1) : selected;
@@ -324,10 +356,10 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
     if (!page || !reserveForCatalogue) return;
     let inspected = assisted ? options.inspectCatalogue?.(page, candidate) : null;
     if (inspected?.nativeLinksUnverified && gateway.readCatalogueAdf &&
-        !catalogueRepresentationRead && readAttempts < readBudget) {
+        (independentOperations || !catalogueRepresentationRead) && readAttempts < readBudget) {
       catalogueRepresentationRead = true;
       readAttempts++;
-      report.coverage.catalogueRepresentationReads = 1;
+      report.coverage.catalogueRepresentationReads = (report.coverage.catalogueRepresentationReads ?? 0) + 1;
       try {
         const alternate = await gateway.readCatalogueAdf(page, candidate.siteId);
         inspected = options.inspectCatalogue(alternate, candidate);
@@ -374,14 +406,69 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
   let primaryReads = 0;
   for (const candidate of primary) {
     if (readAttempts >= (reserveForCatalogue ? readBudget - 1 : readBudget)) break;
+    if (independentOperations && links.length >= catalogueOperations.length &&
+        !ambiguousSources.size && !incompleteSources.size &&
+        !selected.slice(primaryReads).some(item => isCatalogueTitle(item.title))) {
+      const { hops } = chooseOperationalHops(links, catalogueOperations, options.catalogueService);
+      const unreadHops = hops.filter(link => {
+        const target = candidates.get(link.siteId + ':' + link.pageId);
+        return !target || target.readStatus === 'not_attempted';
+      }).length;
+      if (readAttempts >= readBudget - unreadHops) break;
+    }
     await observe(await readCandidate(candidate), candidate);
     primaryReads++;
   }
   const nextOrdinary = selected[primaryReads];
-  if (catalogueRepresentationRead) {
+  if (catalogueRepresentationRead || independentOperations) {
     for (const omitted of selected.slice(primaryReads)) omitted.selectionRank = null;
   }
-  if (reserveForCatalogue) {
+  if (reserveForCatalogue && independentOperations) {
+    let selectedReads = primaryReads;
+    async function readAdditional(candidate) {
+      candidate.selectionRank = ++selectedReads;
+      return readCandidate(candidate);
+    }
+    // Inspect the last ordinary catalogue before spending the remaining budget on targets.
+    let unverifiedCompetition = false;
+    if (nextOrdinary && readAttempts < readBudget && isCatalogueTitle(nextOrdinary.title)) {
+      const page = await readAdditional(nextOrdinary);
+      unverifiedCompetition = !page;
+      await observe(page, nextOrdinary);
+    }
+    const { hops, ambiguous } = chooseOperationalHops(links, catalogueOperations, options.catalogueService);
+    let verified = 0;
+    if (!unverifiedCompetition && !ambiguousSources.size && !incompleteSources.size) {
+      for (const link of hops) {
+        if (pendingCatalogue(link)) continue;
+        const key = link.siteId + ':' + link.pageId;
+        let target = candidates.get(key);
+        if (readAttempts < readBudget && (!target || target.readStatus === 'not_attempted')) {
+          target ??= add(link.siteId, link.pageId, null, null);
+          // The final ranked ordinary candidate can be the hop itself.
+          await readAdditional(target);
+        }
+        if (target?.bodyStatus !== 'usable' || !catalogueLinkMatchesTarget(link, authorizedTargets.get(key))) continue;
+        add(link.siteId, link.pageId, null, null, {
+          kind: 'catalogue_link', families: ['catalogue_link'], sourcePageId: link.sourcePageId,
+          sourceVersion: link.sourceVersion, section: link.section, quote: link.quote,
+        });
+        verified++;
+      }
+    }
+    for (const candidate of selected.slice(primaryReads)) {
+      if (readAttempts >= readBudget) break;
+      if (candidate.readStatus === 'not_attempted') await readAdditional(candidate);
+    }
+    if (ambiguous || ambiguousSources.size) report.coverage.catalogueAmbiguous = true;
+    if (verified < catalogueOperations.length) {
+      report.coverage.catalogueIncomplete = true;
+      report.execution.status = 'PARTIAL';
+    }
+    report.coverage.uniqueCandidates = candidates.size;
+    report.coverage.selectedForRead = selectedReads;
+    report.coverage.readBudgetTruncated = candidates.size > selectedReads;
+  } else if (reserveForCatalogue) {
     let choice = decision();
     const deferredForCatalogue = pendingCatalogue(choice.link);
     let unverifiedCompetition = false;

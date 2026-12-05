@@ -50,26 +50,54 @@ function declarationLines(description) {
   return description.content.map(block => block.content.map(node => node.text).join('').trim()).filter(Boolean);
 }
 
-export function explicitOperationalDeclaration(description) {
+function scopeLabel(scope) {
+  return scope.replace(/^the /iu, '');
+}
+
+export function explicitOperationalDeclarations(description) {
   const lines = declarationLines(description);
-  const changes = lines.filter(operationalChange);
-  if (lines.length !== 4 || changes.length !== 1 ||
-      ![SERVICE, PRODUCTION, DEPLOYED].every(pattern => lines.filter(line => pattern.test(line)).length === 1)) return null;
-  return changes[0];
+  if (![SERVICE, PRODUCTION, DEPLOYED].every(pattern => lines.filter(line => pattern.test(line)).length === 1)) return [];
+  const changes = lines.flatMap(quote => {
+    const change = operationalChange(quote);
+    return change ? [{ quote, ...change }] : [];
+  });
+  const scopes = new Set(changes.map(change => scopeLabel(change.scope).toLowerCase()));
+  if (lines.length !== changes.length + 3 || scopes.size !== changes.length) return [];
+  if (changes.length > 1 && changes.some(({ scope }) => dormant(scope) || CONDITIONAL_OPERAND.test(scope))) return [];
+  return changes;
+}
+
+function summaryMatchesOperations(summary, operations) {
+  if (summary == null) return true;
+  if (typeof summary !== 'string') return false;
+  const synopsis = summary.trim();
+  const labels = operations.map(({ scope }) => scopeLabel(scope).toLowerCase());
+  return !synopsis || synopsis.toLowerCase() === labels.join(' and ') ||
+    (operations.length === 1 && synopsis === operations[0].quote);
+}
+
+export function operationalScopes(description, summary) {
+  const operations = explicitOperationalDeclarations(description);
+  return summaryMatchesOperations(summary, operations) ? operations.map(({ scope }) => scopeLabel(scope)) : [];
+}
+
+export function catalogueOperationScopes(link, scopes) {
+  if (!link.operationScope || !RELATION_SECTION.test(link.section ?? '') || dormant(link.quote)) return [];
+  return scopes.filter(scope => scope.toLowerCase() === link.operationScope.toLowerCase());
 }
 
 export function scopedOperationalReplacement(draft, { description, summary, title }, catalogue) {
-  const declaration = explicitOperationalDeclaration(description);
-  if (!declaration || declaration !== draft.jiraQuote || !catalogue?.quote ||
+  const operations = explicitOperationalDeclarations(description);
+  const change = operations.find(({ quote }) => quote === draft.jiraQuote);
+  if (!change || !summaryMatchesOperations(summary, operations) || !catalogue?.quote ||
       draft.catalogueQuote !== catalogue.quote || !title || dormant(title) ||
       catalogue.references !== 1 || catalogue.sectionPath?.length !== 1 || !RELATION_SECTION.test(catalogue.section) ||
       [catalogue.title, catalogue.quote].some(dormant)) return null;
-  const { next, old, scope } = operationalChange(declaration);
-  // For this first slice accept an instruction-neutral scope label or the same statement.
-  const label = scope.replace(/^the /iu, '');
-  if (summary != null && typeof summary !== 'string') return null;
-  const synopsis = summary?.trim();
-  if (synopsis && synopsis !== declaration && synopsis.toLowerCase() !== label.toLowerCase()) return null;
+  const { next, old, scope } = change;
+  if (operations.length > 1) {
+    const linkedScopes = catalogueOperationScopes(catalogue, operations.map(({ scope: operation }) => scopeLabel(operation)));
+    if (linkedScopes.length !== 1 || linkedScopes[0] !== scopeLabel(scope)) return null;
+  }
   const prefix = 'For ' + scope + ', ';
   if (draft.after !== prefix + next + '.' || !draft.before.startsWith(prefix) ||
       !draft.before.endsWith(' ' + old + '.')) return null;
