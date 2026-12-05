@@ -13,6 +13,7 @@ import { assessScopedSetting, hasScopedJiraFormat, scopedSettingDeclaration, sco
 import { containsUnverifiedPageReference, jiraDescriptionForEvidence, linkedAdfBlocks } from '../investigation/adf-source-guards.mjs';
 import { assertViewedSource } from '../investigation/viewed-source.mjs';
 import { ticketDecision } from '../investigation/ticket-decision.mjs';
+import { captureReviewAnalysis, reviewImpact } from '../investigation/review-impact.mjs';
 import { inspectCatalogue } from '../discovery/catalogue-link.mjs';
 import { attachCatalogueAdf } from '../discovery/confluence-gateway.mjs';
 import { verifiedCatalogueOrigin, verifiedCatalogueProof } from './catalogue-proof.mjs';
@@ -158,7 +159,7 @@ function ticketReviewHold(issue) {
   return decision && (decision.question ?? 'Jira declares no documentation impact for this change.');
 }
 
-function evidence(config, { issue, page, source, catalogueProof }) {
+function evidence(config, { issue, page, source, catalogueProof }, { forSuggestion = false } = {}) {
   const { mode } = config;
   const body = page.body.storage.value;
   const jira = jiraDescriptionForEvidence(issue);
@@ -188,6 +189,9 @@ function evidence(config, { issue, page, source, catalogueProof }) {
     mode: question ? 'question' : mode,
     ...(question ? { question } : {}),
     source, jira: boundedEvidence(ticket), confluence: boundedEvidence(guide),
+    ...(forSuggestion && !question ? { impact: reviewImpact(issue, {
+      jira: ticket, blocks: published.blocks, catalogueProof, analysis: config.discoveryAnalysis,
+    }) } : {}),
     ...(catalogueProof ? { catalogue: {
       service: catalogueProof.service,
       section: catalogueProof.section,
@@ -537,21 +541,25 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
 
   return {
     currentEvidence,
-    issueSelection(config, actor, source) {
+    issueSelection(config, actor, source, narrative) {
       if (!config?.projectKey) throw new TrialSourceUnavailable();
       configForCase(config, source);
       if (typeof source.jiraUpdated !== 'string' || !source.jiraUpdated.trim() ||
           !Number.isSafeInteger(source.pageVersion) || source.pageVersion < 1) throw new TrialSourceUnavailable();
-      return seal(config.key, 'selection', {
-        ...tokenIdentity(config, actor), source, expiresAt: now() + SESSION_MS,
-      });
+      const selection = { ...tokenIdentity(config, actor), source, expiresAt: now() + SESSION_MS };
+      const discoveryAnalysis = captureReviewAnalysis(narrative);
+      if (discoveryAnalysis.length) {
+        const withAnalysis = seal(config.key, 'selection', { ...selection, discoveryAnalysis });
+        if (withAnalysis.length <= MAX_TOKEN) return withAnalysis;
+      }
+      return seal(config.key, 'selection', selection);
     },
     configForPanel(config, actor, viewed) {
       if (!config?.projectKey) return config;
       try {
-        const { source } = unseal(config, actor, 'selection', viewed?.trialSelection, now());
+        const { source, discoveryAnalysis } = unseal(config, actor, 'selection', viewed?.trialSelection, now());
         assertTrialSource(source, viewed);
-        return configForCase(config, source);
+        return { ...configForCase(config, source), ...(discoveryAnalysis ? { discoveryAnalysis } : {}) };
       } catch {
         throw new TrialSourceUnavailable('panel_selection');
       }
@@ -594,7 +602,7 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
         return result;
       };
       const sources = await currentSources(config, viewed);
-      const initial = evidence(config, sources);
+      const initial = evidence(config, sources, { forSuggestion: true });
       const fallback = { question: replacementQuestions.baseline_unavailable };
       if (initial.mode === 'question') {
         return finish('initial_source_gate', { question: initial.question ?? fallback.question });
@@ -605,7 +613,7 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
       let proposal;
       let unavailable = false;
       try {
-        proposal = await propose({ jira, confluence, ...(initial.catalogue ? { catalogue: initial.catalogue } : {}) });
+        proposal = await propose({ jira, confluence, impact: initial.impact, ...(initial.catalogue ? { catalogue: initial.catalogue } : {}) });
       } catch {
         unavailable = true;
       }

@@ -251,7 +251,7 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
           ...(!receipt ? rovoTrial.flags({
             issueKey: report.issueKey, pageId: document.pageId,
             jiraUpdated: report.jiraUpdated, pageVersion: document.contentEvidence?.pageVersion,
-          }, { via: document.via, context }) : {}),
+          }, { via: document.via, context, narrative }) : {}),
         })),
       },
     };

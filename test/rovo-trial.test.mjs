@@ -1358,7 +1358,7 @@ test('Forge model suggestions use bounded authorized excerpts and require separa
     const selected = fixture.displayed?.() ?? viewed;
     const settings = fixture.settings ?? config;
     const result = await trial.suggest(settings, 'account-a', selected, excerpts => {
-      assert.deepEqual(Object.keys(excerpts).sort(), fixture.catalogue ? ['catalogue', 'confluence', 'jira'] : ['confluence', 'jira']);
+      assert.deepEqual(Object.keys(excerpts).sort(), fixture.catalogue ? ['catalogue', 'confluence', 'impact', 'jira'] : ['confluence', 'impact', 'jira']);
       if (fixture.catalogue) assert.deepEqual(Object.keys(excerpts.catalogue).sort(), ['quote', 'section', 'service']);
       assert.ok(excerpts.jira.includes(recommendation.jiraQuote));
       assert.ok(excerpts.confluence.includes(recommendation.before));
@@ -2061,6 +2061,14 @@ test('a declared downstream instruction keeps its literal scope and recovery thr
       assert.ok(evidence.confluence.includes(downstreamChange.before));
       assert.ok(evidence.confluence.includes(downstreamRecovery));
       assert.match(evidence.catalogue.quote, /Records desk handoff/u);
+      assert.equal(evidence.impact.environment, 'production');
+      assert.equal(evidence.impact.deploymentState, 'deployed');
+      assert.deepEqual(evidence.impact.declaredChanges, [{
+        jiraQuote: downstreamChange.jiraQuote, scope: 'the Marseille records handoff',
+        previousValue: 'the Intake ledger', requestedInstruction: 'register the folio in the Archive ledger',
+      }]);
+      assert.deepEqual(evidence.impact.preserve, [{ role: 'recovery', quote: downstreamRecovery }]);
+      assert.deepEqual(evidence.impact.candidatePassages, [{ role: 'nominal', quote: downstreamChange.before }]);
       return { choices: [{ finish_reason: 'tool_use', message: { tool_calls: [{
         type: 'function', function: { name: request.tool_choice.function.name,
           arguments: JSON.stringify({ decision: 'replace', ...downstreamChange }) },
@@ -2383,4 +2391,62 @@ test('native catalogue recheck can establish the tenant from fresh Confluence me
   adf = { ...alternate, version: { number: currentCatalogue.version.number + 1 } };
   await assert.rejects(trial.loadPublicationConfirmation(config, 'account-a', selected), { stage: 'catalogue_adf_verify' });
   assert.equal(adfReads, 4);
+});
+
+
+test('suggestion uses the selected guide’s fresh operation evidence and signed discovery hypothesis', async () => {
+  const otherQuote = 'For the Lyon invoice handoff, register the invoice in the Copper ledger instead of the Silver ledger.';
+  const description = 'Service: stone-manifest\nEnvironment: production\nDeployment status: Deployed to production\n' +
+    downstreamChange.jiraQuote + '\n' + otherQuote;
+  const fixture = downstreamFixture({ description, summary: 'Marseille records handoff and Lyon invoice handoff' });
+  const catalogue = {
+    ...fixture.catalogue,
+    body: { storage: { value: '<p>Service: stone-manifest</p><h2>Downstream consumers</h2>' +
+      '<p>For the Marseille records handoff, use <a href="/wiki/pages/42">Records desk handoff</a>.</p>' } },
+  };
+  fixture.setCatalogue(catalogue);
+  const link = findCatalogueLink(catalogue, { siteId: origin, pageId: catalogue.id });
+  const scopedSource = { ...fixture.source, catalogue: catalogueSnapshot({
+    pageId: catalogue.id, pageVersion: link.sourceVersion, section: link.section, quote: link.quote, url: origin,
+  }) };
+  const narrative = {
+    declarations: [{ line: 4, quote: downstreamChange.jiraQuote }, { line: 5, quote: otherQuote }],
+    impacts: [
+      { kind: 'nominal', line: 4, scope: { line: 4, text: 'the Marseille records handoff' } },
+      { kind: 'nominal', line: 5, scope: { line: 5, text: 'the Lyon invoice handoff' } },
+      { kind: 'nominal', line: 4, instruction: { line: 6, text: 'no longer present' } },
+    ],
+  };
+  const selected = { ...scopedSource,
+    trialSelection: fixture.trial.issueSelection(project, 'account-a', scopedSource, narrative),
+    discoveryAnalysis: [{ jiraQuote: otherQuote }],
+  };
+  const settings = fixture.trial.configForPanel(project, 'account-a', selected);
+  const preview = await fixture.trial.suggest(settings, 'account-a', selected, ({ impact, jira }) => {
+    assert.ok(jira.includes(otherQuote)); // The full authorized Jira excerpt is still available.
+    assert.equal(impact.catalogueOperation, 'Marseille records handoff');
+    assert.deepEqual(impact.declaredChanges.map(item => item.jiraQuote), [downstreamChange.jiraQuote]);
+    assert.deepEqual(impact.discoveryHypotheses, [{
+      kind: 'nominal', jiraQuote: downstreamChange.jiraQuote, scope: 'the Marseille records handoff',
+    }]);
+    assert.deepEqual(impact.unassignedAnalysis, []);
+    return downstreamChange;
+  });
+  assert.equal(preview.draft.after, downstreamChange.after);
+  assert.deepEqual(fixture.calls.creates, []);
+});
+
+test('discovery analysis never makes a previously valid panel selection exceed the token limit', () => {
+  const { trial } = setup();
+  const actor = 'reviewer'.repeat(25);
+  const declarations = ['界', '本', '語'].map((letter, i) => ({ line: i + 1, quote: letter.repeat(380) }));
+  const impacts = declarations.map(({ line, quote }) => ({
+    kind: 'nominal', line, instruction: { line, text: quote.slice(0, 120) },
+    scope: { line, text: quote.slice(120, 240) },
+  }));
+  const session = { ...viewed, catalogue: { pageId: '53', pageVersion: 1, digest: 'a'.repeat(64) } };
+  const trialSelection = trial.issueSelection(project, actor, session, { declarations, impacts });
+  const settings = trial.configForPanel(project, actor, { ...session, trialSelection });
+  assert.equal(settings.pageId, viewed.pageId);
+  assert.equal(settings.discoveryAnalysis, undefined);
 });

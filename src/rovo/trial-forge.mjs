@@ -174,7 +174,7 @@ export function createForgeRovoTrial({ readSources, readCatalogue, readCatalogue
   }
 
   return {
-    flags(source, { via, context } = {}) {
+    flags(source, { via, context, narrative } = {}) {
       const config = configuredTrial();
       if (!config || (!config.projectKey && !isTrialTarget(config, source))) return {};
       const catalogue = via && (config.projectKey || via.pageId === config.cataloguePageId)
@@ -183,7 +183,7 @@ export function createForgeRovoTrial({ readSources, readCatalogue, readCatalogue
       let selection;
       if (config.projectKey) {
         try {
-          selection = trial.issueSelection(config, trialActor(context), { ...source, ...(catalogue ? { catalogue } : {}) });
+          selection = trial.issueSelection(config, trialActor(context), { ...source, ...(catalogue ? { catalogue } : {}) }, narrative);
         } catch {
           return {};
         }
