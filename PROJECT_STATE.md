@@ -850,3 +850,9 @@ Independent technical review found and retested three additional source-qualific
 Forge staging 2.29.0 deployed candidate `4cf8632`. A previously unused synthetic scenario was created in DSSTG with the operator's approval. The Jira declaration placed scope after the comparison, the guide used a workplace heading and included a separate attachment instruction plus a manual recovery instruction. The catalogue and guide were published at v1. The service query returned only the catalogue, whose published link resolved to the exact guide.
 
 In the normal Jira staging panel, account A reached Suggested documentation update on guide v1 using the configured live model. The preview targeted the exact nominal sentence and displayed both required retained instructions under Instructions to preserve. This is a passing preview for one fresh scenario. No approval or publication of the proposed update was part of this receipt. The source data and expected text stay in DSSTG.
+
+### DSSTG-24 · Approved correction verified on published v2
+
+Account A saved the exact approved draft in the Jira staging panel. With the operator's explicit approval, the reviewed nominal clause was replaced in the Confluence guide and published as v2. A readback of the entire body confirms the one-sentence edit and the unchanged attachment and recovery instructions, with their positions preserved.
+
+Verify publication returned “The published update matches the approved wording” on Forge staging 2.29.0 and reported Reviewed v1 · Published v2. The final human acknowledgement remains available in the panel. This receipt covers one previously unused live staging scenario through publication verification.
