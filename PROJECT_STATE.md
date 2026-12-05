@@ -856,3 +856,17 @@ In the normal Jira staging panel, account A reached Suggested documentation upda
 Account A saved the exact approved draft in the Jira staging panel. With the operator's explicit approval, the reviewed nominal clause was replaced in the Confluence guide and published as v2. A readback of the entire body confirms the one-sentence edit and the unchanged attachment and recovery instructions, with their positions preserved.
 
 Verify publication returned “The published update matches the approved wording” on Forge staging 2.29.0 and reported Reviewed v1 · Published v2. The final human acknowledgement remains available in the panel. This receipt covers one previously unused live staging scenario through publication verification.
+
+### DSSTG-24 · Final confirmation retained
+
+The Jira staging panel displayed Published update verified with Reviewed v1 · Published v2 under A. Run a new review recovered that status. The DSSTG-24 end-to-end receipt is complete.
+
+### Two independent downstream changes in one Jira ticket
+
+A fresh local diagnostic exercised the `4cf8632` retrieval and trial resolver under Node 22.23.5 with two distinct deployed operations, two single-link catalogues and two versioned guides under the same service. Permissions, CQL results and reference replacements were simulated.
+
+One catalogue alone retrieved and attributed its guide in two reads. When both catalogues were the initial hits, two reads returned the catalogues and neither guide was read. When both guides also appeared in CQL, four reads returned the four pages but neither guide had catalogue provenance. The global hop decision treated the two distinct destinations as competing links.
+
+A second controlled replay supplied each guide with its already verified catalogue relation and exact reference replacement. Each single-declaration control produced the expected preview. With both deployed declarations present, both previews reached replacement validation and were refused. The operational proof currently expects one declaration across the entire ticket. The test did not use live model outputs or change the tenant.
+
+Next, keep authorized guide associations and approval independent for each corroborated Jira impact. Preserve ambiguity when two links compete for the same impact, mark unresolved impacts as partial, and recheck conflicts, permissions and the shared read budget.
