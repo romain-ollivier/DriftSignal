@@ -2104,6 +2104,85 @@ test('the same fully sourced downstream change can be prepared by a reviewer wit
   assert.deepEqual(fixture.calls.creates, []);
 });
 
+test('a rephrased handoff retains an independent duty and the distinct recovery at publication', async () => {
+  const change = {
+    jiraQuote: 'Record the seal in the Wharf register rather than the Gate register for the Bordeaux dock handoff.',
+    before: 'For the Bordeaux dock handoff, record the seal in the Gate register.',
+    after: 'For the Bordeaux dock handoff, record the seal in the Wharf register.',
+  };
+  const retained = 'Attach the shipping receipt to the dispatch form.';
+  const body = '<h2>Dock station</h2><p>' + change.before + '</p><p>' + retained +
+    '</p><h2>Manual recovery</h2><p>' + downstreamRecovery + '</p>';
+  const fixture = downstreamFixture({ change, summary: 'Bordeaux dock handoff', guide: body });
+  const { trial, source, publish } = fixture;
+  const preview = await trial.suggest(downstreamConfig, 'account-a', source, async () => change);
+  assert.equal(preview.draft?.after, change.after);
+  assert.deepEqual(preview.impact.passage, { section: ['Dock station'], path: '/p[2]/' });
+  assert.deepEqual(preview.impact.retained.map(({ role, quote }) => [role, quote]), [
+    ['instruction', retained], ['recovery', downstreamRecovery],
+  ]);
+  await trial.save(downstreamConfig, 'account-a', source, preview.confirmation, preview.draft);
+  const publication = body.replace(change.before, change.after);
+  publish(publication.replace('<p>' + retained + '</p>', ''));
+  assert.equal((await trial.recheck(downstreamConfig, 'account-a', source)).status, 'insufficient_evidence');
+  publish(publication.replace('<p>' + retained + '</p>', '').replace('<h2>Dock station</h2>',
+    '<h2>Dock station</h2><p>' + retained + '</p>'));
+  assert.equal((await trial.recheck(downstreamConfig, 'account-a', source)).status, 'insufficient_evidence');
+  publish(publication);
+  const result = await trial.recheck(downstreamConfig, 'account-a', source);
+  assert.equal(result.status, 'ready_for_human_confirmation');
+  assert.ok(result.preservedInstructions.some(step => step.quote === retained));
+});
+
+test('downstream context with a competing site, historical ancestor or dependent duty still blocks a replacement', async () => {
+  for (const [headings, text] of [
+    ['<h2>Lille records desk</h2>', ''],
+    ['<h2>Historical instructions</h2><h3>Records desk</h3>', ''],
+    ['<h2>Normal operations</h2>', 'Attach the receipt to the Intake ledger.'],
+    ['<h2>Normal operations</h2>', 'Attach the receipt to the form after closing the ledger.'],
+    ['<h2>Normal operations</h2>', 'Attach the receipt to its form.'],
+  ]) {
+    const guide = headings + '<p>' + downstreamChange.before + '</p>' + (text ? '<p>' + text + '</p>' : '');
+    const { trial, source, records } = downstreamFixture({ guide });
+    const result = await trial.suggest(downstreamConfig, 'account-a', source, async () => downstreamChange);
+    assert.ok(result.question, headings + text);
+    assert.equal(records.size, 0);
+  }
+});
+
+test('downstream workplace headings cannot reverse a transfer or promote an exercise', async () => {
+  for (const [scope, heading] of [
+    ['East to West transfer', 'West to East desk'],
+    ['Bordeaux rehearsal handoff', 'Bordeaux rehearsal station'],
+    ['Bordeaux dry-run handoff', 'Bordeaux dry-run station'],
+  ]) {
+    const change = Object.fromEntries(Object.entries(downstreamChange).map(([key, text]) =>
+      [key, text.replace('Marseille records handoff', scope)]));
+    const guide = '<h2>' + heading + '</h2><p>' + change.before + '</p>';
+    const { trial, source, records } = downstreamFixture({ change, guide, summary: scope });
+    const result = await trial.suggest(downstreamConfig, 'account-a', source, async () => change);
+    assert.ok(result.question, heading);
+    assert.equal(records.size, 0);
+  }
+});
+
+test('a differently worded routing instruction is not accepted as an independent duty', async () => {
+  const change = {
+    jiraQuote: 'Route the parcel to the East depot rather than the North depot for the Bordeaux dock handoff.',
+    before: 'For the Bordeaux dock handoff, route the parcel to the North depot.',
+    after: 'For the Bordeaux dock handoff, route the parcel to the East depot.',
+  };
+  const guide = '<h2>Normal operations</h2><p>' + change.before + '</p>';
+  const unambiguous = downstreamFixture({ change, guide, summary: 'Bordeaux dock handoff' });
+  const preview = await unambiguous.trial.suggest(downstreamConfig, 'account-a', unambiguous.source, async () => change);
+  assert.equal(preview.draft?.after, change.after);
+  const conflict = downstreamFixture({ change, summary: 'Bordeaux dock handoff',
+    guide: guide + '<p>Send the package to the South warehouse.</p>' });
+  const result = await conflict.trial.suggest(downstreamConfig, 'account-a', conflict.source, async () => change);
+  assert.ok(result.question);
+  assert.equal(conflict.records.size, 0);
+});
+
 test('downstream replacement declines other scopes, ambiguous evidence and non-nominal passages', async () => {
   const cases = [
     { change: { ...downstreamChange, after: downstreamChange.after.replace('Marseille', 'Lyon') } },

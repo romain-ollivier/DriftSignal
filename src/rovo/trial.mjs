@@ -280,7 +280,7 @@ function evaluateDraft(draft, sources) {
     block.section.length && block.section.every(heading => nominal.test(heading) ||
       (['batch', 'flag'].includes(proof.family) && /^exploitation nominale$/iu.test(heading)));
   const calendarInstruction = block && proof.family === 'batch' && isCalendarBatchReplacement(draft, jira, block);
-  if (proof.operational && !anchoredOperationalPassage(body, draft.before, proof.operational.service)) {
+  if (proof.operational && !anchoredOperationalPassage(body, draft.before, proof.operational)) {
     return { question: replacementQuestions[proof.baselineReason] };
   }
   if (!proof.operational && !proof.scopedFamily && !calendarInstruction && (!normalInstruction || !proof.family ||
