@@ -12,7 +12,7 @@ import { chromium } from 'playwright-core';
 const ui = fileURLToPath(new URL('../../static/app/', import.meta.url));
 const { build } = createRequire(join(ui, 'package.json'))('vite');
 
-test('staging capture isolates the launcher and checks the source digest before invoking the resolver', async t => {
+test('staging capture checks the source digest and exports both arms of a guide review', async t => {
   const dist = await mkdtemp(join(tmpdir(), 'driftsignal-intelligence-browser-'));
   t.after(() => rm(dist, { recursive: true, force: true }));
   await build({ root: ui, configFile: false, base: './', logLevel: 'error',
@@ -27,9 +27,20 @@ test('staging capture isolates the launcher and checks the source digest before 
   const corpus = JSON.stringify({ tickets: Array.from({ length: 40 }, (_, i) => ({ id: 'CASE-' + (i + 1) })) });
   const corpusSha256 = createHash('sha256').update(corpus).digest('hex');
   await panel.exposeFunction('testIssueKey', () => 'DSSTG-22');
+  const metadata = { corpusSha256, comparison: 'candidate_passages' };
+  const proposal = { schemaVersion: 1, declarations: [], terms: [], impacts: [] };
   await panel.exposeFunction('testInvoke', (name, payload) => {
-    calls.push([name, payload.phase]);
-    return payload.phase === 'status' ? { ok: true, metadata: { corpusSha256 } } : { ok: false };
+    calls.push([name, payload.phase, ...(payload.variant ? [payload.variant] : [])]);
+    if (payload.phase === 'status') return { ok: true, metadata };
+    if (payload.id !== 'CASE-1') return { ok: false };
+    if (payload.phase === 'discovery') return {
+      ok: true, metadata, data: { proposal, profiles: [{ id: 'A', reviewIds: ['2'] }] },
+    };
+    assert.deepEqual(payload.discoveryProposal, proposal);
+    return {
+      ok: true, metadata, data: { pageId: '2', action: 'ask', usage: { durationMs: 2 },
+        ...(payload.variant === 'with_passages' ? { candidatePassages: [] } : {}) },
+    };
   });
   await panel.route('**/*', async route => {
     const url = new URL(route.request().url());
@@ -50,5 +61,15 @@ test('staging capture isolates the launcher and checks the source digest before 
   await setSource(corpus);
   await start.click();
   await panel.getByText(/Capture stopped/).waitFor();
-  assert.deepEqual(calls, [['runStagingIntelligence', 'status'], ['runStagingIntelligence', 'discovery']]);
+  assert.deepEqual(calls, [['runStagingIntelligence', 'status'], ['runStagingIntelligence', 'discovery'],
+    ['runStagingIntelligence', 'decision', 'without_passages'], ['runStagingIntelligence', 'decision', 'with_passages'],
+    ['runStagingIntelligence', 'discovery']]);
+  const [download] = await Promise.all([panel.waitForEvent('download'),
+    panel.getByRole('button', { name: 'Download capture JSON' }).click()]);
+  const exported = JSON.parse(await readFile(await download.path(), 'utf8'));
+  const [decision] = exported.tickets[0].profiles[0].decisions;
+  assert.equal(exported.complete, false);
+  assert.deepEqual(decision.order, ['without_passages', 'with_passages']);
+  assert.deepEqual(decision.candidatePassages, []);
+  assert.equal(decision.withoutPassages.action, 'ask');
 });

@@ -37,8 +37,16 @@ export default function StagingIntelligence({ metadata }) {
         for (const profile of result.profiles) {
           profile.decisions = [];
           for (const pageId of profile.reviewIds) {
-            const decision = await call({ phase: 'decision', id, role: profile.id, pageId });
-            profile.decisions.push(decision);
+            const fields = { phase: 'decision', id, role: profile.id, pageId, discoveryProposal: result.proposal };
+            const controlFirst = (Number(pageId) + Number(profile.id === 'B')) % 2 === 0;
+            const [first, second] = controlFirst
+              ? ['without_passages', 'with_passages'] : ['with_passages', 'without_passages'];
+            const pair = {};
+            pair[first] = await call({ ...fields, variant: first });
+            pair[second] = pair[first].usage === null
+              ? pair[first] : await call({ ...fields, variant: second });
+            profile.decisions.push({ ...pair.with_passages, withoutPassages: pair.without_passages,
+              order: pair[first].usage === null ? [] : [first, second] });
           }
         }
         capture.current.set(id, result);
@@ -67,6 +75,7 @@ export default function StagingIntelligence({ metadata }) {
   return <section className="reviewTools">
     <h1>Staging intelligence capture</h1>
     <p>Select the frozen <code>sources.json</code> file with the 40 synthetic tickets.</p>
+    <p>Each eligible guide is reviewed with and without the linked passages.</p>
     <label>Source file <input type="file" accept=".json,application/json" disabled={busy}
       onChange={event => setFile(event.target.files?.[0] ?? null)} /></label>
     <p role="status">{completed} / 40 tickets captured. {message}</p>

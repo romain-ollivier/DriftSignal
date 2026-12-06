@@ -6,6 +6,7 @@ import { createNarrativeProposer } from '../discovery/narrative-forge.mjs';
 import { addNarrativeQueries, profileNarrative } from '../discovery/narrative-profile.mjs';
 import { planDiscoveryQueries } from '../discovery/query-planner.mjs';
 import { automaticReviews } from '../investigation/automatic-review.mjs';
+import { captureReviewAnalysis } from '../investigation/review-impact.mjs';
 import { runInvestigation } from '../investigation/run-investigation.mjs';
 import { ticketDecision } from '../investigation/ticket-decision.mjs';
 import { proposeModelDraft } from '../rovo/model-draft.mjs';
@@ -31,7 +32,7 @@ function configuration(app, context, env) {
   const actor = trialActor(context);
   if (actor !== env.DRIFTSIGNAL_INTELLIGENCE_ACTOR) return null;
   return { actor, installation, metadata: { schemaVersion: 1, corpusSha256, candidateSha, model, reviewModel,
-    appVersion: app.appVersion } };
+    appVersion: app.appVersion, comparison: 'candidate_passages' } };
 }
 
 function fixture(payload) {
@@ -112,14 +113,20 @@ async function discover({ issue, pages, profiles }, config, chat) {
     budget, profiles: observedProfiles };
 }
 
-async function decide({ issue, pages, profiles }, { role, pageId }, config, chat) {
-  if (!profiles.includes(role)) throw new Error('Invalid profile.');
+async function decide({ issue, pages, profiles }, { role, pageId, variant, discoveryProposal }, config, chat) {
+  if (!profiles.includes(role) || !['with_passages', 'without_passages'].includes(variant)) {
+    throw new Error('Invalid comparison case.');
+  }
   const page = pages.find(item => item.id === pageId && item.allowedProfiles.includes(role));
   if (!page) throw new Error('Source unavailable.');
+  const narrative = await profileNarrative(issue, async () => discoveryProposal, {
+    profile: profileJiraChange(issue), planImpacts: true,
+  });
   const source = { issueKey: issue.key, jiraUpdated, pageId, pageVersion: page.version };
   const trial = createRovoTrial({ readSources: async () => ({ issue, page: published(page), source }),
     storage: { get: async () => undefined } });
-  const settings = { issueKey: source.issueKey, pageId, projectKey: 'BLIND', mode: 'draft', installation: config.installation, key: randomBytes(32) };
+  const settings = { issueKey: source.issueKey, pageId, projectKey: 'BLIND', mode: 'draft', installation: config.installation,
+    key: randomBytes(32), discoveryAnalysis: captureReviewAnalysis(narrative) };
   const current = await trial.checkAlignment(settings, config.actor, source);
   if (!current.question) {
     const { family, jiraQuote, passages } = current;
@@ -127,13 +134,18 @@ async function decide({ issue, pages, profiles }, { role, pageId }, config, chat
   }
   let outcome;
   let modelProposal;
+  let candidatePassages;
   const result = await trial.suggest(settings, config.actor, source, async excerpts => {
-    modelProposal = await proposeModelDraft(excerpts, { model: config.metadata.reviewModel, chat });
+    candidatePassages = excerpts.impact.candidatePassages;
+    const input = variant === 'with_passages' ? excerpts :
+      { ...excerpts, impact: { ...excerpts.impact, candidatePassages: [] } };
+    modelProposal = await proposeModelDraft(input, { model: config.metadata.reviewModel, chat });
     return modelProposal;
   }, reason => { outcome = reason; });
+  const observations = variant === 'with_passages' ? { candidatePassages } : {};
   if (result.draft) return { pageId, action: 'correct', draft: result.draft, impact: result.impact,
-    proposedBy: result.proposedBy ?? 'model', modelProposal, outcome };
-  return { pageId, action: result.unavailable ? 'unavailable' : 'ask', question: result.question, modelProposal, outcome };
+    proposedBy: result.proposedBy ?? 'model', modelProposal, outcome, ...observations };
+  return { pageId, action: result.unavailable ? 'unavailable' : 'ask', question: result.question, modelProposal, outcome, ...observations };
 }
 
 export function createStagingIntelligence({ getAppContext, env, chat }) {

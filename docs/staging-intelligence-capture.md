@@ -20,6 +20,16 @@ Utiliser `forge.cmd variables set -e staging KEY VALUE` pour chacune. Installer 
 
 Dans **Staging intelligence capture**, choisir le fichier original `sources.json`, cliquer sur **Start capture** et garder le panneau ouvert. La capture passe chaque ticket seul au modèle de découverte. Elle rejoue ensuite les recherches et les décisions documentaires sur les seules pages lisibles des vues A et B simulées. La version de Forge, le SHA déclaré et le nom des deux modèles sont dans le relevé. Les observations contiennent les hypothèses décodées, les lectures, les citations, les documents choisis automatiquement et les décisions. Les appels au modèle enregistrent la durée et les compteurs de jetons lorsqu’ils sont fournis. Une panne du modèle est conservée comme observation.
 
+La comparaison `candidate_passages` soumet chaque guide éligible deux fois au même modèle, avec les mêmes extraits, hypothèses revalidées et règles de décision. Le deuxième bras vide uniquement `impact.candidatePassages`. L’ordre alterne suivant le guide et le profil. Si un contrôle arrête la décision avant l’appel au modèle, la capture enregistre le résultat dans les deux bras. Le résultat principal contient les passages transmis. `withoutPassages` contient le résultat du bras sans passages.
+
 Cliquer sur **Download capture JSON**. En cas d’interruption de transport, le bouton **Resume capture** reprend au premier ticket incomplet tant que le panneau reste ouvert. Un relevé partiel exporté porte `complete: false`. Conserver le premier relevé complet en privé. Le rejeu local doit joindre les résultats au corrigé sur les IDs du lot et l’empreinte du corpus, puis vérifier les décisions et les obligations à partir des sources. Le produit actuel émet des hypothèses de recherche à ancrage Jira. Le relevé permet de noter leur contenu explicite et d’identifier les faits qui ne figurent pas dans cette sortie.
 
 Les décisions sont des prévisualisations sans stockage. Les profils du corpus ne sont pas des comptes Atlassian. Ce relevé mesure les deux appels au modèle dans Forge et les garde-fous de DriftSignal sur corpus synthétique. Une recette distincte reste nécessaire pour comparer l’index CQL et les permissions réelles Confluence.
+
+## Comparer les résultats
+
+```sh
+node scripts/compare-staging-passages.mjs capture.json reference.json
+```
+
+Le script vérifie le lot et les paires complètes. Il compte les passages de tête attendus, les propositions qui citent le texte attendu et les prévisualisations acceptées par le moteur. Il fournit les mêmes compteurs pour les paires où les passages candidats modifient effectivement l’entrée du modèle. Pour qualifier les corrections, lire également chaque remplacement et les abstentions à la lumière du corrigé. Vérifier le sens du changement, les obligations à préserver et la justification des corrections hors cible. Le script utilise le corrigé localement après la capture.
