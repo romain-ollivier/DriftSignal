@@ -30,9 +30,17 @@ const STOP_WORDS = new Set([
   'pour', 'dont', 'cette', 'condition', 'entre', 'niveau', 'déploiement',
 ]);
 
-function terms(text) {
+export function passageTerms(text) {
   return (text.toLowerCase().match(/[\p{L}][\p{L}\p{N}]{3,}/gu) ?? [])
     .filter(word => !STOP_WORDS.has(word));
+}
+
+export function isPassageMetadata(text) {
+  return METADATA.test(text) || /^(?:service name|scope|p[ée]rim[èe]tre)\s*:/iu.test(text);
+}
+
+export function isPreservationStatement(text) {
+  return PRESERVATION.test(text);
 }
 
 export function literalPattern(text, route = false) {
@@ -81,8 +89,8 @@ export function createPassageReader(issue, profile, narrative) {
   const ground = jira.toLowerCase();
   const statements = jira.split(/\r?\n|(?<=[.!?])\s+/u).filter(line => !METADATA.test(line.trim()));
   const knownClocks = new Set(clockValues(statements.join('\n')).filter(clock => clock.utc).map(clock => clock.value));
-  const changeTerms = new Set(terms(statements.filter(text => !PRESERVATION.test(text)).join('\n')));
-  const preservationTerms = new Set(terms(statements.filter(text => PRESERVATION.test(text)).join('\n'))
+  const changeTerms = new Set(passageTerms(statements.filter(text => !PRESERVATION.test(text)).join('\n')));
+  const preservationTerms = new Set(passageTerms(statements.filter(text => PRESERVATION.test(text)).join('\n'))
     .filter(word => !changeTerms.has(word)));
   const batchStart = hasDeclaredBatchStart(description);
   const endpointPatterns = (profile.signals ?? [])
@@ -122,8 +130,8 @@ export function createPassageReader(issue, profile, narrative) {
       const literal = literalPatterns.find(pattern => pattern.test(block.text));
       const clock = clockValues(block.text).some(item => item.utc && knownClocks.has(item.value));
       const batchCheck = batchStart && role === 'control' && timedResultCheck(block.text);
-      const shared = new Set(terms(block.text).filter(word => changeTerms.has(word))).size;
-      const labelTerms = terms(labels);
+      const shared = new Set(passageTerms(block.text).filter(word => changeTerms.has(word))).size;
+      const labelTerms = passageTerms(labels);
       const sharedLabel = labelTerms.some(word => changeTerms.has(word));
       const preservedLabel = labelTerms.some(word => preservationTerms.has(word));
       const matchedBy = endpoint ? 'endpoint' : literal ? 'jira_wording'

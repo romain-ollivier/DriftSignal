@@ -190,7 +190,8 @@ function evidence(config, { issue, page, source, catalogueProof }, { forSuggesti
     ...(question ? { question } : {}),
     source, jira: boundedEvidence(ticket), confluence: boundedEvidence(guide),
     ...(forSuggestion && !question ? { impact: reviewImpact(issue, {
-      jira: ticket, blocks: published.blocks, catalogueProof, analysis: config.discoveryAnalysis,
+      jira: ticket, body, blocks: published.blocks, title: page.title, pageVersion: source.pageVersion,
+      catalogueProof, analysis: config.discoveryAnalysis,
     }) } : {}),
     ...(catalogueProof ? { catalogue: {
       service: catalogueProof.service,

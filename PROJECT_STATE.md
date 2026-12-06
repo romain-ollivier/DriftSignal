@@ -886,3 +886,13 @@ Forge suggestions now receive structured impact context alongside the freshly au
 The model is asked to bring one affected instruction up to date within the demonstrated scope. The prompt uses common evidence requirements across change types. The existing replacement validators and the human approval and publication flow still apply.
 
 An independent technical review checked guide scoping, fresh evidence and token bounds. The Node 22.23.5 test suite passed 348 tests, including scoped payload and oversized selection regressions. The synthetic, Lot A and Lot B benchmarks and the UI build passed locally. A live model comparison in staging remains pending.
+
+### Linking a Jira change to a published passage before drafting
+
+The correction request now pairs each candidate with a literal Jira excerpt, the Confluence section and block path, the reviewed page version and the basis for the match. A shared-word match is explicitly marked as a hypothesis. The matcher checks scope, considers active published instructions and leaves tied lexical passages unassigned. For a single literal target it also identifies neighbouring instructions in the same section to preserve. The existing suggestion prompt and decision validators were used for the comparison.
+
+On the frozen 40-ticket local replay, 78 annotated correction views reached the model adapter on both revisions. The first candidate matched the reference text in 4/78 views on `528a23f` and 31/78 on this revision. All 31 also matched the reference section and path. Six other views returned a different first candidate and 41 returned none. The original 120 archived decisions were identical under replay. This measures the evidence available to the model before generation.
+
+A separate four-case synthetic transfer check on printmaking, horticultural records and a restricted register found both target passages and left both ambiguous or excluded cases unassigned. The previous revision left all four unassigned. In the archived DSSTG-24 replay, the model input identified both the independent attachment duty and manual recovery. With a supplied replacement, the publication check rejected a missing duty and accepted the complete published version.
+
+Independent review exercised scope conflicts, exclusions, duplicate technical values, examples and recovery text. Local Node 22.23.5 validation passed 351 tests, the synthetic, Lot A and Lot B benchmarks and the UI build. Live Forge generation on an independent corpus remains the qualification step for correction quality.

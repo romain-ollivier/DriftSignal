@@ -2067,8 +2067,14 @@ test('a declared downstream instruction keeps its literal scope and recovery thr
         jiraQuote: downstreamChange.jiraQuote, scope: 'the Marseille records handoff',
         previousValue: 'the Intake ledger', requestedInstruction: 'register the folio in the Archive ledger',
       }]);
-      assert.deepEqual(evidence.impact.preserve, [{ role: 'recovery', quote: downstreamRecovery }]);
-      assert.deepEqual(evidence.impact.candidatePassages, [{ role: 'nominal', quote: downstreamChange.before }]);
+      assert.equal(evidence.impact.pageVersion, source.pageVersion);
+      assert.deepEqual(evidence.impact.preserve, [{
+        role: 'recovery', quote: downstreamRecovery, section: ['Manual recovery'], path: '/p[4]/',
+      }]);
+      assert.deepEqual(evidence.impact.candidatePassages, [{
+        role: 'nominal', quote: downstreamChange.before, section: ['Normal operations'], path: '/p[2]/',
+        jiraExcerpt: downstreamChange.jiraQuote, matchedBy: 'previous_value_and_scope',
+      }]);
       return { choices: [{ finish_reason: 'tool_use', message: { tool_calls: [{
         type: 'function', function: { name: request.tool_choice.function.name,
           arguments: JSON.stringify({ decision: 'replace', ...downstreamChange }) },
@@ -2123,8 +2129,15 @@ test('a rephrased handoff retains an independent duty and the distinct recovery 
     '</p><h2>Manual recovery</h2><p>' + downstreamRecovery + '</p>';
   const fixture = downstreamFixture({ change, summary: 'Bordeaux dock handoff', guide: body });
   const { trial, source, publish } = fixture;
-  const preview = await trial.suggest(downstreamConfig, 'account-a', source, async () => change);
+  let modelImpact;
+  const preview = await trial.suggest(downstreamConfig, 'account-a', source, async ({ impact }) => {
+    modelImpact = impact;
+    return change;
+  });
   assert.equal(preview.draft?.after, change.after);
+  assert.deepEqual(modelImpact.candidatePassages.map(({ quote, path }) => ({ quote, path })),
+    [{ quote: change.before, path: '/p[2]/' }]);
+  assert.deepEqual(modelImpact.preserve.map(item => item.quote), [retained, downstreamRecovery]);
   assert.deepEqual(preview.impact.passage, { section: ['Dock station'], path: '/p[2]/' });
   assert.deepEqual(preview.impact.retained.map(({ role, quote }) => [role, quote]), [
     ['instruction', retained], ['recovery', downstreamRecovery],
@@ -2449,4 +2462,94 @@ test('discovery analysis never makes a previously valid panel selection exceed t
   const settings = trial.configForPanel(project, actor, { ...session, trialSelection });
   assert.equal(settings.pageId, viewed.pageId);
   assert.equal(settings.discoveryAnalysis, undefined);
+});
+
+test('suggestion links a narrative Jira change to the exact published passage and leaves lexical ties unassigned', async () => {
+  const jiraQuote = 'Le contrôle de rapprochement des bordereaux attend désormais le reçu signé.';
+  const target = 'Clôturer le rapprochement des bordereaux sur le premier accusé.';
+  const retained = 'Conserver le numéro de dossier pour la traçabilité.';
+  const guide = '<h2>Contrôles aval</h2><p>' + target + '</p><p>' + retained + '</p>';
+  const fixture = setup({
+    description: 'Environment: production\nDeployment status: Deployed to production\n' + jiraQuote,
+    pageBody: guide + '<h2>Archives</h2><p>' + target + '</p>' +
+      '<h2>Staging</h2><p>' + target + '</p><h2>Opérations</h2><p><s>' + target + '</s></p>',
+  });
+  const run = async () => {
+    let observed;
+    await fixture.trial.suggest(config, 'account-a', viewed, async ({ impact }) => {
+      observed = impact;
+      return null;
+    });
+    assert.ok(observed);
+    return observed;
+  };
+  const impact = await run();
+  assert.deepEqual(impact.candidatePassages, [{
+    quote: target, section: ['Contrôles aval'], path: '/p[2]/', role: 'control',
+    jiraExcerpt: jiraQuote, matchedBy: 'shared_terms', hypothesis: true,
+  }]);
+  assert.deepEqual(impact.preserve.map(item => item.section), [['Contrôles aval'], ['Staging']]);
+  assert.equal(impact.preserve[0].quote, retained);
+  fixture.setPageBody(guide + '<p>Vérifier le rapprochement des bordereaux au dernier accusé.</p>');
+  const ambiguous = await run();
+  assert.deepEqual(ambiguous.candidatePassages, []);
+  assert.deepEqual(ambiguous.preserve.map(item => item.quote), [retained]);
+});
+
+test('a shared old technical value never outranks a stated rollout scope or a recovery passage', async () => {
+  const target = 'Keep the endpoint /route/v1 available.';
+  const recovery = 'On failure, send requests to /route/v1.';
+  const example = 'Example: send requests to /route/v1.';
+  const guide = '<h2>Europe</h2><p>' + target + '</p><p>' + recovery + '</p><p>' + example +
+    '</p><h2>Americas</h2><p>' + target + '</p>';
+  const fixture = setup({
+    description: 'Old endpoint: /route/v1\nOnly the Europe site was migrated.',
+    pageBody: guide,
+  });
+  let observed;
+  const capture = async ({ impact }) => {
+    observed = impact;
+    return null;
+  };
+  await fixture.trial.suggest(config, 'account-a', viewed, capture);
+  assert.deepEqual(observed.candidatePassages.map(({ quote, section, matchedBy }) => ({ quote, section, matchedBy })),
+    [{ quote: target, section: ['Europe'], matchedBy: 'technical_value' }]);
+  assert.ok(observed.preserve.some(item => item.role === 'recovery' && item.quote === recovery));
+  assert.ok(observed.preserve.some(item => item.section[0] === 'Americas'));
+  assert.ok(!observed.preserve.some(item => item.quote === example));
+  fixture.setDescription('Old endpoint: /route/v1');
+  observed = undefined;
+  await fixture.trial.suggest(config, 'account-a', viewed, capture);
+  assert.deepEqual(observed.candidatePassages, []);
+
+  fixture.setDescription('Old endpoint: /route/v1\nScope: Europe.');
+  fixture.setPageBody('<h2>All regions except Europe</h2><p>' + target + '</p>');
+  observed = undefined;
+  await fixture.trial.suggest(config, 'account-a', viewed, capture);
+  assert.deepEqual(observed.candidatePassages, []);
+});
+
+test('a signed discovery hypothesis remains unassigned when its stated scope is absent from the guide', async () => {
+  const fixture = setup({
+    pageBody: '<p>Service: routes</p><h2>Americas</h2><p>Run the dispatch schedule using manual intake.</p>',
+  });
+  for (const jiraQuote of ['Only the Europe site migrated the dispatch schedule to manual intake.',
+    'Europe now uses manual intake for its dispatch schedule.']) {
+    fixture.setDescription('Service: routes\n' + jiraQuote);
+    const narrative = {
+      declarations: [{ line: 2, quote: jiraQuote }],
+      impacts: [{ kind: 'nominal', line: 2,
+        instruction: { text: 'dispatch schedule', line: 2 }, scope: { text: 'Europe', line: 2 } }],
+    };
+    const selected = { ...viewed, trialSelection: fixture.trial.issueSelection(project, 'account-a', viewed, narrative) };
+    const settings = fixture.trial.configForPanel(project, 'account-a', selected);
+    let observed;
+    await fixture.trial.suggest(settings, 'account-a', selected, async ({ impact }) => {
+      observed = impact;
+      return null;
+    });
+    assert.deepEqual(observed.discoveryHypotheses, []);
+    assert.deepEqual(observed.candidatePassages, []);
+    assert.deepEqual(observed.unassignedAnalysis.map(item => item.scope), ['Europe']);
+  }
 });
