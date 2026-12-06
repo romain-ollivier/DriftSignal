@@ -99,7 +99,7 @@ function changePassages(passages, { changes, technicalChanges, hypotheses, jiraL
       if (isPassageMetadata(jiraQuote)) continue;
       for (const statement of jiraQuote.split(/(?<=[.!?])\s+/u)) {
         if (isPreservationStatement(statement)) continue;
-        const scopes = hypotheses.filter(impact => impact.jiraQuote === jiraQuote && impact.instruction &&
+        const scopes = hypotheses.filter(impact => impact.kind === 'nominal' && impact.jiraQuote === jiraQuote && impact.instruction &&
           literalPattern(impact.instruction).test(statement) && impact.scope && !environmentScope.test(impact.scope))
           .map(impact => impact.scope);
         const ranked = lexicalCandidates.filter(passage => scopes.every(value => passageMatchesScope(passage, value)))

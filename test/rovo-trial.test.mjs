@@ -2553,3 +2553,30 @@ test('a signed discovery hypothesis remains unassigned when its stated scope is 
     assert.deepEqual(observed.unassignedAnalysis.map(item => item.scope), ['Europe']);
   }
 });
+
+test('the scope of a recovery hypothesis does not hide the old wording in a nominal passage', async () => {
+  const jiraQuote = 'The Lyon custody desk moves its seal register from Bronze to Copper. Emergency drills retain Bronze.';
+  const target = 'At the Lyon custody desk, enter the seal in the Bronze register.';
+  const recovery = 'For emergency drills, enter the seal in the Bronze register.';
+  const fixture = setup({
+    description: 'Service: record-desk\n' + jiraQuote,
+    pageBody: '<p>Service: record-desk</p><h2>Normal operations</h2><p>' + target + '</p>' +
+      '<h2>Manual recovery</h2><p>' + recovery + '</p>',
+  });
+  const narrative = {
+    declarations: [{ line: 2, quote: jiraQuote }],
+    impacts: [
+      { kind: 'nominal', line: 2, instruction: { text: 'Copper', line: 2 }, scope: { text: 'Lyon custody desk', line: 2 } },
+      { kind: 'exception', line: 2, instruction: { text: 'Bronze', line: 2 }, scope: { text: 'Emergency drills', line: 2 } },
+    ],
+  };
+  const selected = { ...viewed, trialSelection: fixture.trial.issueSelection(project, 'account-a', viewed, narrative) };
+  const settings = fixture.trial.configForPanel(project, 'account-a', selected);
+  let observed;
+  await fixture.trial.suggest(settings, 'account-a', selected, async ({ impact }) => {
+    observed = impact;
+    return null;
+  });
+  assert.deepEqual(observed.candidatePassages.map(item => item.quote), [target]);
+  assert.deepEqual(observed.preserve.map(item => item.quote), [recovery]);
+});
