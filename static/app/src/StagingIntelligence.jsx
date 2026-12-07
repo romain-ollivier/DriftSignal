@@ -2,23 +2,60 @@ import React, { useRef, useState } from 'react';
 import { invoke } from '@forge/bridge';
 
 export const stagingIntelligenceResolver = 'runStagingIntelligence';
+const maxSourceBytes = 85_000;
+const maxEncodedLength = Math.ceil(maxSourceBytes / 3) * 4;
+
+async function decodePastedSource(value) {
+  const encoded = value.trim();
+  if (encoded.length > maxEncodedLength) throw new Error('Invalid corpus');
+  const compressed = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
+  let offset = 0;
+  const chunks = new ReadableStream({
+    pull(controller) {
+      if (offset === compressed.length) {
+        controller.close();
+        return;
+      }
+      const end = Math.min(offset + 256, compressed.length);
+      controller.enqueue(compressed.subarray(offset, end));
+      offset = end;
+    },
+  });
+  const reader = chunks.pipeThrough(new DecompressionStream('gzip')).getReader();
+  const bytes = new Uint8Array(maxSourceBytes);
+  let length = 0;
+  try {
+    for (;;) {
+      const { done, value: chunk } = await reader.read();
+      if (done) return bytes.subarray(0, length);
+      if (length + chunk.length > maxSourceBytes) throw new Error('Invalid corpus');
+      bytes.set(chunk, length);
+      length += chunk.length;
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
 
 export default function StagingIntelligence({ metadata }) {
   const [file, setFile] = useState(null);
+  const [pasted, setPasted] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [completed, setCompleted] = useState(0);
   const capture = useRef(new Map());
   const running = useRef(false);
+  const fileInput = useRef(null);
+  const ready = Boolean(file || pasted.trim());
 
   async function run() {
-    if (running.current || !file) return;
+    if (running.current || !ready) return;
     running.current = true;
     setBusy(true);
     setMessage('');
     try {
-      if (file.size > 85_000) throw new Error('Invalid corpus');
-      const bytes = await file.arrayBuffer();
+      if (file?.size > maxSourceBytes) throw new Error('Invalid corpus');
+      const bytes = file ? await file.arrayBuffer() : await decodePastedSource(pasted);
       const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
       const fingerprint = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
       if (fingerprint !== metadata.corpusSha256) throw new Error('Invalid corpus');
@@ -76,10 +113,22 @@ export default function StagingIntelligence({ metadata }) {
     <h1>Staging intelligence capture</h1>
     <p>Select the frozen <code>sources.json</code> file with the 40 synthetic tickets.</p>
     <p>Each eligible guide is reviewed with and without the linked passages.</p>
-    <label>Source file <input type="file" accept=".json,application/json" disabled={busy}
-      onChange={event => setFile(event.target.files?.[0] ?? null)} /></label>
+    <label>Source file <input ref={fileInput} type="file" accept=".json,application/json" disabled={busy}
+      onChange={event => {
+        setFile(event.target.files?.[0] ?? null);
+        setPasted('');
+      }} /></label>
+    <details>
+      <summary>Paste encoded source</summary>
+      <label>Encoded source (gzip + Base64) <textarea value={pasted} rows={3} spellCheck={false}
+        maxLength={maxEncodedLength} disabled={busy} onChange={event => {
+          setPasted(event.target.value);
+          setFile(null);
+          fileInput.current.value = '';
+        }} /></label>
+    </details>
     <p role="status">{completed} / 40 tickets captured. {message}</p>
-    <button type="button" onClick={run} disabled={!file || busy || completed === 40}>{completed ? 'Resume capture' : 'Start capture'}</button>
+    <button type="button" onClick={run} disabled={!ready || busy || completed === 40}>{completed ? 'Resume capture' : 'Start capture'}</button>
     {completed > 0 && <button type="button" className="secondary" onClick={download}>Download capture JSON</button>}
   </section>;
 }

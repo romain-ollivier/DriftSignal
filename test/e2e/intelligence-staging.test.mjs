@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 
 const ui = fileURLToPath(new URL('../../static/app/', import.meta.url));
@@ -58,7 +59,16 @@ test('staging capture checks the source digest and exports both arms of a guide 
   await start.click();
   await panel.getByText(/Capture stopped/).waitFor();
   assert.deepEqual(calls, [['runStagingIntelligence', 'status']]);
-  await setSource(corpus);
+  await panel.getByText('Paste encoded source', { exact: true }).click();
+  const pasted = panel.getByLabel('Encoded source (gzip + Base64)');
+  const encode = text => gzipSync(text).toString('base64');
+  for (const invalid of ['not base64!', encode(corpus + '\n'), encode('x'.repeat(85_001))]) {
+    await pasted.fill(invalid);
+    await start.click();
+    await panel.getByText(/Capture stopped/).waitFor();
+    assert.deepEqual(calls, [['runStagingIntelligence', 'status']]);
+  }
+  await pasted.fill(encode(corpus));
   await start.click();
   await panel.getByText(/Capture stopped/).waitFor();
   assert.deepEqual(calls, [['runStagingIntelligence', 'status'], ['runStagingIntelligence', 'discovery'],

@@ -20,6 +20,12 @@ Utiliser `forge.cmd variables set -e staging KEY VALUE` pour chacune. Installer 
 
 Dans **Staging intelligence capture**, choisir le fichier original `sources.json`, cliquer sur **Start capture** et garder le panneau ouvert. La capture passe chaque ticket seul au modèle de découverte. Elle rejoue ensuite les recherches et les décisions documentaires sur les seules pages lisibles des vues A et B simulées. La version de Forge, le SHA déclaré et le nom des deux modèles sont dans le relevé. Les observations contiennent les hypothèses décodées, les lectures, les citations, les documents choisis automatiquement et les décisions. Les appels au modèle enregistrent la durée et les compteurs de jetons lorsqu’ils sont fournis. Une panne du modèle est conservée comme observation.
 
+Si le sélecteur de fichier ne s’ouvre pas, utiliser **Paste encoded source**. Cette commande produit le texte à coller à partir du fichier original. Le panneau décompresse le texte et vérifie la même empreinte avant de contacter Forge.
+
+```sh
+node -e "process.stdout.write(require('node:zlib').gzipSync(require('node:fs').readFileSync(process.argv[1])).toString('base64'))" sources.json
+```
+
 La comparaison `candidate_passages` soumet chaque guide éligible deux fois au même modèle, avec les mêmes extraits, hypothèses revalidées et règles de décision. Le deuxième bras vide uniquement `impact.candidatePassages`. L’ordre alterne suivant le guide et le profil. Si un contrôle arrête la décision avant l’appel au modèle, la capture enregistre le résultat dans les deux bras. Le résultat principal contient les passages transmis. `withoutPassages` contient le résultat du bras sans passages.
 
 Cliquer sur **Download capture JSON**. En cas d’interruption de transport, le bouton **Resume capture** reprend au premier ticket incomplet tant que le panneau reste ouvert. Un relevé partiel exporté porte `complete: false`. Conserver le premier relevé complet en privé. Le rejeu local doit joindre les résultats au corrigé sur les IDs du lot et l’empreinte du corpus, puis vérifier les décisions et les obligations à partir des sources. Le produit actuel émet des hypothèses de recherche à ancrage Jira. Le relevé permet de noter leur contenu explicite et d’identifier les faits qui ne figurent pas dans cette sortie.
