@@ -43,6 +43,7 @@ export default function StagingIntelligence({ metadata }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [completed, setCompleted] = useState(0);
+  const [showExport, setShowExport] = useState(false);
   const capture = useRef(new Map());
   const running = useRef(false);
   const fileInput = useRef(null);
@@ -89,7 +90,7 @@ export default function StagingIntelligence({ metadata }) {
         capture.current.set(id, result);
         setCompleted(capture.current.size);
       }
-      setMessage('Capture complete. Download the JSON.');
+      setMessage('Capture complete. Export the JSON.');
     } catch {
       setMessage('Capture stopped. Check the source file and staging configuration, then resume or download the completed tickets.');
     } finally {
@@ -98,9 +99,13 @@ export default function StagingIntelligence({ metadata }) {
     }
   }
 
-  function download() {
+  function captureJson() {
     const tickets = [...capture.current.values()];
-    const blob = new Blob([JSON.stringify({ ...metadata, complete: tickets.length === 40, tickets }, null, 2)], { type: 'application/json' });
+    return JSON.stringify({ ...metadata, complete: tickets.length === 40, tickets }, null, 2);
+  }
+
+  function download() {
+    const blob = new Blob([captureJson()], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -129,6 +134,11 @@ export default function StagingIntelligence({ metadata }) {
     </details>
     <p role="status">{completed} / 40 tickets captured. {message}</p>
     <button type="button" onClick={run} disabled={!ready || busy || completed === 40}>{completed ? 'Resume capture' : 'Start capture'}</button>
-    {completed > 0 && <button type="button" className="secondary" onClick={download}>Download capture JSON</button>}
+    {completed > 0 && <>
+      <button type="button" className="secondary" onClick={download}>Download capture JSON</button>
+      <button type="button" className="secondary" aria-expanded={showExport}
+        onClick={() => setShowExport(open => !open)}>{showExport ? 'Hide capture JSON' : 'Show capture JSON'}</button>
+      {showExport && <label>Capture JSON <textarea readOnly rows={8} value={captureJson()} /></label>}
+    </>}
   </section>;
 }

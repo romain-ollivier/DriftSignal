@@ -77,6 +77,13 @@ test('staging capture checks the source digest and exports both arms of a guide 
   const [download] = await Promise.all([panel.waitForEvent('download'),
     panel.getByRole('button', { name: 'Download capture JSON' }).click()]);
   const exported = JSON.parse(await readFile(await download.path(), 'utf8'));
+  const showExport = panel.getByRole('button', { name: 'Show capture JSON', exact: true });
+  await showExport.click();
+  const visibleExport = panel.getByRole('textbox', { name: 'Capture JSON', exact: true });
+  assert.deepEqual(JSON.parse(await visibleExport.inputValue()), exported);
+  assert.equal(await visibleExport.getAttribute('readonly'), '');
+  await panel.getByRole('button', { name: 'Hide capture JSON', exact: true }).click();
+  await visibleExport.waitFor({ state: 'hidden' });
   const [decision] = exported.tickets[0].profiles[0].decisions;
   assert.equal(exported.complete, false);
   assert.deepEqual(decision.order, ['without_passages', 'with_passages']);

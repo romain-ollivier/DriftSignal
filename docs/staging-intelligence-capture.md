@@ -30,6 +30,8 @@ La comparaison `candidate_passages` soumet chaque guide éligible deux fois au m
 
 Cliquer sur **Download capture JSON**. En cas d’interruption de transport, le bouton **Resume capture** reprend au premier ticket incomplet tant que le panneau reste ouvert. Un relevé partiel exporté porte `complete: false`. Conserver le premier relevé complet en privé. Le rejeu local doit joindre les résultats au corrigé sur les IDs du lot et l’empreinte du corpus, puis vérifier les décisions et les obligations à partir des sources. Le produit actuel émet des hypothèses de recherche à ancrage Jira. Le relevé permet de noter leur contenu explicite et d’identifier les faits qui ne figurent pas dans cette sortie.
 
+Si le téléchargement est inaccessible, ouvrir **Show capture JSON** pendant que le panneau est encore chargé. Le champ en lecture seule contient exactement le même JSON que le téléchargement et se met à jour à mesure que les tickets se terminent.
+
 Les décisions sont des prévisualisations sans stockage. Les profils du corpus ne sont pas des comptes Atlassian. Ce relevé mesure les deux appels au modèle dans Forge et les garde-fous de DriftSignal sur corpus synthétique. Une recette distincte reste nécessaire pour comparer l’index CQL et les permissions réelles Confluence.
 
 ## Comparer les résultats
