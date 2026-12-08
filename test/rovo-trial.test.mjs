@@ -40,6 +40,7 @@ function setup({
   additionalSource = null,
   loseDecisionResponse = false,
   loseResolutionResponse = false,
+  components = undefined,
 } = {}) {
   const records = new Map();
   const calls = { reads: [], catalogueReads: [], gets: [], creates: [], resolutions: [], events: [], signatures: [] };
@@ -60,7 +61,9 @@ function setup({
       if (additionalSource?.source.issueKey === issueKey && additionalSource.source.pageId === pageId) return additionalSource;
       return {
         source: { ...viewed, jiraUpdated: updated, pageVersion: version },
-        issue: { self: origin + '/rest/api/3/issue/441', fields: { description: jiraDescription, summary } },
+        issue: { self: origin + '/rest/api/3/issue/441', fields: {
+          description: jiraDescription, summary, ...(components ? { components } : {}),
+        } },
         page: { id: pageId, title, status: 'current', version: { number: version }, body: { storage: { value: body } } },
       };
     },
@@ -1399,8 +1402,8 @@ test('Insufficient, hidden and over-budget evidence stays out of the model reque
   for (const fixture of [
     setup({ description: ticket.description.join('\n'), pageBody: guide.body }),
     setup({ pageBody: '<p>Check.</p><div aria-hidden="true">Protected</div>' }),
-    setup({ pageBody: '<p>' + 'x'.repeat(1401) + '</p>' }),
-    setup({ description: Array(13).fill(input.jiraQuote).join('\n') }),
+    setup({ pageBody: '<p>' + 'x'.repeat(10001) + '</p>' }),
+    setup({ description: Array(41).fill(input.jiraQuote).join('\n') }),
     setup({ description: input.jiraQuote + '\nException: /wiki/pages/452' }),
     setup({ description: { type: 'doc', content: [{ type: 'paragraph', content: [
       { type: 'text', text: input.jiraQuote },
@@ -2580,3 +2583,71 @@ test('the scope of a recovery hypothesis does not hide the old wording in a nomi
   assert.deepEqual(observed.candidatePassages.map(item => item.quote), [target]);
   assert.deepEqual(observed.preserve.map(item => item.quote), [recovery]);
 });
+
+const runbookSections = [
+  ['Contacts', ['Primary contact: the settlement operations desk.', 'Secondary contact: the finance platform team.']],
+  ['Monitoring', ['Watch the settlement lag panel during the run.', 'Record the run identifier in the shift log.',
+    'Confirm the archive job reports success before handover.']],
+  ['Escalation', ['Escalate to the duty manager after two failed runs.', 'Open an incident when the lag exceeds one hour.']],
+  ['Glossary', ['Settlement Closed: the signal emitted when the ledger day closes.', 'Shift log: the team handover record.']],
+];
+const longRunbook = '<h2>Normal operations</h2><p>' + input.before + '</p>' + runbookSections.map(([heading, items]) =>
+  '<h2>' + heading + '</h2><ul>' + items.map(item => '<li>' + item + '</li>').join('') + '</ul>').join('');
+
+test('A runbook longer than twelve blocks and a longer Jira description still reach a reviewable draft', async () => {
+  const description = [input.jiraQuote, 'In manual recovery, retain the 02:15 UTC check.',
+    ...Array.from({ length: 14 }, (_, index) => 'Implementation note ' + (index + 1) + ': unit tests updated.')].join('\n');
+  const fixture = setup({ description, pageBody: longRunbook });
+  const preview = await prepare(fixture);
+  assert.deepEqual(preview.draft, input);
+  assert.ok(preview.confirmation);
+  assert.equal(fixture.records.size, 0);
+});
+
+test('External links and their labels stay in the Jira evidence while Confluence references still block', async () => {
+  const textNode = (text, marks) => ({ type: 'text', text, ...(marks ? { marks } : {}) });
+  const paragraph = (...content) => ({ type: 'paragraph', content });
+  const withLink = href => ({ type: 'doc', version: 1, content: [
+    paragraph(textNode(input.jiraQuote)),
+    paragraph(textNode('Code change: '), textNode('pull request 4512', [{ type: 'link', attrs: { href } }])),
+    paragraph(textNode('In manual recovery, retain the 02:15 UTC check.')),
+  ] });
+  const external = setup({ description: withLink('https://github.com/acme/settlement/pull/4512') });
+  const { reference } = await external.trial.start(config, 'account-a', viewed);
+  const evidence = await external.trial.readEvidence(config, 'account-a', reference);
+  assert.match(evidence.jira, /Code change: pull request 4512/);
+  assert.doesNotMatch(evidence.jira, /github\.com/);
+  assert.deepEqual((await prepare(setup({ description: withLink('https://github.com/acme/settlement/pull/4512') }))).draft, input);
+
+  const confluence = setup({ description: withLink(origin + '/wiki/spaces/OPS/pages/4512') });
+  const result = await confluence.trial.suggest(config, 'account-a', viewed, () => assert.fail('The model must not run.'));
+  assert.ok(result.question);
+});
+
+test('The guide title or a single Jira component can establish the changed service', async () => {
+  const serviceQuestion = /connects this guide to the service/;
+  const declared = 'Service: settlement\n' + input.jiraQuote;
+  const untitled = setup({ description: declared });
+  assert.match((await untitled.trial.start(config, 'account-a', viewed)).question, serviceQuestion);
+  untitled.setPageTitle('Settlement runbook');
+  assert.equal((await untitled.trial.start(config, 'account-a', viewed)).question, undefined);
+  untitled.setPageTitle('Settlement-archive runbook');
+  assert.match((await untitled.trial.start(config, 'account-a', viewed)).question, serviceQuestion);
+
+  const selected = { ...viewed, trialSelection: undefined };
+  const component = setup({ description: input.jiraQuote, components: [{ name: 'settlement' }] });
+  selected.trialSelection = component.trial.issueSelection(project, 'account-a', viewed);
+  const settings = component.trial.configForPanel(project, 'account-a', selected);
+  assert.match((await component.trial.start(settings, 'account-a', selected)).question, serviceQuestion);
+  component.setPageTitle('Settlement runbook');
+  assert.deepEqual((await prepare(component, input, settings, selected)).draft, input);
+
+  for (const components of [[{ name: 'settlement' }, { name: 'archive' }], [{ name: 'billing' }]]) {
+    const other = setup({ description: input.jiraQuote, components });
+    other.setPageTitle('Settlement runbook');
+    const otherSelected = { ...viewed, trialSelection: other.trial.issueSelection(project, 'account-a', viewed) };
+    const otherSettings = other.trial.configForPanel(project, 'account-a', otherSelected);
+    assert.match((await other.trial.start(otherSettings, 'account-a', otherSelected)).question, serviceQuestion);
+  }
+});
+

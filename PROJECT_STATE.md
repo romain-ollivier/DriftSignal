@@ -926,3 +926,8 @@ On 8 December 2026, Forge production `2.0.0` ran the review on a second Atlassia
 - The private approval survived reload. After the ordinary account published the approved sentence in Confluence, DriftSignal matched the approved wording and displayed `Reviewed v1 · Published v2`. `Published update verified.` persisted after reload.
 - The second site had one ordinary account. Cross-account isolation remains covered by the simulated test and awaits a live second-account check.
 - The Forge developer console returned zero entries for the 30-minute production window covering the review and publication. The review and publication checks completed successfully.
+
+### Wider evidence for ordinary tickets and runbooks
+
+The review asked for evidence on most real content before calling the model: the whole guide had to fit in 12 blocks and 1,400 characters, the Jira description in 12 lines, any link or mention in Jira blocked the case, and without a catalogue both sources needed the same `Service:` line. The bounds are now 80 blocks and 10,000 characters for the guide and 40 lines and 4,000 characters for Jira, including the publication check. Only Jira blocks that point at a Confluence page are withheld and block the review; labels of other links stay quotable Jira text. When the ticket declares no service, exactly one Jira component may name it, and a guide without a `Service:` line is corroborated when its title names the service as whole words. Declared services still win, conflicting declarations still ask for evidence, and the specialized validators, approval and publication verification are unchanged.
+

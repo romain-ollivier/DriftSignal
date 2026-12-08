@@ -10,7 +10,7 @@ import { endpointRegionQuestion, endpointReplacementStatus, preparePublicationRe
 import { readPublishedBlocks } from '../evidence/published-page.mjs';
 import { sourceQuote } from '../evidence/source-quotes.mjs';
 import { assessScopedSetting, hasScopedJiraFormat, scopedSettingDeclaration, scopedSettingReplacementFamily } from '../evidence/scoped-setting.mjs';
-import { containsUnverifiedPageReference, jiraDescriptionForEvidence, linkedAdfBlocks } from '../investigation/adf-source-guards.mjs';
+import { containsUnverifiedPageReference, jiraDescriptionForEvidence, pageReferenceAdfBlocks } from '../investigation/adf-source-guards.mjs';
 import { assertViewedSource } from '../investigation/viewed-source.mjs';
 import { ticketDecision } from '../investigation/ticket-decision.mjs';
 import { captureReviewAnalysis, reviewImpact } from '../investigation/review-impact.mjs';
@@ -167,6 +167,28 @@ function unseal(config, actor, type, token, now) {
   return value;
 }
 
+/** One Jira component names the changed service when the ticket declares none. */
+function componentService(issue) {
+  const components = issue?.fields?.components;
+  if (!Array.isArray(components) || components.length !== 1) return undefined;
+  const name = components[0]?.name;
+  return typeof name === 'string' && /^[a-z0-9][a-z0-9._:\- ]{2,63}$/iu.test(name.trim())
+    ? name.trim().toLowerCase().replace(/\s+/gu, '-') : undefined;
+}
+
+/**
+ * The published title names the service as whole words: "Settlement runbook"
+ * names settlement, but "Settlement-archive runbook" does not.
+ */
+function titleNamesService(title, service) {
+  if (typeof service !== 'string' || !service) return false;
+  const words = String(title ?? '').toLowerCase().split(/[^a-z0-9._:-]+/u)
+    .map(word => word.replace(/[.:]+$/u, '')).filter(Boolean);
+  if (words.includes(service)) return true;
+  const parts = service.split(/[-_]+/u).filter(Boolean);
+  return parts.length > 1 && words.some((_, start) => words.slice(start, start + parts.length).join('-') === parts.join('-'));
+}
+
 function declaredModelService(text) {
   const declarations = text.split('\n').filter(line => /^service(?: (?:name|id))?\s*:/iu.test(line));
   if (!declarations.length) return undefined;
@@ -175,10 +197,18 @@ function declaredModelService(text) {
     : null;
 }
 
-function boundedEvidence(text) {
+// Ordinary change tickets and runbooks fit; larger sources still ask for a narrower review.
+const evidenceBounds = { jira: { lines: 40, chars: 4000 }, guide: { lines: 80, chars: 10000 } };
+
+/** Jira text a review may quote: Confluence page references are withheld, other links stay. */
+function reviewJiraText(issue) {
+  return jiraDescriptionForEvidence(issue, { keepExternalLinks: true });
+}
+
+function boundedEvidence(text, { lines, chars } = evidenceBounds.jira) {
   return text.split(/\r?\n/)
     .map(line => line.trim())
-    .filter(Boolean).slice(0, 12).join('\n').slice(0, 1400);
+    .filter(Boolean).slice(0, lines).join('\n').slice(0, chars);
 }
 
 function ticketReviewHold(issue) {
@@ -189,7 +219,7 @@ function ticketReviewHold(issue) {
 function evidence(config, { issue, page, source, catalogueProof }, { forSuggestion = false } = {}) {
   const { mode } = config;
   const body = page.body.storage.value;
-  const jira = jiraDescriptionForEvidence(issue);
+  const jira = reviewJiraText(issue);
   const needsCompletion = mode === 'draft' && needsBatchCompletion(jira, body);
   const description = issue.fields?.description;
   const published = readPublishedBlocks(body, { includeContext: true });
@@ -198,16 +228,19 @@ function evidence(config, { issue, page, source, catalogueProof }, { forSuggesti
   const ticket = wholeText(jira);
   const ticketService = declaredModelService(ticket);
   const guideService = declaredModelService(guide);
+  // A declared service wins; otherwise one Jira component may name it, and the guide's title may corroborate it.
+  const serviceId = ticketService === undefined ? componentService(issue) : ticketService;
+  const guideMatches = guideService === undefined ? titleNamesService(page.title, serviceId) : guideService === serviceId;
   let question;
   const hold = mode === 'draft' ? ticketReviewHold(issue) : null;
   if (hold) question = hold;
   else if (needsCompletion) question = batchCompletionQuestion;
   else if (published.gaps.length || !ticket || !guide || boundedEvidence(ticket) !== ticket ||
-      boundedEvidence(guide) !== guide || linkedAdfBlocks(issue).size ||
+      boundedEvidence(guide, evidenceBounds.guide) !== guide || pageReferenceAdfBlocks(issue).size ||
       containsUnverifiedPageReference(typeof description === 'string' ? description : adfToText(description))) {
     question = replacementQuestions.baseline_unavailable;
   } else if (!catalogueProof && (isProjectMode(config) || ticketService !== undefined || guideService !== undefined) &&
-      (!ticketService || ticketService !== guideService)) {
+      (!serviceId || !guideMatches)) {
     question = 'Which published evidence connects this guide to the service changed in Jira?';
   } else if (mode === 'draft') {
     question = endpointRegionQuestion(jira, published.blocks);
@@ -215,7 +248,7 @@ function evidence(config, { issue, page, source, catalogueProof }, { forSuggesti
   return {
     mode: question ? 'question' : mode,
     ...(question ? { question } : {}),
-    source, jira: boundedEvidence(ticket), confluence: boundedEvidence(guide),
+    source, jira: boundedEvidence(ticket), confluence: boundedEvidence(guide, evidenceBounds.guide),
     ...(forSuggestion && !question ? { impact: reviewImpact(issue, {
       jira: ticket, body, blocks: published.blocks, title: page.title, pageVersion: source.pageVersion,
       catalogueProof, analysis: config.discoveryAnalysis,
@@ -285,7 +318,7 @@ function scopedProposalSnapshot(sources) {
 }
 
 function regionalCacheProposal(sources) {
-  const jira = jiraDescriptionForEvidence(sources.issue);
+  const jira = reviewJiraText(sources.issue);
   const setting = assessScopedSetting(jira, sources.page.body.storage.value, scopedSource(sources));
   if (setting?.family !== 'configuration' || setting.aligned) return null;
   const proposal = { jiraQuote: setting.jiraQuote, before: setting.blocks[0].text, after: setting.replacement };
@@ -293,7 +326,7 @@ function regionalCacheProposal(sources) {
 }
 
 function evaluateDraft(draft, sources) {
-  const jira = jiraDescriptionForEvidence(sources.issue);
+  const jira = reviewJiraText(sources.issue);
   const body = sources.page.body.storage.value;
   const proof = replacementProof(draft, jira, body, {
     settingSource: scopedSource(sources), catalogueProof: sources.catalogueProof,
@@ -420,10 +453,11 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
     const { source, catalogue } = current;
     if (current.mode === 'question') return { question: current.question ?? alignmentQuestion };
     if (nonCurrentGuideTitle.test(sources.page.title ?? '')) return { question: alignmentQuestion };
-    const service = declaredModelService(current.jira);
+    const declared = declaredModelService(current.jira);
+    const service = declared === undefined ? componentService(sources.issue) : declared;
     const guideService = declaredModelService(current.confluence);
     if (!service || (guideService !== undefined && guideService !== service)) return { question: alignmentQuestion };
-    const alignment = assessInitialAlignment(jiraDescriptionForEvidence(sources.issue), sources.page.body.storage.value,
+    const alignment = assessInitialAlignment(reviewJiraText(sources.issue), sources.page.body.storage.value,
       scopedSource(sources));
     if (!alignment) return { question: alignmentQuestion };
     const review = {
@@ -503,7 +537,7 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
     }
     const hold = ticketReviewHold(current.issue);
     if (hold) throw new TrialQuestionOnly(hold);
-    const jira = jiraDescriptionForEvidence(current.issue);
+    const jira = reviewJiraText(current.issue);
     const body = current.page.body.storage.value;
     if (needsBatchCompletion(jira, body)) throw new TrialQuestionOnly(batchCompletionQuestion);
     const reviewed = { ...source, pageVersion: reviewedVersion };

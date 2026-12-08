@@ -37,9 +37,44 @@ export function containsUnverifiedPageReference(value) {
   return /(?:https?:\/\/\S+\.atlassian\.net\/wiki\/|\bpageId\s*=|\/wiki\/(?:spaces|pages)\/)/i.test(String(value ?? ''));
 }
 
-export function jiraDescriptionForEvidence(issue) {
+/**
+ * Blocks that point at a Confluence page. A review cannot cite or rely on
+ * them until the page itself is authorized and read.
+ */
+export function pageReferenceAdfBlocks(issue) {
+  const root = issue?.fields?.description;
+  const paths = new Set();
+  if (!root || typeof root !== 'object') return paths;
+  const blockTypes = new Set(['paragraph', 'heading', 'codeBlock']);
+  const pointsAtPage = value => typeof value === 'string' && containsUnverifiedPageReference(value);
+  function visit(node, path, parentBlock = null) {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      node.forEach((child, index) => visit(child, path + '[' + index + ']', parentBlock));
+      return;
+    }
+    const block = blockTypes.has(node.type) ? path : parentBlock;
+    if (block && (
+      (node.marks ?? []).some(mark => mark?.type === 'link' && pointsAtPage(mark.attrs?.href)) ||
+      pointsAtPage(node.attrs?.url) || pointsAtPage(node.attrs?.href) ||
+      (['inlineCard', 'blockCard', 'embedCard'].includes(node.type) && !node.attrs?.url)
+    )) {
+      paths.add(block);
+    }
+    visit(node.content, path + '.content', block);
+  }
+  visit(root, 'description');
+  return paths;
+}
+
+/**
+ * Jira text a review may quote. By default every linked block is withheld.
+ * With `keepExternalLinks`, only blocks pointing at Confluence pages are
+ * withheld: labels of other links and mentions stay readable Jira text.
+ */
+export function jiraDescriptionForEvidence(issue, { keepExternalLinks = false } = {}) {
   const description = issue?.fields?.description;
-  const linked = linkedAdfBlocks(issue);
+  const linked = keepExternalLinks ? pageReferenceAdfBlocks(issue) : linkedAdfBlocks(issue);
   function redact(node, path) {
     if (linked.has(path)) return { type: 'hardBreak' };
     if (!Array.isArray(node?.content)) return node;
