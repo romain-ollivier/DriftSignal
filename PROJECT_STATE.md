@@ -915,3 +915,14 @@ The review flow was previously available only in the Forge staging environment, 
 
 New unit tests cover key creation, concurrent creation, corrupted keys, configuration precedence, model defaults and an installation-wide approve, isolate and verify loop. A browser-free test exercises the production resolvers with no DriftSignal variables. [CI run 47993801659](https://github.com/romain-ollivier/DriftSignal/actions/runs/47993801659) passed 359 tests, the synthetic benchmark, the UI build and five end-to-end tests, including the existing browser loops. No Forge deployment was performed. Next: deploy to production, install on a second site with an ordinary account, then lift the structural evidence limits that block ordinary runbooks.
 
+### Production receipt on a second site
+
+On 8 December 2026, Forge production `2.0.0` ran the review on a second Atlassian site.
+
+- Node 22 validation passed 359 unit tests, the synthetic benchmark, the UI build and Forge lint. CI passed five end-to-end tests. Forge reported zero lint issues and a CLI update notice.
+- Production had zero installations and zero environment variables before deployment. Sharing was enabled. Jira and Confluence both reported a successful installation.
+- The synthetic change, published version 1 of the catalogue and guide, and the catalogue's native link were checked by reading them back on the second site.
+- An ordinary Jira and Confluence account got the expected correction in the default DriftSignal panel. The production evidence gate required the catalogue link for this guide. The panel showed both instructions to preserve and omitted a partial-coverage notice.
+- The private approval survived reload. After the ordinary account published the approved sentence in Confluence, DriftSignal matched the approved wording and displayed `Reviewed v1 · Published v2`. `Published update verified.` persisted after reload.
+- The second site had one ordinary account. Cross-account isolation remains covered by the simulated test and awaits a live second-account check.
+- The Forge developer console returned zero entries for the 30-minute production window covering the review and publication. The review and publication checks completed successfully.
