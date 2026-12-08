@@ -111,7 +111,7 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
       const agent = {
         type: 'forge',
         agentKey: 'driftsignal-staging-review',
-        agentName: 'DriftSignal Staging Review',
+        agentName: 'DriftSignal Review',
       };
       if (trial.mode === 'question') {
         await rovo.open({
@@ -151,7 +151,7 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
       setWaiting(true);
       await rovo.open({
         ...agent,
-        prompt: 'Review this staging case and return the supported draft to the Jira panel. Reference: ' + trial.reference,
+        prompt: 'Review this case and return the supported draft to the Jira panel. Reference: ' + trial.reference,
       });
     } catch (cause) {
       if (isCurrent()) {
@@ -200,7 +200,7 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
   const locked = busy || waiting || Boolean(preview);
   const verify = () => run('recheckRovoTrialPublication', { reviewedVersion: version }, setPublication);
   return <div className="privateReview">
-    <strong>Rovo staging trial</strong>
+    <strong>Rovo review</strong>
     <p className="note">Review the Jira evidence and proposed wording before saving a private draft.</p>
     <div className="investigationActions">
       {showVerification && <button type="button" className="secondary" disabled={locked}

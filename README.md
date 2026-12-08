@@ -43,6 +43,17 @@ npm.cmd run demo
 
 Use the existing Forge registration. See the [staging verification guide](docs/lot-a-rovo-staging.md) for the authorized deployment and receipt process.
 
+### Production installations
+
+An installation from the distribution link runs in the production environment and needs no DriftSignal variables:
+
+- The Jira review, assisted discovery, catalogue links, private drafts and publication verification are available on every Jira project the reviewer can read. Every Jira and Confluence read runs as the invoking user.
+- Each installation generates its own sealing key on first use and keeps it in app storage.
+- Discovery and suggestions use `claude-sonnet-4-6` through Forge LLMs. Override with `DRIFTSIGNAL_DISCOVERY_MODEL` and `DRIFTSIGNAL_TRIAL_MODEL`, or set either to `off`.
+- `DRIFTSIGNAL_REVIEW=off` turns the review flow off for an environment.
+
+A complete staging trial configuration (`DRIFTSIGNAL_TRIAL_SECRET` with `DRIFTSIGNAL_TRIAL_PROJECT`, or an explicit issue and page) keeps its fixed scope in staging. An incomplete staging trial configuration disables the review instead of widening it.
+
 ## Initial M1 demonstration
 
 - Jira: CLSD-6
@@ -58,6 +69,7 @@ Use the existing Forge registration. See the [staging verification guide](docs/l
 - Discovery operates within bounded search, read and catalogue budgets.
 - Source excerpts and differences require a separate assessment of applicability and drift.
 - The two-account Forge and Rovo staging receipt is pending.
+- The production configuration has not yet been installed on a second site.
 
 ## Roadmap
 

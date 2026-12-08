@@ -82,14 +82,37 @@ export function trialConfig(appContext, env) {
   return { issueKey, pageId, cataloguePageId, key, installation, mode };
 }
 
+/**
+ * Installation-wide review for any environment, including production installs
+ * made from a distribution link. Every Jira and Confluence read still runs as
+ * the invoking user; the key is generated and kept per installation.
+ */
+export function installationReviewConfig(appContext, env, key) {
+  const installation = appContext?.installationAri?.installationId;
+  if (typeof installation !== 'string' || !installation || env?.DRIFTSIGNAL_REVIEW === 'off' ||
+      !Buffer.isBuffer(key) || key.length !== 32) return null;
+  return { allProjects: true, key, installation, mode: 'draft' };
+}
+
+/** A project review selects each case from a sealed discovery result. */
+export function isProjectMode(config) {
+  return Boolean(config?.projectKey || config?.allProjects);
+}
+
+function inReviewScope(config, issueKey) {
+  if (config.projectKey) return issueKey.startsWith(config.projectKey + '-');
+  // The controlled benchmark corpus keeps its own scoped path.
+  return config.allProjects === true && !issueKey.startsWith('DSBENCH-');
+}
+
 export function isTrialTarget(config, { issueKey, pageId } = {}) {
   return Boolean(config?.issueKey && issueKey === config.issueKey && pageId === config.pageId);
 }
 
 function configForCase(config, { issueKey, pageId, catalogue } = {}) {
-  if (!config?.projectKey) return config;
+  if (!isProjectMode(config)) return config;
   const cataloguePageId = catalogue?.pageId ?? null;
-  if (!validIssueKey(issueKey) || !issueKey.startsWith(config.projectKey + '-') ||
+  if (!validIssueKey(issueKey) || !inReviewScope(config, issueKey) ||
       typeof pageId !== 'string' || !validPageId(pageId) ||
       (cataloguePageId !== null &&
         (typeof cataloguePageId !== 'string' || !validPageId(cataloguePageId) || cataloguePageId === pageId))) {
@@ -112,7 +135,10 @@ export function trialActor(context) {
 const purpose = type => Buffer.from('driftsignal:rovo-trial:v1:' + type);
 
 function tokenIdentity(config, actor) {
-  return { installation: config.installation, actor, mode: config.mode, projectKey: config.projectKey };
+  return {
+    installation: config.installation, actor, mode: config.mode, projectKey: config.projectKey,
+    ...(config.allProjects ? { allProjects: true } : {}),
+  };
 }
 
 function seal(key, type, data) {
@@ -134,6 +160,7 @@ function unseal(config, actor, type, token, now) {
   const value = JSON.parse(Buffer.concat([decipher.update(encoded.subarray(28)), decipher.final()]));
   if (value.actor !== actor || value.installation !== config.installation || value.mode !== config.mode
       || value.projectKey !== config.projectKey
+      || Boolean(value.allProjects) !== Boolean(config.allProjects)
       || value.expiresAt <= now) {
     throw new Error('Trial reference expired or unavailable.');
   }
@@ -179,7 +206,7 @@ function evidence(config, { issue, page, source, catalogueProof }, { forSuggesti
       boundedEvidence(guide) !== guide || linkedAdfBlocks(issue).size ||
       containsUnverifiedPageReference(typeof description === 'string' ? description : adfToText(description))) {
     question = replacementQuestions.baseline_unavailable;
-  } else if (!catalogueProof && (config.projectKey || ticketService !== undefined || guideService !== undefined) &&
+  } else if (!catalogueProof && (isProjectMode(config) || ticketService !== undefined || guideService !== undefined) &&
       (!ticketService || ticketService !== guideService)) {
     question = 'Which published evidence connects this guide to the service changed in Jira?';
   } else if (mode === 'draft') {
@@ -543,7 +570,7 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
   return {
     currentEvidence,
     issueSelection(config, actor, source, narrative) {
-      if (!config?.projectKey) throw new TrialSourceUnavailable();
+      if (!isProjectMode(config)) throw new TrialSourceUnavailable();
       configForCase(config, source);
       if (typeof source.jiraUpdated !== 'string' || !source.jiraUpdated.trim() ||
           !Number.isSafeInteger(source.pageVersion) || source.pageVersion < 1) throw new TrialSourceUnavailable();
@@ -556,7 +583,7 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
       return seal(config.key, 'selection', selection);
     },
     configForPanel(config, actor, viewed) {
-      if (!config?.projectKey) return config;
+      if (!isProjectMode(config)) return config;
       try {
         const { source, discoveryAnalysis } = unseal(config, actor, 'selection', viewed?.trialSelection, now());
         assertTrialSource(source, viewed);

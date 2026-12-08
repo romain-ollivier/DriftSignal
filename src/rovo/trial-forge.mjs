@@ -3,17 +3,38 @@ import { kvs } from '@forge/kvs';
 import { publishGlobal, signRealtimeToken } from '@forge/realtime';
 import { proposeModelDraft } from './model-draft.mjs';
 import { catalogueSnapshot } from './catalogue-proof.mjs';
+import { loadInstallationKey } from './installation-key.mjs';
+import { resolveReviewConfig } from './review-config.mjs';
+import { configuredModel } from '../review-models.mjs';
 import {
-  createRovoTrial, isTrialTarget, trialActor, trialConfig,
+  createRovoTrial, isProjectMode, isTrialTarget, trialActor,
   TrialDecisionConflict, TrialQuestionOnly, TrialSourceUnavailable,
 } from './trial.mjs';
 
-function configuredTrial() {
+const installationKeys = new Map();
+
+function installationKey(installation) {
+  if (!installationKeys.has(installation)) {
+    const pending = loadInstallationKey({
+      get: key => kvs.get(key),
+      putNew: (key, value) => kvs.set(key, value, { keyPolicy: 'FAIL_IF_EXISTS' }),
+    });
+    installationKeys.set(installation, pending);
+    pending.catch(() => installationKeys.delete(installation));
+  }
+  return installationKeys.get(installation);
+}
+
+async function configuredTrial() {
   try {
-    return trialConfig(getAppContext(), process.env);
+    return await resolveReviewConfig({ appContext: getAppContext(), env: process.env, loadKey: installationKey });
   } catch {
     return null;
   }
+}
+
+function reviewModel() {
+  return configuredModel(process.env.DRIFTSIGNAL_TRIAL_MODEL);
 }
 
 const storage = {
@@ -43,12 +64,12 @@ function failure(error) {
   if (error instanceof TrialQuestionOnly || error instanceof TrialDecisionConflict) {
     return { ok: false, message: error.message };
   }
-  return { ok: false, message: 'Rovo trial incomplete. Check the current trial and try again.' };
+  return { ok: false, message: 'The review could not be completed. Run a new review and try again.' };
 }
 
 async function checkModel() {
-  const model = process.env.DRIFTSIGNAL_TRIAL_MODEL;
-  if (typeof model !== 'string' || !model.trim()) throw new Error('Configure a staging model first.');
+  const model = reviewModel();
+  if (!model) throw new Error('The review model is turned off.');
   const { chat } = await import('@forge/llm');
   const started = performance.now();
   const response = await chat({
@@ -87,9 +108,9 @@ export function createForgeRovoTrial({ readSources, readCatalogue, readCatalogue
   function register(resolver) {
     function define(name, run) {
       resolver.define(name, async ({ payload, context }) => {
-        const config = configuredTrial();
+        const config = await configuredTrial();
         try {
-          if (!config) throw new Error('Rovo staging trial disabled.');
+          if (!config) throw new Error('DriftSignal review is not enabled on this installation.');
           const actor = trialActor(context);
           const selected = trial.configForPanel(config, actor, payload?.viewed);
           return { ok: true, data: await run(selected, actor, payload) };
@@ -105,7 +126,7 @@ export function createForgeRovoTrial({ readSources, readCatalogue, readCatalogue
     define('confirmRovoTrialAlignment', (config, actor, { viewed, confirmation }) =>
       trial.confirmAlignment(config, actor, viewed, confirmation));
     define('suggestRovoTrialDraft', async (config, actor, { viewed }) => {
-      const model = process.env.DRIFTSIGNAL_TRIAL_MODEL?.trim();
+      const model = reviewModel();
       if (!model) return { unavailable: true };
       const propose = async excerpts => {
         const { chat } = await import('@forge/llm');
@@ -174,14 +195,14 @@ export function createForgeRovoTrial({ readSources, readCatalogue, readCatalogue
   }
 
   return {
-    flags(source, { via, context, narrative } = {}) {
-      const config = configuredTrial();
-      if (!config || (!config.projectKey && !isTrialTarget(config, source))) return {};
-      const catalogue = via && (config.projectKey || via.pageId === config.cataloguePageId)
+    async flags(source, { via, context, narrative } = {}) {
+      const config = await configuredTrial();
+      if (!config || (!isProjectMode(config) && !isTrialTarget(config, source))) return {};
+      const catalogue = via && (isProjectMode(config) || via.pageId === config.cataloguePageId)
         ? catalogueSnapshot(via) : null;
       if ((via || config.cataloguePageId) && !catalogue) return {};
       let selection;
-      if (config.projectKey) {
+      if (isProjectMode(config)) {
         try {
           selection = trial.issueSelection(config, trialActor(context), { ...source, ...(catalogue ? { catalogue } : {}) }, narrative);
         } catch {
@@ -190,7 +211,7 @@ export function createForgeRovoTrial({ readSources, readCatalogue, readCatalogue
       }
       return {
         rovoTrial: true,
-        rovoTrialModel: Boolean(process.env.DRIFTSIGNAL_TRIAL_MODEL?.trim()),
+        rovoTrialModel: Boolean(reviewModel()),
         rovoTrialVerification: config.mode === 'draft',
         ...(catalogue ? { rovoTrialCatalogue: catalogue } : {}),
         ...(selection ? { rovoTrialSelection: selection } : {}),
@@ -199,14 +220,14 @@ export function createForgeRovoTrial({ readSources, readCatalogue, readCatalogue
     register,
     async readEvidence(payload, context) {
       try {
-        return await trial.readEvidence(configuredTrial(), trialActor(context), payload?.reference);
+        return await trial.readEvidence(await configuredTrial(), trialActor(context), payload?.reference);
       } catch (error) {
         return failure(error);
       }
     },
     async prepareDraft(payload, context) {
       try {
-        const question = await trial.prepare(configuredTrial(), trialActor(context), payload);
+        const question = await trial.prepare(await configuredTrial(), trialActor(context), payload);
         return question
           ? { ok: true, status: 'question_required', message: question }
           : { ok: true, message: 'The draft was sent to Jira for review.' };

@@ -30,7 +30,7 @@ const cases = {
 };
 const account = new AsyncLocalStorage();
 
-export async function createTenant(caseName) {
+export async function createTenant(caseName, { environmentType = 'STAGING' } = {}) {
   const scenario = cases[caseName];
   const { before, after, preserved, alias, viaCatalogue } = scenario;
   const ticket = corpus.tickets.find(item => item.id === scenario.ticketId);
@@ -41,11 +41,14 @@ export async function createTenant(caseName) {
   const recommendation = { jiraQuote, before, after };
   // This process only imports src/index.js after substituting the external SDKs.
   for (const key of Object.keys(process.env)) if (key.startsWith('DRIFTSIGNAL_') && key !== 'DRIFTSIGNAL_BROWSER') delete process.env[key];
-  Object.assign(process.env, {
-    DRIFTSIGNAL_DISCOVERY_MODEL: 'fixture', DRIFTSIGNAL_TRIAL_MODEL: 'fixture',
-    DRIFTSIGNAL_TRIAL_PROJECT: 'TRIAL', DRIFTSIGNAL_TRIAL_SEARCH_SPACE: 'DEMO',
-    DRIFTSIGNAL_TRIAL_SECRET: Buffer.alloc(32, 17).toString('base64url'),
-  });
+  // A production installation from the distribution link runs with no DriftSignal variables.
+  if (environmentType === 'STAGING') {
+    Object.assign(process.env, {
+      DRIFTSIGNAL_DISCOVERY_MODEL: 'fixture', DRIFTSIGNAL_TRIAL_MODEL: 'fixture',
+      DRIFTSIGNAL_TRIAL_PROJECT: 'TRIAL', DRIFTSIGNAL_TRIAL_SEARCH_SPACE: 'DEMO',
+      DRIFTSIGNAL_TRIAL_SECRET: Buffer.alloc(32, 17).toString('base64url'),
+    });
+  }
   const records = new Map();
   const searches = [];
   const models = [];
@@ -94,7 +97,7 @@ export async function createTenant(caseName) {
     },
   };
   mock.module('@forge/api', { defaultExport: { asUser: () => transport }, namedExports: {
-    getAppContext: () => ({ environmentType: 'STAGING', installationAri: { installationId: 'fixture-installation' } }),
+    getAppContext: () => ({ environmentType, installationAri: { installationId: 'fixture-installation' } }),
     route: (parts, ...values) => parts.reduce((s, part, i) => s + (i ? encodeURIComponent(values[i - 1]) : '') + part, ''),
   } });
   mock.module('@forge/kvs', { namedExports: { kvs: {

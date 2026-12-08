@@ -28,6 +28,7 @@ import { assertViewedSource } from './investigation/viewed-source.mjs';
 import { createForgeRovoTrial } from './rovo/trial-forge.mjs';
 import { catalogueReceiptConfig, catalogueSearchSummary, isCatalogueReceiptTarget } from './a01/catalogue-receipt.mjs';
 import { createStagingIntelligence } from './benchmark/intelligence-staging.mjs';
+import { configuredModel } from './review-models.mjs';
 
 const Resolver = ResolverModule.default ?? ResolverModule;
 const resolver = new Resolver();
@@ -176,7 +177,8 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
     const issue = await gateway.readIssue(payload.issueKey);
     const profile = profileJiraChange(issue);
     const scoped = investigationScope(payload.issueKey, issue);
-    const model = process.env.DRIFTSIGNAL_DISCOVERY_MODEL?.trim();
+    // Model-assisted discovery runs in every environment unless it is turned off.
+    const model = configuredModel(process.env.DRIFTSIGNAL_DISCOVERY_MODEL);
     const appContext = getAppContext();
     const environmentType = appContext?.environmentType;
     const target = { environmentType, cloudId: context?.cloudId,
@@ -189,7 +191,7 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
     }
     const searchTrace = process.env.DRIFTSIGNAL_CATALOGUE_RECEIPT_TRACE === 'true' &&
       isCatalogueReceiptTarget(target) ? [] : null;
-    const assisted = Boolean(!receipt && model && !scoped && environmentType === 'STAGING');
+    const assisted = Boolean(!receipt && model && !scoped);
     const planImpacts = assisted && process.env.DRIFTSIGNAL_IMPACT_DISCOVERY === 'true';
     const traceImpact = planImpacts && volumeScope && issue.key === 'DSVOL-1' &&
       process.env.DRIFTSIGNAL_IMPACT_DISCOVERY_TRACE === 'true';
@@ -246,13 +248,13 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
         ...report,
         ...(searchSpace ? { searchSpace } : {}),
         ...(volumeScope ? { volumeCampaign: true } : {}),
-        documents: report.documents.map(document => ({
+        documents: await Promise.all(report.documents.map(async document => ({
           ...document,
-          ...(!receipt ? rovoTrial.flags({
+          ...(!receipt ? await rovoTrial.flags({
             issueKey: report.issueKey, pageId: document.pageId,
             jiraUpdated: report.jiraUpdated, pageVersion: document.contentEvidence?.pageVersion,
           }, { via: document.via, context, narrative }) : {}),
-        })),
+        }))),
       },
     };
   } catch {
