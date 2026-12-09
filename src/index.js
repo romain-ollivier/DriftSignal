@@ -29,6 +29,7 @@ import { createForgeRovoTrial } from './rovo/trial-forge.mjs';
 import { catalogueReceiptConfig, catalogueSearchSummary, isCatalogueReceiptTarget } from './a01/catalogue-receipt.mjs';
 import { createStagingIntelligence } from './benchmark/intelligence-staging.mjs';
 import { configuredModel } from './review-models.mjs';
+import { guardedForgeChat } from './model-guard-forge.mjs';
 
 const Resolver = ResolverModule.default ?? ResolverModule;
 const resolver = new Resolver();
@@ -191,7 +192,9 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
     }
     const searchTrace = process.env.DRIFTSIGNAL_CATALOGUE_RECEIPT_TRACE === 'true' &&
       isCatalogueReceiptTarget(target) ? [] : null;
-    const assisted = Boolean(!receipt && model && !scoped);
+    // Model calls are cached and budgeted per user, so an anonymous call stays unassisted.
+    const modelActor = typeof context?.accountId === 'string' && context.accountId ? context.accountId : null;
+    const assisted = Boolean(!receipt && model && !scoped && modelActor);
     const planImpacts = assisted && process.env.DRIFTSIGNAL_IMPACT_DISCOVERY === 'true';
     const traceImpact = planImpacts && volumeScope && issue.key === 'DSVOL-1' &&
       process.env.DRIFTSIGNAL_IMPACT_DISCOVERY_TRACE === 'true';
@@ -205,10 +208,7 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
       model,
       planImpacts,
       onDiagnostic: traceImpact ? details => { modelDiagnostic = details; } : undefined,
-      chat: async request => {
-        const { chat } = await import('@forge/llm');
-        return chat(request);
-      },
+      chat: guardedForgeChat({ actor: modelActor, purpose: 'discovery' }),
     }), { planImpacts, profile }) : null;
     const plan = narrative ? addNarrativeQueries(basePlan, narrative) : basePlan;
     const { report, retrieval } = await runInvestigation({

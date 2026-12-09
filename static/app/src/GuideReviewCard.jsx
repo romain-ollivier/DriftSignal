@@ -28,7 +28,9 @@ async function assessGuide(viewed, active) {
   if (!active() || saved) return { review: saved, saved: Boolean(saved) };
   const result = await request('suggestRovoTrialDraft', viewed);
   return { review: result.draft ? result : null, question: result.question,
-    error: result.unavailable ? 'The model could not complete the review. Try again.' : null };
+    error: result.reason === 'daily_limit'
+      ? 'The daily AI review limit for this site has been reached. Saved drafts and verification still work. Try again tomorrow.'
+      : result.unavailable ? 'The model could not complete the review. Try again.' : null };
 }
 
 export default function GuideReviewCard({ report, doc, onAccessUnverified }) {

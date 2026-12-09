@@ -6,6 +6,8 @@ import { catalogueSnapshot } from './catalogue-proof.mjs';
 import { loadInstallationKey } from './installation-key.mjs';
 import { resolveReviewConfig } from './review-config.mjs';
 import { configuredModel } from '../review-models.mjs';
+import { ModelBudgetExceeded } from '../model-guard.mjs';
+import { guardedForgeChat } from '../model-guard-forge.mjs';
 import {
   createRovoTrial, isProjectMode, isTrialTarget, trialActor,
   TrialDecisionConflict, TrialQuestionOnly, TrialSourceUnavailable,
@@ -67,10 +69,11 @@ function failure(error) {
   return { ok: false, message: 'The review could not be completed. Run a new review and try again.' };
 }
 
-async function checkModel() {
+async function checkModel(actor) {
   const model = reviewModel();
   if (!model) throw new Error('The review model is turned off.');
-  const { chat } = await import('@forge/llm');
+  // A connectivity check is never served from the cache, but it counts against the daily budget.
+  const chat = guardedForgeChat({ actor, purpose: 'model_check', cache: false });
   const started = performance.now();
   const response = await chat({
     model,
@@ -128,8 +131,18 @@ export function createForgeRovoTrial({ readSources, readCatalogue, readCatalogue
     define('suggestRovoTrialDraft', async (config, actor, { viewed }) => {
       const model = reviewModel();
       if (!model) return { unavailable: true };
+      let limited = false;
+      const guardedChat = guardedForgeChat({ actor, purpose: 'suggestion' });
+      const chat = async request => {
+        try {
+          return await guardedChat(request);
+        } catch (error) {
+          if (error instanceof ModelBudgetExceeded) limited = true;
+          throw error;
+        }
+      };
+      const withLimit = result => (limited && result?.unavailable ? { ...result, reason: 'daily_limit' } : result);
       const propose = async excerpts => {
-        const { chat } = await import('@forge/llm');
         if (process.env.DRIFTSIGNAL_AGATE_MODEL_TRACE !== '1' || config.issueKey !== 'DSSTG-7') {
           return proposeModelDraft(excerpts, { model, chat });
         }
@@ -160,11 +173,11 @@ export function createForgeRovoTrial({ readSources, readCatalogue, readCatalogue
           throw error;
         }
       };
-      if (config.issueKey !== 'DSVOL-12') return trial.suggest(config, actor, viewed, propose);
+      if (config.issueKey !== 'DSVOL-12') return withLimit(await trial.suggest(config, actor, viewed, propose));
       // The staging receipt needs the stage only, with no source, proposal or actor data.
       let outcome = 'request_failed';
       try {
-        return await trial.suggest(config, actor, viewed, propose, code => { outcome = code; });
+        return withLimit(await trial.suggest(config, actor, viewed, propose, code => { outcome = code; }));
       } finally {
         console.info('DriftSignal scoped cache diagnostic', outcome);
       }
@@ -184,10 +197,10 @@ export function createForgeRovoTrial({ readSources, readCatalogue, readCatalogue
       trial.recheck(config, actor, viewed, reviewedVersion));
     define('confirmRovoTrialPublication', (config, actor, { viewed, verificationToken }) =>
       trial.confirmPublication(config, actor, viewed, verificationToken));
-    define('checkRovoTrialModel', async (config, _actor, { viewed }) => {
+    define('checkRovoTrialModel', async (config, actor, { viewed }) => {
       await trial.currentEvidence(config, viewed);
       try {
-        return { available: true, ...await checkModel() };
+        return { available: true, ...await checkModel(actor) };
       } catch {
         return { available: false };
       }

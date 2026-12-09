@@ -5,7 +5,7 @@ import { createTenant } from './tenant.mjs';
 // The distribution link installs the production environment with no DriftSignal variables.
 test('A production installation reviews, saves and isolates a draft without configuration', async () => {
   const tenant = await createTenant('dispatch', { environmentType: 'PRODUCTION' });
-  const { scenario, title, records, models, searches } = tenant;
+  const { scenario, title, records, usage, models, searches } = tenant;
   assert.equal(Object.keys(process.env).some(name => name.startsWith('DRIFTSIGNAL_TRIAL_')), false);
 
   const started = await tenant.invoke('A', 'startInvestigation', { issueKey: scenario.key, reviewOnly: true });
@@ -47,4 +47,31 @@ test('A production installation reviews, saves and isolates a draft without conf
   assert.equal(other.ok, true);
   assert.equal(other.data.documents.some(item => item.pageId === doc.pageId), false);
   assert.equal(records.size, 2);
+
+  // Reopening the panel reuses A's model answers without spending the budget.
+  assert.deepEqual(models.filter(name => name === 'review_instruction'), ['review_instruction']);
+  const counter = [...usage.keys()].find(key => key.startsWith('driftsignal:model-calls:'));
+  const spent = usage.get(counter);
+  const calls = models.length;
+  const reopened = await tenant.invoke('A', 'startInvestigation', { issueKey: scenario.key, reviewOnly: true });
+  const again = reopened.data.documents.find(item => item.title === title);
+  const resuggested = await tenant.invoke('A', 'suggestRovoTrialDraft', {
+    viewed: { ...viewed, jiraUpdated: reopened.data.jiraUpdated, trialSelection: again.rovoTrialSelection },
+  });
+  assert.deepEqual(resuggested.data.draft, suggestion.data.draft);
+  assert.equal(models.length, calls);
+  assert.equal(usage.get(counter), spent);
+
+  // With the budget spent, an uncached suggestion reports the limit and discovery still answers.
+  process.env.DRIFTSIGNAL_DAILY_MODEL_CALLS = String(spent);
+  for (const key of [...usage.keys()]) if (key.startsWith('driftsignal:model-cache:')) usage.delete(key);
+  const limited = await tenant.invoke('A', 'suggestRovoTrialDraft', { viewed });
+  assert.equal(limited.ok, true);
+  assert.equal(limited.data.unavailable, true);
+  assert.equal(limited.data.reason, 'daily_limit');
+  const unassisted = await tenant.invoke('A', 'startInvestigation', { issueKey: scenario.key, reviewOnly: true });
+  assert.equal(unassisted.ok, true);
+  assert.equal(models.length, calls);
+  assert.equal(usage.get(counter), spent);
+  delete process.env.DRIFTSIGNAL_DAILY_MODEL_CALLS;
 });

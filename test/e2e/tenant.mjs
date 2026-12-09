@@ -50,6 +50,8 @@ export async function createTenant(caseName, { environmentType = 'STAGING' } = {
     });
   }
   const records = new Map();
+  // Model cache entries and daily counters, kept apart from review decisions.
+  const usage = new Map();
   const searches = [];
   const models = [];
   let version = 1;
@@ -101,8 +103,14 @@ export async function createTenant(caseName, { environmentType = 'STAGING' } = {
     route: (parts, ...values) => parts.reduce((s, part, i) => s + (i ? encodeURIComponent(values[i - 1]) : '') + part, ''),
   } });
   mock.module('@forge/kvs', { namedExports: { kvs: {
-    get: async key => records.get(key),
+    get: async key => (key.startsWith('driftsignal:model-') ? usage : records).get(key),
     async set(key, value, options) {
+      if (key.startsWith('driftsignal:model-')) {
+        assert.equal(options.keyPolicy, undefined);
+        assert.equal(options.ttl.unit, 'DAYS');
+        usage.set(key, structuredClone(value));
+        return;
+      }
       assert.equal(options.keyPolicy, 'FAIL_IF_EXISTS');
       if (records.has(key)) throw new Error('Duplicate record');
       records.set(key, structuredClone(value));
@@ -134,7 +142,7 @@ export async function createTenant(caseName, { environmentType = 'STAGING' } = {
   } } });
   const { handler, rovoTrialEvidence, rovoTrialDraft } = await import('../../src/index.js');
   return {
-    scenario, title, records, models, searches,
+    scenario, title, records, usage, models, searches,
     invoke: (actor, functionKey, payload) => account.run(actor, () => handler(
       { call: { functionKey, payload }, context: {} }, { principal: { accountId: actor } })),
     async rovo(actor, agent) {
