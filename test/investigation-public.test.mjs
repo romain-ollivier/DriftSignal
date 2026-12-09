@@ -57,7 +57,7 @@ test('No evidence from missing or empty body', () => {
 test('The investigation reports omitted search inputs without showing private planning details', () => {
   for (const omitted of ['omittedCqlQueries', 'omittedDirectLinks', 'omittedNarrativeTerms']) {
     const result = toPublicInvestigation({ profile, retrieval: retrieval([]),
-      plan: { status: 'READY', coverage: { [omitted]: 1 } }, scoped: false });
+      plan: { status: 'READY', coverage: { [omitted]: 1 } } });
     assert.equal(result.coverage.searchIncomplete, true);
     assert.equal(Object.hasOwn(result.coverage, omitted), false);
   }
@@ -84,13 +84,13 @@ test('Never leak failed, unread or unselected candidate IDs, URLs or titles', ()
   ]);
   const result = toPublicInvestigation({
     profile, plan: { status: 'READY' }, retrieval: raw,
-    authorizedPageEvidence: authorized, scoped: true,
+    authorizedPageEvidence: authorized,
   });
   assert.equal(result.documents.length, 1);
   assert.equal(result.documents[0].pageId, '9990003');
   assert.equal(result.documents[0].reviewStatus, 'NOT_ASSESSED');
   assert.equal(result.documents[0].contentEvidence.pageVersion, 2);
-  assert.equal(result.scope, 'CONTROLLED_DSBMK_CORPUS');
+  assert.equal(result.scope, 'STANDARD_USER_SEARCH');
   const serialized = JSON.stringify(result);
   for (const secret of ['9990001', '9990002', 'SECRET', 'UNREAD999', 'Restricted - SECRET', 'rawHits']) {
     assert.equal(serialized.includes(secret), false, secret);
@@ -112,7 +112,7 @@ test('Jira source quotations without literal value do not masquerade as evidence
   const response = toPublicInvestigation({
     profile: longQuote, plan: { status: 'READY' },
     retrieval: { ...retrieval([]), issueKey: 'X-1', execution: { status: 'COMPLETE_WITHIN_BUDGET' } },
-    authorizedPageEvidence: new Map(), scoped: false,
+    authorizedPageEvidence: new Map(),
   });
   assert.equal(response.jiraEvidence[0].quote, null);
   assert.equal(response.jiraEvidence[0].path, 'description.content[3]');
@@ -149,7 +149,7 @@ test('Read-only investigation shows literal deployment declarations and asks for
       profile: change,
       plan: { status: 'READY' },
       retrieval: { ...retrieval([]), issueKey: 'CASE-1' },
-      authorizedPageEvidence: new Map(), scoped: false,
+      authorizedPageEvidence: new Map(),
     });
     const deployment = view.jiraEvidence.find(s => s.family === 'deployment_state');
     assert.equal(deployment.value, value);

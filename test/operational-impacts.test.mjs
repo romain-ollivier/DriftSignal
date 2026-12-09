@@ -5,7 +5,8 @@ import { profileJiraChange } from '../src/discovery/change-profiler.mjs';
 import { planDiscoveryQueries } from '../src/discovery/query-planner.mjs';
 import { runInvestigation } from '../src/investigation/run-investigation.mjs';
 import { catalogueSnapshot } from '../src/rovo/catalogue-proof.mjs';
-import { createRovoTrial, trialConfig } from '../src/rovo/trial.mjs';
+import { createRovoTrial } from '../src/rovo/trial.mjs';
+import { trialConfig } from './helpers/trial-config.mjs';
 
 const site = 'https://fixture.atlassian.net';
 const service = 'cedar-reception';

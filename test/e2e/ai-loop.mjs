@@ -62,12 +62,12 @@ export async function exerciseAiLoop(t, caseName) {
   const impact = tab => tab.getByRole('region', { name: 'Documentation impact' });
   const inspect = tab => doc(tab).getByRole('button', { name: 'Inspect passages' }).click();
   if (viaCatalogue) {
-    // Both catalogue copies are readable. A site-wide query must surface the conflict.
-    delete process.env.DRIFTSIGNAL_TRIAL_SEARCH_SPACE;
+    // A second readable catalogue copy that links another guide must surface the conflict.
+    tenant.setSecondCatalogue(true);
     await start(a);
     await a.getByText('The catalogue links leave the applicable guide unclear.', { exact: false }).waitFor();
     assert.equal(await doc(a).count(), 0);
-    process.env.DRIFTSIGNAL_TRIAL_SEARCH_SPACE = 'DEMO';
+    tenant.setSecondCatalogue(false);
   }
   await a.reload();
   const review = a.getByRole('region', { name: 'Documentation review' });
@@ -88,13 +88,13 @@ export async function exerciseAiLoop(t, caseName) {
   assert.equal(tenant.records.size, 0);
   await start(a);
   await inspect(a);
-  assert.ok(tenant.searches.includes('type=page AND text ~ "' + alias + '" AND space = "DEMO"'));
-  await a.getByText('Confluence search space: DEMO.', { exact: false }).waitFor();
+  assert.ok(tenant.searches.includes('type=page AND text ~ "' + alias + '"'));
+  await a.getByText('Search and reads use your Atlassian permissions.', { exact: false }).waitFor();
 
   // The same Jira change under B's permissions cannot disclose the unread guide.
   const b = await openPanel('B');
   await start(b);
-  await b.getByText('Confluence search space: DEMO.', { exact: false }).waitFor();
+  await b.getByText('Search and reads use your Atlassian permissions.', { exact: false }).waitFor();
   assert.equal(await doc(b).count(), 0);
   await impact(b).getByText('Request evidence', { exact: true }).waitFor();
   assert.equal(await b.getByText(preserved, { exact: true }).count(), 0);

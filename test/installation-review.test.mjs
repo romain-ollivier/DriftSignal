@@ -4,8 +4,9 @@ import { INSTALLATION_KEY_RECORD, loadInstallationKey } from '../src/rovo/instal
 import { resolveReviewConfig } from '../src/rovo/review-config.mjs';
 import { DEFAULT_REVIEW_MODEL, configuredModel } from '../src/review-models.mjs';
 import {
-  createRovoTrial, installationReviewConfig, isProjectMode, trialConfig, TrialSourceUnavailable,
+  createRovoTrial, installationReviewConfig, isProjectMode, TrialSourceUnavailable,
 } from '../src/rovo/trial.mjs';
+import { trialConfig } from './helpers/trial-config.mjs';
 
 const production = { environmentType: 'PRODUCTION', installationAri: { installationId: 'judge-site' } };
 const staging = { environmentType: 'STAGING', installationAri: { installationId: 'staging-installation' } };
@@ -84,20 +85,15 @@ test('Production installations review every project without environment variable
   assert.equal(installationReviewConfig(production, {}, 'not-a-key'), null);
 });
 
-test('A configured staging trial keeps its fixed scope and an invalid one fails closed', async () => {
-  const loadKey = async () => assert.fail('A staging trial uses its configured secret.');
-  const env = { DRIFTSIGNAL_TRIAL_PROJECT: 'DSSTG', DRIFTSIGNAL_TRIAL_SECRET: secret };
-  const staged = await resolveReviewConfig({ appContext: staging, env, loadKey });
-  assert.deepEqual(staged, trialConfig(staging, env));
-  assert.equal(staged.projectKey, 'DSSTG');
-  assert.equal(staged.allProjects, undefined);
-  for (const invalid of [{ ...env, DRIFTSIGNAL_TRIAL_SECRET: 'short' }, { DRIFTSIGNAL_TRIAL_PROJECT: 'DSSTG' },
-    { ...env, DRIFTSIGNAL_TRIAL_PROJECT: 'DSBENCH' }]) {
-    assert.equal(await resolveReviewConfig({ appContext: staging, env: invalid, loadKey }), null);
+test('Every environment uses the installation-wide review and ignores old trial variables', async () => {
+  const env = { DRIFTSIGNAL_TRIAL_PROJECT: 'DSSTG', DRIFTSIGNAL_TRIAL_SECRET: secret, DRIFTSIGNAL_TRIAL_ISSUE: 'DSSTG-1' };
+  for (const appContext of [staging, production, { ...production, environmentType: 'DEVELOPMENT' }]) {
+    const config = await resolveReviewConfig({ appContext, env, loadKey: async () => key });
+    assert.equal(config.allProjects, true);
+    assert.equal(config.projectKey, undefined);
+    assert.equal(config.issueKey, undefined);
   }
-  // A staging installation without trial variables behaves like production.
-  const plain = await resolveReviewConfig({ appContext: staging, env: {}, loadKey: async () => key });
-  assert.equal(plain.allProjects, true);
+  assert.ok(trialConfig(staging, env), 'the test-only helper still builds fixed-scope configurations');
 });
 
 test('Review models default to a model supported through the judging period', () => {
@@ -152,7 +148,7 @@ test('An installation-wide review selects any project, then approves and verifie
   const config = installationReviewConfig(production, {}, key);
   const { trial, records, events, publish, body } = reviewFixture();
   const actor = 'account-a';
-  for (const outside of ['DSBENCH-6', 'not-a-key']) {
+  for (const outside of ['not-a-key', 'OPS']) {
     assert.throws(() => trial.issueSelection(config, actor, { ...viewed, issueKey: outside }), TrialSourceUnavailable);
   }
   const selection = { ...viewed, trialSelection: trial.issueSelection(config, actor, viewed) };

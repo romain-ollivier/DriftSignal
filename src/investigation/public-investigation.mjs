@@ -92,13 +92,13 @@ function publicJiraEvidence(profile, issue) {
  * The evidence map is populated after successful asUser reads.
  * Never provide raw candidate identities or bodies in the UI.
  */
-export function toPublicInvestigation({ profile, issue, plan, retrieval, authorizedPageEvidence, scoped, narrative, receipt }) {
+export function toPublicInvestigation({ profile, issue, plan, retrieval, authorizedPageEvidence, narrative }) {
   const safe = toPublicB1Retrieval(retrieval, plan);
   const evidence = authorizedPageEvidence ?? new Map();
   const readableDocs = safe.documents.filter(doc => evidence.has(doc.pageId));
   const jiraEvidence = publicJiraEvidence(profile, issue);
   const catalogueLinks = new Map();
-  if (narrative && !scoped) {
+  if (narrative) {
     for (const declaration of narrative.declarations) {
       jiraEvidence.push({
         family: 'narrative', role: 'declaration', value: 'Selected Jira declaration',
@@ -107,7 +107,7 @@ export function toPublicInvestigation({ profile, issue, plan, retrieval, authori
       });
     }
   }
-  if ((narrative || receipt) && !scoped) {
+  if (narrative) {
     const readableIds = new Set(readableDocs.map(doc => doc.pageId));
     for (const candidate of retrieval.candidates) {
       if (!readableIds.has(candidate.pageId)) continue;
@@ -127,19 +127,19 @@ export function toPublicInvestigation({ profile, issue, plan, retrieval, authori
   return {
     schemaVersion: '1.0',
     mode: 'READ_ONLY_INVESTIGATION',
-    engine: narrative && !scoped ? 'ASSISTED' : 'B1',
-    ...(narrative && !scoped ? { narrativeStatus: narrative.status } : {}),
+    engine: narrative ? 'ASSISTED' : 'B1',
+    ...(narrative ? { narrativeStatus: narrative.status } : {}),
     issueKey: safe.issueKey,
     jiraUpdated: profile?.sourceUpdated ?? null,
     inputQuality: profile?.dataQuality?.level ?? 'insufficient',
     planStatus: plan?.status ?? 'INSUFFICIENT_SEARCH_SIGNALS',
-    scope: scoped ? 'CONTROLLED_DSBMK_CORPUS' : 'STANDARD_USER_SEARCH',
+    scope: 'STANDARD_USER_SEARCH',
     status: safe.status,
     coverage: {
       ...safe.coverage,
       usableDocuments: readableDocs.length,
-      ...(narrative && !scoped && retrieval.coverage?.catalogueAmbiguous ? { catalogueAmbiguous: true } : {}),
-      ...(narrative && !scoped && retrieval.coverage?.catalogueIncomplete ? { catalogueIncomplete: true } : {}),
+      ...(narrative && retrieval.coverage?.catalogueAmbiguous ? { catalogueAmbiguous: true } : {}),
+      ...(narrative && retrieval.coverage?.catalogueIncomplete ? { catalogueIncomplete: true } : {}),
     },
     jiraEvidence,
     jiraUncertainties: profile?.context?.uncertainties ?? [],
@@ -154,7 +154,7 @@ export function toPublicInvestigation({ profile, issue, plan, retrieval, authori
           pageVersion: verified.pageVersion ?? null,
           quote: verified.quote ?? null,
           quoteType: verified.quoteType ?? 'none',
-          ...(narrative && !scoped && verified.passages ? {
+          ...(narrative && verified.passages ? {
             passages: verified.passages,
             passageCoverage: verified.passageCoverage,
             ...(verified.serviceMatch ? { serviceMatch: true } : {}),
@@ -163,6 +163,6 @@ export function toPublicInvestigation({ profile, issue, plan, retrieval, authori
         reviewStatus: 'NOT_ASSESSED',
       };
     }),
-    note: 'These documents were read with your Atlassian permissions. Review each source excerpt in context. Use the private review section to record a decision.',
+    note: 'These documents were read with your Atlassian permissions. Review each source excerpt in context. Each guide card shows the review decision for that guide.',
   };
 }

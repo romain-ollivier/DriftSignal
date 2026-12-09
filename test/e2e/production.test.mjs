@@ -6,7 +6,7 @@ import { createTenant } from './tenant.mjs';
 test('A production installation reviews, saves and isolates a draft without configuration', async () => {
   const tenant = await createTenant('dispatch', { environmentType: 'PRODUCTION' });
   const { scenario, title, records, usage, models, searches } = tenant;
-  assert.equal(Object.keys(process.env).some(name => name.startsWith('DRIFTSIGNAL_TRIAL_')), false);
+  assert.equal(Object.keys(process.env).some(name => name.startsWith('DRIFTSIGNAL_') && name !== 'DRIFTSIGNAL_BROWSER'), false);
 
   const started = await tenant.invoke('A', 'startInvestigation', { issueKey: scenario.key, reviewOnly: true });
   assert.equal(started.ok, true);
@@ -29,14 +29,15 @@ test('A production installation reviews, saves and isolates a draft without conf
   assert.equal(suggestion.ok, true);
   assert.equal(suggestion.data.draft.before, scenario.before);
   assert.equal(suggestion.data.draft.after, scenario.after);
-  // Only the installation key exists before the explicit approval.
-  assert.deepEqual([...records.keys()], ['driftsignal:review-seal:v1']);
+  // Nothing is recorded before the explicit approval, apart from the installation key.
+  assert.equal(records.size, 0);
+  assert.ok(usage.has('driftsignal:review-seal:v1'));
 
   const saved = await tenant.invoke('A', 'saveRovoTrialDraft', {
     viewed, confirmation: suggestion.data.confirmation, draft: suggestion.data.draft,
   });
   assert.equal(saved.ok, true);
-  assert.equal(records.size, 2);
+  assert.equal(records.size, 1);
   const loaded = await tenant.invoke('A', 'loadRovoTrialDraft', { viewed });
   assert.deepEqual(loaded.data.draft, suggestion.data.draft);
 
@@ -46,7 +47,7 @@ test('A production installation reviews, saves and isolates a draft without conf
   const other = await tenant.invoke('B', 'startInvestigation', { issueKey: scenario.key, reviewOnly: true });
   assert.equal(other.ok, true);
   assert.equal(other.data.documents.some(item => item.pageId === doc.pageId), false);
-  assert.equal(records.size, 2);
+  assert.equal(records.size, 1);
 
   // Reopening the panel reuses A's model answers without spending the budget.
   assert.deepEqual(models.filter(name => name === 'review_instruction'), ['review_instruction']);

@@ -33,9 +33,6 @@ jobs:
       - name: Run tests
         run: npm test
 
-      - name: Validate synthetic B0/B1 benchmark report
-        run: npm run benchmark:synthetic
-
       - name: Build Forge Custom UI
         run: npm run build
 

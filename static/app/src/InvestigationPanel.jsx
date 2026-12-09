@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { invoke, router } from '@forge/bridge';
-import PrivateReviewControls from './PrivateReviewControls.jsx';
 import DocumentationImpact from './DocumentationImpact.jsx';
 import RovoTrialControls from './RovoTrialControls.jsx';
 
@@ -107,7 +106,6 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
   }
 
   const assisted = report?.engine === 'ASSISTED';
-  const receipt = report?.catalogueReceipt;
   const needsSource = report && (report.coverage?.catalogueAmbiguous || report.coverage?.catalogueIncomplete ||
     report.coverage?.someReadsFailed || !report.documents.some(doc => doc.rovoTrial));
   const message = error || (sourceUnverified ? sourceFailure : '');
@@ -123,19 +121,11 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
     {message && <div className="message danger" role="alert">{message}</div>}
     {report && <>
       <div className="investigationMeta">
-        <span>Engine: <b>{receipt ? 'Staging catalogue receipt' : assisted ? 'Assisted discovery' : 'B1'}</b></span>
+        <span>Search: <b>{assisted ? 'Assisted discovery' : 'Structured signals'}</b></span>
         <span>Jira updated: <b>{report.jiraUpdated ?? 'not supplied'}</b></span>
         <span>Documents readable: <b>{report.documents.length}</b></span>
       </div>
-      {receipt && <p className="note">Read attempts: {receipt.attempts} / 10. Failed: {receipt.failedReads}.
-        {receipt.lastAttemptFailed && ' Last attempt: source unavailable.'}</p>}
-      <p className="note">
-        {report.scope === 'CONTROLLED_DSBMK_CORPUS'
-          ? 'Controlled DSBMK descendant scope (benchmark issue); this is not an unscoped discovery claim.'
-          : report.volumeCampaign ? 'Search limited to the 24 DSVOL campaign spaces and your Confluence permissions.'
-          : report.searchSpace ? 'Confluence search space: ' + report.searchSpace + '. Linked pages are checked with your permissions.'
-            : 'Standard search with the invoking user permissions.'}
-      </p>
+      <p className="note">Search and reads use your Atlassian permissions.</p>
       {assisted && ['unavailable', 'invalid_response'].includes(report.narrativeStatus) &&
         <p className="note">Model suggestions unavailable. Search used the structured Jira signals.</p>}
       {report.planStatus === 'INSUFFICIENT_SEARCH_SIGNALS' &&
@@ -157,7 +147,7 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
           </div>)}
 
       <h3 className="investigationHeading">2. Confluence candidate documents</h3>
-      {!receipt && needsSource &&
+      {needsSource &&
         <DocumentationImpact report={report} question={report.coverage?.catalogueAmbiguous
           ? 'The catalogue links leave the applicable guide unclear. Which published guide governs this change?'
           : 'Which published instruction applies to this change, and which Jira declaration supports keeping or correcting it?'} />}
@@ -184,12 +174,8 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
             </div>
             {focusedPage === doc.pageId && <div className="investigationDetail">
               <p className="note">Page version {doc.contentEvidence?.pageVersion ?? 'not supplied'}
-                {!receipt && !doc.contentEvidence?.passages && ' · ' + (excerptTypes[doc.contentEvidence?.quoteType] ?? 'Page preview only')}</p>
-              {doc.receiptCitation ? <>
-                <p className="note">Rank {index + 1} · Read slot {doc.receiptCitation.readSlot}
-                  {doc.receiptCitation.section.length > 0 && ' · ' + doc.receiptCitation.section.join(' › ')}</p>
-                <blockquote className="investigationQuote">{doc.receiptCitation.quote}</blockquote>
-              </> : doc.contentEvidence?.passages ? <SourcePassages evidence={doc.contentEvidence} />
+                {!doc.contentEvidence?.passages && ' · ' + (excerptTypes[doc.contentEvidence?.quoteType] ?? 'Page preview only')}</p>
+              {doc.contentEvidence?.passages ? <SourcePassages evidence={doc.contentEvidence} />
                 : doc.contentEvidence?.quote ? <blockquote className="investigationQuote">{doc.contentEvidence.quote}</blockquote>
                   : <p className="note">No readable source excerpt available. Open the page to verify its instructions.</p>}
               {doc.via && <>
@@ -198,12 +184,7 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
                 {doc.via.url && <button type="button" className="secondary"
                   onClick={() => router.open(doc.via.url)}>Open catalogue ↗</button>}
               </>}
-              {!assisted && !receipt && <p className="note">An endpoint mention may be historical, conditional, rollback-only or active. Human interpretation is required.</p>}
-              {!assisted && !receipt && <PrivateReviewControls key={issueKey + ':' + doc.pageId + ':' + report.clientRunId}
-                issueKey={report.issueKey} pageId={doc.pageId}
-                jiraUpdated={report.jiraUpdated}
-                pageVersion={doc.contentEvidence?.pageVersion ?? null}
-                onAccessUnverified={() => invalidateSourceEvidence(report.clientRunId)} />}
+              {!assisted && <p className="note">An endpoint mention may be historical, conditional, rollback-only or active. Human interpretation is required.</p>}
               {doc.rovoTrial && <RovoTrialControls key={issueKey + '/' + doc.pageId + '/' + report.clientRunId}
                 viewed={{ issueKey: report.issueKey, pageId: doc.pageId,
                   jiraUpdated: report.jiraUpdated, pageVersion: doc.contentEvidence?.pageVersion,
@@ -219,10 +200,6 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
       {(report.coverage?.partial || report.coverage?.searchIncomplete ||
         report.coverage?.readBudgetTruncated || report.coverage?.someReadsFailed) &&
         <p className="note">Coverage is partial or uncertain. Missing documents cannot be declared safe, irrelevant, or resolved.</p>}
-      {!assisted && !receipt && <div className="investigationBoundary">
-        <strong>3. Human review · private decisions only</strong>
-        <p className="note">Your private human judgments may be saved through Forge storage. No automatic drift verdict, Confluence edit, source recheck or verified closure is enabled.</p>
-      </div>}
       <p className="note">{report.note}</p>
     </>}
   </section>;

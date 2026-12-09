@@ -9,9 +9,10 @@ import { findCatalogueLink, inspectCatalogue } from '../src/discovery/catalogue-
 import { catalogueSnapshot } from '../src/rovo/catalogue-proof.mjs';
 import { proposeModelDraft } from '../src/rovo/model-draft.mjs';
 import {
-  createRovoTrial, isTrialTarget, trialActor, trialConfig,
+  createRovoTrial, isTrialTarget, trialActor,
   TrialDecisionConflict, TrialQuestionOnly, TrialSourceUnavailable,
 } from '../src/rovo/trial.mjs';
+import { trialConfig } from './helpers/trial-config.mjs';
 
 const viewed = {
   issueKey: 'STAGING-1', pageId: '42', jiraUpdated: '2026-11-23T00:00:00Z', pageVersion: 7,
@@ -181,7 +182,7 @@ function dispatchFixture({ description, pageBody } = {}) {
   return { ...setup({ description: jira, pageBody: guide }), jira, guide, recommendation };
 }
 
-test('Rovo trial is restricted to staging, an explicit synthetic pair and a trusted actor', () => {
+test('The test configuration is limited to an explicit pair, and the actor comes from the trusted context', () => {
   assert.equal(isTrialTarget(config, viewed), true);
   assert.equal(isTrialTarget(config, { ...viewed, pageId: '43' }), false);
   assert.equal(trialConfig({ ...app, environmentType: 'PRODUCTION' }, env), null);

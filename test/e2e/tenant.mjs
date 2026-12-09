@@ -41,16 +41,9 @@ export async function createTenant(caseName, { environmentType = 'STAGING' } = {
   const recommendation = { jiraQuote, before, after };
   // This process only imports src/index.js after substituting the external SDKs.
   for (const key of Object.keys(process.env)) if (key.startsWith('DRIFTSIGNAL_') && key !== 'DRIFTSIGNAL_BROWSER') delete process.env[key];
-  // A production installation from the distribution link runs with no DriftSignal variables.
-  if (environmentType === 'STAGING') {
-    Object.assign(process.env, {
-      DRIFTSIGNAL_DISCOVERY_MODEL: 'fixture', DRIFTSIGNAL_TRIAL_MODEL: 'fixture',
-      DRIFTSIGNAL_TRIAL_PROJECT: 'TRIAL', DRIFTSIGNAL_TRIAL_SEARCH_SPACE: 'DEMO',
-      DRIFTSIGNAL_TRIAL_SECRET: Buffer.alloc(32, 17).toString('base64url'),
-    });
-  }
+  // Every environment runs without DriftSignal variables, as the distribution link installs it.
   const records = new Map();
-  // Model cache entries and daily counters, kept apart from review decisions.
+  // Model cache entries, daily counters and the installation key, kept apart from review decisions.
   const usage = new Map();
   const searches = [];
   const models = [];
@@ -59,6 +52,7 @@ export async function createTenant(caseName, { environmentType = 'STAGING' } = {
   let delivery;
   let modelDecision = 'replace';
   let secondGuide = false;
+  let secondCatalogue = false;
   const ticketId = '101';
   const issue = { id: ticketId, self: origin + '/rest/api/3/issue/' + ticketId, key: scenario.key,
     fields: { summary: ticket.summary, description: { version: 1, type: 'doc',
@@ -76,11 +70,11 @@ export async function createTenant(caseName, { environmentType = 'STAGING' } = {
       if (url.pathname === '/wiki/rest/api/search') {
         const cql = url.searchParams.get('cql');
         searches.push(cql);
-        const match = /^type=page AND text ~ "([^"]+)"(?: AND space = "(DEMO)")?$/.exec(cql);
+        const match = /^type=page AND text ~ "([^"]+)"$/.exec(cql);
         // Ordinary guides are indexed by the Jira service. The Agate guide is reachable only by its catalogue.
         const service = ticket.description[0].slice('Service: '.length);
         const indexed = match && [service, alias].includes(match[1]);
-        const ids = !indexed ? [] : !viaCatalogue ? secondGuide ? ['52', '54'] : ['52'] : match[2] ? ['51'] : ['51', '61'];
+        const ids = !indexed ? [] : !viaCatalogue ? secondGuide ? ['52', '54'] : ['52'] : secondCatalogue ? ['51', '61'] : ['51'];
         return Response.json({ _links: { base: origin }, results: ids.map(id =>
           ({ content: { id, title: viaCatalogue ? catalogue.title : title } })) });
       }
@@ -103,8 +97,14 @@ export async function createTenant(caseName, { environmentType = 'STAGING' } = {
     route: (parts, ...values) => parts.reduce((s, part, i) => s + (i ? encodeURIComponent(values[i - 1]) : '') + part, ''),
   } });
   mock.module('@forge/kvs', { namedExports: { kvs: {
-    get: async key => (key.startsWith('driftsignal:model-') ? usage : records).get(key),
+    get: async key => (key.startsWith('driftsignal:model-') || key.startsWith('driftsignal:review-seal:') ? usage : records).get(key),
     async set(key, value, options) {
+      if (key.startsWith('driftsignal:review-seal:')) {
+        assert.equal(options.keyPolicy, 'FAIL_IF_EXISTS');
+        if (usage.has(key)) throw new Error('Duplicate record');
+        usage.set(key, value);
+        return;
+      }
       if (key.startsWith('driftsignal:model-')) {
         assert.equal(options.keyPolicy, undefined);
         assert.equal(options.ttl.unit, 'DAYS');
@@ -164,6 +164,7 @@ export async function createTenant(caseName, { environmentType = 'STAGING' } = {
         content: description.map(text => ({ type: 'paragraph', content: [{ type: 'text', text }] })) };
     },
     enableSecondGuide() { secondGuide = true; },
+    setSecondCatalogue(value) { secondCatalogue = value; },
     publish(replacement, retainEvidence) {
       body = guide.body.replace(before, replacement);
       if (!retainEvidence) body = body.replace(preserved, '');
