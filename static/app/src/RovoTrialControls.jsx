@@ -214,7 +214,7 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
       {showModelCheck && <button type="button" className="secondary" disabled={locked}
         onClick={() => {
           setSaved(null);
-          run('suggestRovoTrialDraft', {}, result => {
+          run('suggestRovoTrialDraft', { retry: true }, result => {
             if (result.reason === 'daily_limit') setError('The daily AI review limit for this site has been reached. Try again tomorrow or open Rovo.');
             else if (result.unavailable) setError('The Forge model could not return a review. Try again or open Rovo.');
             else if (result.question) setQuestion(result.question);

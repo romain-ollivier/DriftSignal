@@ -15,11 +15,11 @@ async function forgeChat(request) {
  * Forge LLM chat for one actor and purpose, behind the response cache and
  * the daily call budget. Logs carry counts only, never source text.
  */
-export function guardedForgeChat({ actor, purpose, cache = true }) {
+export function guardedForgeChat({ actor, purpose, cache = true, refresh = false }) {
   const guard = createModelGuard({
     storage,
     limit: dailyModelLimit(process.env.DRIFTSIGNAL_DAILY_MODEL_CALLS),
     log: details => console.info('DriftSignal model usage', JSON.stringify(details)),
   });
-  return guard.wrap(forgeChat, { actor, purpose, cache });
+  return guard.wrap(forgeChat, { actor, purpose, cache, refresh });
 }

@@ -138,3 +138,18 @@ test('The daily limit setting accepts whole numbers only and a model call needs 
   const guard = createModelGuard({ storage: memory() });
   assert.throws(() => guard.wrap(async () => ({}), { actor: '', purpose: 'suggestion' }));
 });
+
+test('An explicit retry asks the model again, counts against the budget and refreshes the cache', async () => {
+  const storage = memory();
+  const llm = model();
+  const guard = createModelGuard({ storage, limit: 3, now: () => day });
+  const automatic = guard.wrap(llm.chat, { actor: 'account-a', purpose: 'suggestion' });
+  const retry = guard.wrap(llm.chat, { actor: 'account-a', purpose: 'suggestion', refresh: true });
+  assert.equal((await automatic(request('evidence'))).choices[0].message.content, 'answer 1');
+  assert.equal((await retry(request('evidence'))).choices[0].message.content, 'answer 2');
+  assert.equal((await automatic(request('evidence'))).choices[0].message.content, 'answer 2');
+  assert.equal(storage.records.get(MODEL_CALLS_PREFIX + '2026-12-09'), 2);
+  await retry(request('evidence'));
+  await assert.rejects(retry(request('evidence')), ModelBudgetExceeded);
+  assert.equal((await automatic(request('evidence'))).choices[0].message.content, 'answer 3');
+});

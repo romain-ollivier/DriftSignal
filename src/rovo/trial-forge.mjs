@@ -128,11 +128,12 @@ export function createForgeRovoTrial({ readSources, readCatalogue, readCatalogue
       trial.checkAlignment(config, actor, viewed));
     define('confirmRovoTrialAlignment', (config, actor, { viewed, confirmation }) =>
       trial.confirmAlignment(config, actor, viewed, confirmation));
-    define('suggestRovoTrialDraft', async (config, actor, { viewed }) => {
+    // The panel's automatic review reuses cached answers; an explicit retry asks the model again.
+    define('suggestRovoTrialDraft', async (config, actor, { viewed, retry }) => {
       const model = reviewModel();
       if (!model) return { unavailable: true };
       let limited = false;
-      const guardedChat = guardedForgeChat({ actor, purpose: 'suggestion' });
+      const guardedChat = guardedForgeChat({ actor, purpose: 'suggestion', refresh: retry === true });
       const chat = async request => {
         try {
           return await guardedChat(request);

@@ -51,12 +51,16 @@ export function createModelGuard({ storage, limit = DEFAULT_DAILY_MODEL_CALLS, n
   }
 
   return {
-    wrap(chat, { actor, purpose, cache = true }) {
+    /**
+     * `cache: false` never reads or writes the cache. `refresh: true` is an
+     * explicit user retry: it skips the cached answer and stores the new one.
+     */
+    wrap(chat, { actor, purpose, cache = true, refresh = false }) {
       if (typeof actor !== 'string' || !actor) throw new Error('A model call needs an authenticated actor.');
       return async request => {
         const key = MODEL_CACHE_PREFIX + createHash('sha256')
           .update(JSON.stringify({ actor, request })).digest('hex');
-        if (cache) {
+        if (cache && !refresh) {
           let hit;
           try {
             hit = await storage.get(key);
