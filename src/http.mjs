@@ -1,9 +1,12 @@
 export async function requireOk(response, product) {
   if (!response.ok) {
-    if (response.status === 401 || response.status === 403) {
-      throw new Error(`${product}: accès refusé (${response.status}). Vérifie les droits utilisateur, les scopes et l'installation de DriftSignal sur les deux produits.`);
-    }
-    throw new Error(`${product}: API HTTP ${response.status}. Consulte les logs Forge.`);
+    const status = response.status;
+    const message = status === 401 || status === 403
+      ? `${product}: access denied (${status}). Check the user's permissions, the app scopes and that DriftSignal is installed on both products.`
+      : `${product}: HTTP ${status}. See the Forge logs.`;
+    const error = new Error(message);
+    error.status = status;
+    throw error;
   }
   return response.json();
 }

@@ -63,7 +63,7 @@ export function parseChange(text) {
     endpointEvidence: endpoints.length === 1 ? endpoints[0].evidence : null,
     structured: service.length === 1 && endpoints.length === 1,
     ambiguity: service.length !== 1 || endpoints.length !== 1
-      ? 'Le ticket doit contenir exactement une ligne « Service: ... » et une valeur « New endpoint: /... ».'
+      ? 'The ticket must contain exactly one "Service: ..." line and one "New endpoint: /..." value.'
       : null,
   };
 }
@@ -78,26 +78,6 @@ export function parseRunbook(text) {
     endpointEvidence: endpoint.length === 1 ? endpoint[0].evidence : null,
     ambiguous: service.length !== 1 || endpoint.length !== 1,
   };
-}
-
-export function compareClaims(change, runbook) {
-  if (!change?.structured) return { status: 'UNSUPPORTED_CHANGE' };
-  if (change.serviceId !== runbook?.serviceId) return { status: 'NOT_RELATED' };
-  if (runbook.ambiguous) return { status: 'REVIEW_REQUIRED', reason: 'Le runbook contient zéro ou plusieurs lignes Service/Endpoint.' };
-  if (change.endpoint === runbook.endpoint) return { status: 'IN_SYNC' };
-  return {
-    status: 'SOURCE_CONFLICT',
-    reason: 'Les sources indiquent des endpoints différents pour le même service.',
-    previous: runbook.endpoint,
-    proposed: change.endpoint,
-  };
-}
-
-/** CQL query uses a *single sanitized search token*; exact linkage is checked later. */
-export function searchToken(serviceId) {
-  const tokens = String(serviceId ?? '').toLowerCase().split(/[^a-z0-9]+/).filter((x) => x.length >= 4);
-  const token = tokens.sort((a, b) => b.length - a.length)[0] ?? '';
-  return /^[a-z0-9]{4,48}$/.test(token) ? token : null;
 }
 
 export function validIssueKey(value) {

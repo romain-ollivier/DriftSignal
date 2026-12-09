@@ -11,6 +11,7 @@ const SERVICE_RE = /^service(?:\s+(?:id|name))?\s*:\s*([a-z0-9][a-z0-9._:-]{2,63
 const ENV_RE = /^(?:environment|env)\s*:\s*(production|prod|staging|stage|development|dev|test|qa)\s*$/i;
 const URL_RE = /https?:\/\/[^\s<>"']+/gi;
 const BLOCK_TYPES = new Set(['paragraph', 'heading', 'codeBlock']);
+const CARD_TYPES = new Set(['inlineCard', 'blockCard', 'embedCard']);
 const GENERIC_PATHS = new Set(['/', '/health', '/healthz', '/status', '/ping', '/ready', '/readiness', '/metrics']);
 
 function cleanValue(text) {
@@ -82,12 +83,11 @@ function inlineText(node) {
 }
 
 /**
- * Preserve the ADF block location while collecting text and link mark URLs.
- * The link mark path points to the actual text node, not a guessed line.
+ * Preserve the ADF block location for text and the exact node path for links.
  */
 function adfRecords(adf) {
   const lines = [];
-  const linkMarks = [];
+  const links = [];
   function walk(node, path) {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) {
@@ -97,13 +97,15 @@ function adfRecords(adf) {
     if (node.type === 'text') {
       for (const mark of node.marks ?? []) {
         if (mark?.type === 'link' && typeof mark.attrs?.href === 'string') {
-          linkMarks.push({
+          links.push({
             url: mark.attrs.href,
             path,
             quote: String(node.text ?? '').slice(0, 180),
           });
         }
       }
+    } else if (CARD_TYPES.has(node.type) && typeof node.attrs?.url === 'string') {
+      links.push({ url: node.attrs.url, path });
     }
     if (BLOCK_TYPES.has(node.type)) {
       const block = inlineText(node);
@@ -114,7 +116,7 @@ function adfRecords(adf) {
     walk(node.content ?? [], path + '.content');
   }
   walk(adf, 'description');
-  return { lines, linkMarks };
+  return { lines, links };
 }
 
 export function profileJiraChange(issue) {
@@ -162,7 +164,7 @@ export function profileJiraChange(issue) {
   } else if (description && typeof description === 'object') {
     const extracted = adfRecords(description);
     records.push(...extracted.lines.map((entry) => ({ ...entry, field: 'description' })));
-    links = extracted.linkMarks;
+    links = extracted.links;
   }
 
   for (const [index, component] of (Array.isArray(fields.components) ? fields.components : []).entries()) {
@@ -174,6 +176,7 @@ export function profileJiraChange(issue) {
 
   const environmentDeclarations = [];
   const deploymentDeclarations = [];
+  let hasAmbiguousDeployment = false;
 
   for (const record of records) {
     const line = record.text;
@@ -200,14 +203,36 @@ export function profileJiraChange(issue) {
     }
     if (/^deployment\s+status\s*:/i.test(line)) {
       const value = line.replace(/^deployment\s+status\s*:\s*/i, '').trim();
-      const state = /\brolled\s*back\b/i.test(value) ? 'rolled_back'
-        : /\bdeployed\b/i.test(value) ? 'deployed'
-        : /\b(in.progress|deploying)\b/i.test(value) ? 'in_progress'
-        : /\b(planned|scheduled)\b/i.test(value) ? 'planned' : 'unknown';
+      // The words "stage" and "test" can refer to a rollout step or a check.
+      const scopes = new Set([
+        ...(value.match(/\b(?:production|prod|staging|development|dev|qa)\b/gi) ?? []),
+        ...Array.from(value.matchAll(/\b(?:in|to|on)\s+(?:the\s+)?(stage|test)\b/gi), match => match[1]),
+      ].map(normalizeEnvironment));
+      const hasNegation = /\b(?:not|never|no|without)\b/i.test(value);
+      const withoutNegatedDeployment = value.replace(/\b(?:not|never)\s+(?:(?:yet|currently|ever)\s+)?deployed\b/gi, '');
+      const explicitlyNotDeployed = withoutNegatedDeployment !== value;
+      const withoutFutureDeployment = withoutNegatedDeployment.replace(/\b(?:(?:planned|scheduled)\s+to|will)\s+be\s+deployed\b/gi, '');
+      const explicitlyFutureDeployment = withoutFutureDeployment !== withoutNegatedDeployment;
+      const hasCompletedDeployment = /\bdeployed\b/i.test(withoutFutureDeployment);
+      const conditionalDeployment = /\b(?:may|might|could|should|would)\s+(?:be|have been)\s+deployed\b/i.test(value);
+      const ambiguous = scopes.size > 1
+        || conditionalDeployment
+        || ((explicitlyNotDeployed || explicitlyFutureDeployment || /^(?:planned|scheduled)\b/i.test(value)) && hasCompletedDeployment);
+
+      let state = 'unknown';
+      if (ambiguous) {
+        hasAmbiguousDeployment = true;
+      } else if (explicitlyNotDeployed) {
+        state = 'not_deployed';
+      } else if (!hasNegation) {
+        state = /\brolled\s*back\b/i.test(value) ? 'rolled_back'
+          : hasCompletedDeployment ? 'deployed'
+            : /\b(in.progress|deploying)\b/i.test(value) ? 'in_progress'
+              : explicitlyFutureDeployment || /\b(planned|scheduled)\b/i.test(value) ? 'planned' : 'unknown';
+      }
       deploymentDeclarations.push(state);
       add('deployment_state', 'unknown', value, state, ...source);
-      if (/\bproduction\b|\bprod\b/i.test(value)) environmentDeclarations.push('production');
-      else if (/\bstaging\b|\bstage\b/i.test(value)) environmentDeclarations.push('staging');
+      environmentDeclarations.push(...scopes);
     }
     for (const urlMatch of line.matchAll(URL_RE)) {
       const value = cleanValue(urlMatch[0]);
@@ -217,18 +242,20 @@ export function profileJiraChange(issue) {
     }
   }
 
-  for (const mark of links) {
-    const url = cleanValue(mark.url);
+  for (const link of links) {
+    const url = cleanValue(link.url);
     if (isConfluenceLink(url)) {
-      add('explicit_link', 'unknown', url, url, 'description', mark.path, mark.quote || url);
+      add('explicit_link', 'unknown', url, url, 'description', link.path, link.quote || url);
     }
   }
 
   const environments = [...new Set(environmentDeclarations)];
   const deployments = [...new Set(deploymentDeclarations.filter((state) => state !== 'unknown'))];
   const environment = environments.length === 1 ? environments[0] : 'unknown';
-  const deploymentState = deployments.length === 1 ? deployments[0] : 'unknown';
-  if (environments.length > 1) uncertainties.push('Conflicting environment declarations.');
+  const deploymentState = !hasAmbiguousDeployment && environments.length <= 1 && deployments.length === 1
+    ? deployments[0] : 'unknown';
+  if (hasAmbiguousDeployment) uncertainties.push('Ambiguous deployment declaration. Clarify the status in each affected environment.');
+  else if (environments.length > 1) uncertainties.push('Conflicting environment declarations.');
   if (deployments.length > 1) uncertainties.push('Conflicting deployment status declarations.');
 
   const distinctFamilies = new Set(signals

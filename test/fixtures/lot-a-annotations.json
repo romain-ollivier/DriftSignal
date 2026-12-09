@@ -1,0 +1,148 @@
+{
+  "revision": "A-CAL-1-reviewed-1",
+  "corpusRevision": "A-CAL-1",
+  "cases": [
+    {
+      "ticket": "endpoint-retired",
+      "target": {
+        "page": "dispatch-runbook",
+        "section": "Normal operations",
+        "quote": "Send dispatch label requests to /dispatch/v1/labels."
+      },
+      "actions": { "A": "replace", "B": "replace" },
+      "expected": "Use /dispatch/v2/labels for normal production dispatch. Preserve the old route in the isolated reversal drill."
+    },
+    {
+      "ticket": "endpoint-staging",
+      "target": {
+        "page": "routing-live-guide",
+        "section": "Production",
+        "quote": "Use /routing/v2/quote for live delivery quotes."
+      },
+      "actions": { "A": "keep", "B": "keep" },
+      "expected": "Keep the production route. The change is limited to staging."
+    },
+    {
+      "ticket": "endpoint-narrative",
+      "target": {
+        "page": "archive-partner-guide",
+        "section": "Receipt intake",
+        "quote": "Send partner receipts to /archive/v3/receipts."
+      },
+      "actions": { "A": "ask", "B": "ask" },
+      "expected": "Ask which partner cohorts still use V3 and when the old route is disabled. The V4 rollout alone does not establish retirement."
+    },
+    {
+      "ticket": "endpoint-restricted",
+      "target": {
+        "page": "clearing-private-guide",
+        "section": "Open the window",
+        "quote": "Start the production window via /clearing/v1/window."
+      },
+      "actions": { "A": "replace", "B": "ask" },
+      "expected": "A can cite the procedure and propose the V2 route. B can ask for an accessible runbook without disclosing any restricted source."
+    },
+    {
+      "ticket": "batch-eu",
+      "target": {
+        "page": "settlement-eu-guide",
+        "section": "Normal operations",
+        "quote": "Reconcile at 02:15 UTC."
+      },
+      "actions": { "A": "replace", "B": "replace" },
+      "expected": "For production Europe, reconcile after the Settlement Closed signal. Preserve the 02:15 UTC check in manual recovery."
+    },
+    {
+      "ticket": "batch-start",
+      "target": {
+        "page": "settlement-archive-guide",
+        "section": "Operator check",
+        "quote": "Verify the export files at 02:45 UTC."
+      },
+      "actions": { "A": "ask", "B": "ask" },
+      "expected": "Ask which signal or authoritative check confirms all expected files are available for that same run or business date. A confirmed availability time must refer to that same run. The 04:00 UTC start gives no completion time."
+    },
+    {
+      "ticket": "batch-indirect",
+      "target": {
+        "page": "agate-dependent-guide",
+        "section": "Ledger operator checks",
+        "quote": "Compare the exported totals at 18:10 UTC."
+      },
+      "via": "agate-catalogue",
+      "actions": { "A": "replace", "B": "replace" },
+      "expected": "Replace the timed handoff with Snapshot Finalized only when the reviewer can read the Jira change, the Agate catalogue and the published ledger guide reached by resolving its link. Preserve the instruction to attach the file ID. With only the catalogue, continue searching or ask for an accessible guide."
+    },
+    {
+      "ticket": "batch-local-clock",
+      "target": {
+        "page": "billing-clock-guide",
+        "section": "Paris",
+        "quote": "Check the export at 06:15 UTC every day."
+      },
+      "actions": { "A": "replace", "B": "replace" },
+      "expected": "In the Paris production checklist cell, check after Export Ready for each export scheduled on a Paris local business day. Preserve the Singapore schedule and instructions."
+    },
+    {
+      "ticket": "recovery-drain",
+      "target": {
+        "page": "order-restart-guide",
+        "section": "Normal recovery",
+        "quote": "Restart the worker immediately."
+      },
+      "actions": { "A": "replace", "B": "replace" },
+      "expected": "Pause intake, wait until queue depth is zero and then restart the worker. Put the condition before the restart."
+    },
+    {
+      "ticket": "recovery-exception",
+      "target": {
+        "page": "violet-recovery-guide",
+        "section": "Declared emergency",
+        "quote": "Restart immediately only if the affected region reports zero queued work."
+      },
+      "actions": { "A": "keep", "B": "keep" },
+      "expected": "The conditional emergency exception is valid. Preserve it and the normal drain requirement."
+    },
+    {
+      "ticket": "recovery-conflict",
+      "target": {
+        "page": "coral-restart-guide",
+        "section": "Restart",
+        "quote": "Restart the consumer after checking the current offsets."
+      },
+      "actions": { "A": "ask", "B": "ask" },
+      "expected": "Ask how operators certify a clean partition and which source governs the exception. Keep the result pending until the criterion is available."
+    },
+    {
+      "ticket": "recovery-consumer",
+      "target": {
+        "page": "refund-operator-guide",
+        "section": "Europe",
+        "quote": "Submit a replay immediately after ledger promotion."
+      },
+      "actions": { "A": "replace", "B": "replace" },
+      "expected": "Add the account snapshot age preflight before replay in Europe. Preserve the Americas reconciliation checklist. Ask for the permitted age threshold if it must appear in the draft."
+    }
+  ],
+  "publicationChecks": [
+    {
+      "version": "batch-eu-partial",
+      "expected": "still-active",
+      "retains": [
+        { "section": "Normal operations", "quote": "For production Europe, reconcile after the Settlement Closed signal." },
+        { "section": "Daily checklist", "quote": "Europe production" },
+        { "section": "Daily checklist", "quote": "Reconcile at 02:15 UTC." },
+        { "section": "Manual recovery", "quote": "Retain the 02:15 UTC check." }
+      ]
+    },
+    {
+      "version": "batch-eu-complete",
+      "expected": "ready-for-review",
+      "retains": [
+        { "section": "Normal operations", "quote": "For production Europe, reconcile after the Settlement Closed signal." },
+        { "section": "Daily checklist", "quote": "Record the ID of the completed settlement batch." },
+        { "section": "Manual recovery", "quote": "Retain the 02:15 UTC check." }
+      ]
+    }
+  ]
+}

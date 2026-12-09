@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/**']
   pull_request:
-    branches: [main]
+    branches: [main, 'feature/**']
   workflow_dispatch:
 
 permissions:
@@ -33,8 +33,8 @@ jobs:
       - name: Run tests
         run: npm test
 
-      - name: Validate synthetic B0/B1 benchmark report
-        run: npm run benchmark:synthetic
-
       - name: Build Forge Custom UI
         run: npm run build
+
+      - name: Exercise the AI review loop in Chrome
+        run: npm run test:e2e:ai

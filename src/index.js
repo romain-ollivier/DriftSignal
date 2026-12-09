@@ -1,22 +1,22 @@
 import ResolverModule from '@forge/resolver';
 import api, { route } from '@forge/api';
-import { scanDrift } from './scan.mjs';
 import { requireOk } from './http.mjs';
-import { validPageId } from './core.mjs';
-import { runB0Diagnostic } from './discovery/b0-diagnostic.mjs';
-import { toPublicB0Report } from './discovery/public-report.mjs';
 import { validIssueKey } from './core.mjs';
 import { profileJiraChange } from './discovery/change-profiler.mjs';
 import { planDiscoveryQueries } from './discovery/query-planner.mjs';
-import { runB1Retrieval } from './discovery/retrieval-b1.mjs';
-import { toPublicB1Retrieval } from './discovery/public-retrieval-b1.mjs';
-import { cqlFromIntent, normalizeCqlResponse, resolveDirectPage } from './discovery/confluence-cql.mjs';
-import { LIVE_BENCHMARK, isBenchmarkIssueKey, scopedBenchmarkCql } from './benchmark/live-scope.mjs';
-import { toPublicLiveBenchmark } from './benchmark/public-live-report.mjs';
+import { addNarrativeQueries, profileNarrative } from './discovery/narrative-profile.mjs';
+import { createNarrativeProposer } from './discovery/narrative-forge.mjs';
+import { inspectCatalogue } from './discovery/catalogue-link.mjs';
+import { createB1Gateway } from './discovery/confluence-gateway.mjs';
+import { runInvestigation } from './investigation/run-investigation.mjs';
+import { ticketDecision } from './investigation/ticket-decision.mjs';
+import { readAuthorizedReviewSources } from './investigation/authorize-review-source.mjs';
+import { createForgeReview } from './review/forge.mjs';
+import { configuredModel } from './review-models.mjs';
+import { guardedForgeChat } from './model-guard-forge.mjs';
 
 const Resolver = ResolverModule.default ?? ResolverModule;
 const resolver = new Resolver();
-
 
 const gateway = {
   async readIssue(key) {
@@ -26,26 +26,12 @@ const gateway = {
     );
     return requireOk(response, 'Jira');
   },
-  async searchPages(token, options = {}) {
-    const baseCql = `type=page AND text ~ "${token}"`;
-    const cql = options.scoped === true ? scopedBenchmarkCql(baseCql) : baseCql;
+  async readCatalogueAdf(id) {
     const response = await api.asUser().requestConfluence(
-      route`/wiki/rest/api/search?cql=${cql}&limit=20`,
+      route`/wiki/api/v2/pages/${id}?body-format=atlas_doc_format`,
       { headers: { Accept: 'application/json' } },
     );
-    const data = await requireOk(response, 'Confluence Search');
-    let origin = '';
-    try {
-      const base = new URL(data?._links?.base);
-      if (base.protocol === 'https:' && base.hostname.endsWith('.atlassian.net')) origin = base.origin;
-    } catch { /* source links remain optional */ }
-    return (data.results ?? []).map((item) => ({
-      id: String(item.content?.id ?? item.id ?? ''),
-      title: item.content?.title ?? item.title ?? '',
-      url: origin && validPageId(item.content?.id ?? item.id)
-        ? `${origin}/wiki/pages/viewpage.action?pageId=${encodeURIComponent(item.content?.id ?? item.id)}`
-        : null,
-    }));
+    return requireOk(response, 'Confluence catalogue representation');
   },
   async readPage(id) {
     const response = await api.asUser().requestConfluence(
@@ -56,147 +42,88 @@ const gateway = {
   },
 };
 
-/**
- * Forge-only adapter: Confluence operations run as the invoking user.
- * Every resolver invocation creates its own verified-tenant scope.
- */
-function createB1Gateway({ scoped = false } = {}) {
-  let verifiedOrigin = null;
-  return {
-    async searchConfluence(intent, { limit }) {
-      const baseCql = cqlFromIntent(intent);
-      const cql = scoped ? scopedBenchmarkCql(baseCql) : baseCql;
+/** Confluence search and reads, always as the invoking user. */
+function createDiscoveryGateway({ issue, assisted }) {
+  return createB1Gateway({
+    issue,
+    async search(cql, { limit }) {
       const response = await api.asUser().requestConfluence(
         route`/wiki/rest/api/search?cql=${cql}&limit=${limit}`,
         { headers: { Accept: 'application/json' } },
       );
-      const parsed = normalizeCqlResponse(await requireOk(response, 'B1 Confluence Search'), limit);
-      if (verifiedOrigin && verifiedOrigin !== parsed.siteId) {
-        throw new Error('Confluence tenant changed during search.');
-      }
-      verifiedOrigin = parsed.siteId;
-      return parsed;
+      return requireOk(response, 'Confluence search');
     },
-    async resolveDirectLink(url) {
-      // If no CQL call established this tenant, decline the direct link.
-      return resolveDirectPage(url, verifiedOrigin);
-    },
-    async readPage(id, siteId) {
-      if (!verifiedOrigin || siteId !== verifiedOrigin || !validPageId(id)) {
-        throw new Error('Unverified page origin.');
-      }
-      return gateway.readPage(id);
-    },
-  };
+    ...(assisted ? { readCatalogueAdf: gateway.readCatalogueAdf } : {}),
+    readPage: gateway.readPage,
+  });
 }
-resolver.define('scan', async ({ payload }) => {
-  try {
-    return { ok: true, data: await scanDrift(payload?.issueKey, gateway) };
-  } catch (error) {
-    // Never return API tokens, error objects or document bodies to the browser.
-    return { ok: false, message: error instanceof Error ? error.message : 'Unexpected error' };
-  }
+
+const reviewSources = (issueKey, pageId) => ({
+  readIssue: gateway.readIssue, readPage: gateway.readPage, issueKey, pageId,
 });
 
-resolver.define('scanB0', async ({ payload }) => {
-  try {
-    const diagnostic = await runB0Diagnostic(payload?.issueKey, gateway);
-    return { ok: true, data: toPublicB0Report(diagnostic) };
-  } catch {
-    // B0 diagnostics intentionally expose neither raw API errors nor
-    // unfiltered search hits to the Custom UI.
-    return { ok: false, message: 'B0 discovery diagnostic failed.' };
-  }
+const review = createForgeReview({
+  readSources: (issueKey, pageId) => readAuthorizedReviewSources(reviewSources(issueKey, pageId)),
+  readCatalogue: pageId => gateway.readPage(pageId),
+  readCatalogueAdf: gateway.readCatalogueAdf,
 });
+review.register(resolver);
 
-resolver.define('scanB1', async ({ payload }) => {
+resolver.define('startInvestigation', async ({ payload, context }) => {
   try {
     if (!validIssueKey(payload?.issueKey)) throw new Error('Invalid issue key.');
     const issue = await gateway.readIssue(payload.issueKey);
     const profile = profileJiraChange(issue);
-    const plan = planDiscoveryQueries(profile, { maxCqlQueries: 4, maxDirectLinks: 5 });
-    const retrieval = await runB1Retrieval(plan, createB1Gateway(), {
-      maxCqlCalls: 4,
-      readBudget: 10,
-      searchLimit: 20,
+    // Model-assisted discovery runs in every environment unless it is turned off.
+    const model = configuredModel(process.env.DRIFTSIGNAL_DISCOVERY_MODEL);
+    if (payload?.reviewOnly === true && issue.key === payload.issueKey && profile.sourceUpdated?.trim()) {
+      const decision = ticketDecision(issue, profile);
+      if (decision) return { ok: true, data: { issueKey: issue.key, jiraUpdated: profile.sourceUpdated, ticketDecision: decision, documents: [] } };
+    }
+    // Model calls are cached and budgeted per user, so an anonymous call stays unassisted.
+    const modelActor = typeof context?.accountId === 'string' && context.accountId ? context.accountId : null;
+    const assisted = Boolean(model && modelActor);
+    const planImpacts = assisted && process.env.DRIFTSIGNAL_IMPACT_DISCOVERY === 'true';
+    const basePlan = planDiscoveryQueries(profile, {
+      maxCqlQueries: 4,
+      maxDirectLinks: assisted ? 2 : 5,
+    });
+    const narrative = assisted ? await profileNarrative(issue, createNarrativeProposer({
+      model,
+      planImpacts,
+      chat: guardedForgeChat({ actor: modelActor, purpose: 'discovery' }),
+    }), { planImpacts, profile }) : null;
+    const plan = narrative ? addNarrativeQueries(basePlan, narrative) : basePlan;
+    const { report } = await runInvestigation({
+      issue, profile, plan, narrative,
+      gateway: createDiscoveryGateway({ issue, assisted }),
+      options: {
+        maxCqlCalls: 4,
+        readBudget: 10,
+        searchLimit: planImpacts ? 50 : 20,
+        ...(planImpacts ? { readPriority: { profile, impacts: narrative.impacts } } : {}),
+        ...(assisted ? { inspectCatalogue } : {}),
+      },
     });
     return {
       ok: true,
       data: {
-        ...toPublicB1Retrieval(retrieval),
-        inputQuality: profile.dataQuality.level,
-        planStatus: plan.status,
-        plannedSearches: plan.queries.length,
+        ...report,
+        documents: await Promise.all(report.documents.map(async document => ({
+          ...document,
+          ...await review.flags({
+            issueKey: report.issueKey, pageId: document.pageId,
+            jiraUpdated: report.jiraUpdated, pageVersion: document.contentEvidence?.pageVersion,
+          }, { via: document.via, context, narrative }),
+        }))),
       },
     };
   } catch {
-    // Never expose raw search errors, candidate hits or document bodies.
-    return { ok: false, message: 'B1 discovery diagnostic failed.' };
-  }
-});
-
-// Benchmark-only, explicit evaluation mode. Never alter the original M1, B0
-// or B1 resolver semantics. Only six frozen DSBENCH synthetic issues qualify.
-// The scope is fixed on the server (never derived from browser input).
-resolver.define('scanBenchmarkB0', async ({ payload }) => {
-  try {
-    if (!isBenchmarkIssueKey(payload?.issueKey)) throw new Error('Not a benchmark case.');
-    const runStarted = performance.now();
-    let searchElapsedMs = null;
-    const diagnostic = await runB0Diagnostic(payload.issueKey, {
-      ...gateway,
-      async searchPages(token) {
-        const started = performance.now();
-        try {
-          return await gateway.searchPages(token, { scoped: true });
-        } finally {
-          searchElapsedMs = Math.max(0, performance.now() - started);
-        }
-      },
-    }, { readBudget: LIVE_BENCHMARK.readBudget });
-    return {
-      ok: true,
-      data: toPublicLiveBenchmark(toPublicB0Report(diagnostic), diagnostic, {
-        b0SearchElapsedMs: searchElapsedMs,
-        elapsedMs: Math.max(0, performance.now() - runStarted),
-      }),
-    };
-  } catch {
-    return { ok: false, message: 'Scoped B0 benchmark failed.' };
-  }
-});
-
-resolver.define('scanBenchmarkB1', async ({ payload }) => {
-  try {
-    if (!isBenchmarkIssueKey(payload?.issueKey)) throw new Error('Not a benchmark case.');
-    const runStarted = performance.now();
-    const issue = await gateway.readIssue(payload.issueKey);
-    const profile = profileJiraChange(issue);
-    // For this synthetic corpus no Jira issue contains a Confluence link.
-    // Disallow unverified links in benchmark-only scope until their ancestry
-    // can be verified; otherwise a link could escape the fixed corpus.
-    const plan = planDiscoveryQueries(profile, {
-      maxCqlQueries: LIVE_BENCHMARK.maxCqlCalls,
-      maxDirectLinks: 0,
-    });
-    const retrieval = await runB1Retrieval(plan, createB1Gateway({ scoped: true }), {
-      maxCqlCalls: LIVE_BENCHMARK.maxCqlCalls,
-      readBudget: LIVE_BENCHMARK.readBudget,
-      searchLimit: LIVE_BENCHMARK.searchLimit,
-    });
-    return {
-      ok: true,
-      data: toPublicLiveBenchmark(toPublicB1Retrieval(retrieval), retrieval, {
-        plannedSearches: plan.queries.length,
-        inputQuality: profile.dataQuality.level,
-        planStatus: plan.status,
-        elapsedMs: Math.max(0, performance.now() - runStarted),
-      }),
-    };
-  } catch {
-    return { ok: false, message: 'Scoped B1 benchmark failed.' };
+    // Never reveal unread or unauthorized page identities through errors.
+    return { ok: false, message: 'Read-only investigation could not be completed.' };
   }
 });
 
 export const handler = resolver.getDefinitions();
-
+export const reviewEvidence = review.readEvidence;
+export const reviewDraft = review.prepareDraft;

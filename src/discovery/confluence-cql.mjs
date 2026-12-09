@@ -12,7 +12,7 @@ export function cqlFromIntent(intent) {
       !['term', 'phrase', 'path'].includes(intent.mode) ||
       typeof term !== 'string' ||
       term.length < 3 || term.length > 128 ||
-      !/^[a-z0-9 _./:~!$&'()*+,;=@%-]+$/i.test(term)) {
+      !/^[\p{L}\p{M}\p{N} _./:~!$&'()*+,;=@%-]+$/u.test(term)) {
     throw new Error('Unsupported B1 search intention.');
   }
   return 'type=page AND text ~ "' + term + '"';
@@ -50,6 +50,8 @@ export function normalizeCqlResponse(data, limit = 20) {
       id,
       title: typeof title === 'string' ? title : null,
       url: siteId + '/wiki/pages/viewpage.action?pageId=' + encodeURIComponent(id),
+      ...(typeof entry.excerpt === 'string' && entry.excerpt.trim()
+        ? { excerpt: entry.excerpt.slice(0, 800) } : {}),
     }];
   });
   const hasMore = Boolean(data?._links?.next || data?.nextCursor) ||
@@ -62,7 +64,7 @@ export function normalizeCqlResponse(data, limit = 20) {
 
 /**
  * Strictly parse a direct Confluence page link ONLY if it belongs to the
- * origin verified by a live requestConfluence search response.
+ * origin verified from Atlassian API metadata.
  * No network access follows the user-supplied URL.
  */
 export function resolveDirectPage(url, verifiedOrigin) {

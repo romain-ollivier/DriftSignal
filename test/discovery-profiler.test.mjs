@@ -104,6 +104,7 @@ test('B1 abstains on a ticket with no technical signals or only generic /health'
 test('B1 preserves uncertainty for conflicting environment declarations', () => {
   const result = profileJiraChange(issue('Environment: staging\nDeployment status: Deployed to production'));
   assert.equal(result.context.environment, 'unknown');
+  assert.equal(result.context.deploymentState, 'unknown');
   assert.deepEqual(result.context.uncertainties, ['Conflicting environment declarations.']);
 });
 
@@ -123,4 +124,45 @@ test('B1 normalizes explicit HTTPS endpoints while preserving raw values and sou
   assert.equal(signals(result, 'endpoint')[0].normalizedValue, 'https://api.example.com/api/v1/payments');
   assert.equal(signals(result, 'endpoint')[0].rawValue, 'HTTPS://API.EXAMPLE.COM/api/v1/payments');
   assert.equal(signals(result, 'endpoint')[0].source.quote, 'Old endpoint: HTTPS://API.EXAMPLE.COM/api/v1/payments');
+});
+
+test('B1 preserves explicit negated deployment statuses and treats other negations as unknown', () => {
+  for (const [value, expected] of [
+    ['Not deployed', 'not_deployed'],
+    ['Not yet deployed', 'not_deployed'],
+    ['Never deployed', 'not_deployed'],
+    ['Not deployed to production', 'not_deployed'],
+    ['Not rolled back', 'unknown'],
+    ['Not planned', 'unknown'],
+    ['Not in progress', 'unknown'],
+    ['Deployed to production', 'deployed'],
+    ['Deployed to production after a smoke test', 'deployed'],
+    ['Planned', 'planned'],
+    ['Rolled back', 'rolled_back'],
+    ['Deploying to staging', 'in_progress'],
+  ]) {
+    const result = profileJiraChange(issue('Deployment status: ' + value));
+    assert.equal(result.context.deploymentState, expected, value);
+    assert.equal(signals(result, 'deployment_state')[0].normalizedValue, expected, value);
+  }
+});
+
+test('B1 preserves mixed deployment declarations as evidence requiring clarification', () => {
+  for (const [value, expectedEnvironment] of [
+    ['Not deployed in staging, deployed in production', 'unknown'],
+    ['Deployed in production, not deployed in staging', 'unknown'],
+    ['Not deployed in production, deployed in production', 'production'],
+    ['Deployed to test, not deployed to production', 'unknown'],
+  ]) {
+    const declaration = 'Deployment status: ' + value;
+    const result = profileJiraChange(issue(declaration + '\nDeployment status: Deployed'));
+    const status = signals(result, 'deployment_state')[0];
+    assert.equal(result.context.environment, expectedEnvironment, value);
+    assert.equal(result.context.deploymentState, 'unknown', value);
+    assert.equal(status.normalizedValue, 'unknown', value);
+    assert.equal(status.source.quote, declaration);
+    assert.ok(result.context.uncertainties.includes(
+      'Ambiguous deployment declaration. Clarify the status in each affected environment.',
+    ));
+  }
 });
