@@ -9,9 +9,9 @@ import { configuredModel } from '../review-models.mjs';
 import { ModelBudgetExceeded } from '../model-guard.mjs';
 import { guardedForgeChat } from '../model-guard-forge.mjs';
 import {
-  createRovoTrial, trialActor,
-  TrialDecisionConflict, TrialQuestionOnly, TrialSourceUnavailable,
-} from './trial.mjs';
+  createReview, reviewActor,
+  ReviewDecisionConflict, ReviewQuestionOnly, ReviewSourceUnavailable,
+} from './engine.mjs';
 
 const installationKeys = new Map();
 
@@ -27,7 +27,7 @@ function installationKey(installation) {
   return installationKeys.get(installation);
 }
 
-async function configuredTrial() {
+async function configuredReview() {
   try {
     return await resolveReviewConfig({ appContext: getAppContext(), env: process.env, loadKey: installationKey });
   } catch {
@@ -36,7 +36,7 @@ async function configuredTrial() {
 }
 
 function reviewModel() {
-  return configuredModel(process.env.DRIFTSIGNAL_TRIAL_MODEL);
+  return configuredModel(process.env.DRIFTSIGNAL_REVIEW_MODEL);
 }
 
 const storage = {
@@ -49,38 +49,38 @@ const storage = {
 };
 
 function failure(error) {
-  if (error instanceof TrialSourceUnavailable) {
+  if (error instanceof ReviewSourceUnavailable) {
     return { ok: false, sourceUnavailable: true, message: 'Jira or Confluence sources changed or are unavailable. Run a new investigation.' };
   }
-  if (error instanceof TrialQuestionOnly || error instanceof TrialDecisionConflict) {
+  if (error instanceof ReviewQuestionOnly || error instanceof ReviewDecisionConflict) {
     return { ok: false, message: error.message };
   }
   return { ok: false, message: 'The review could not be completed. Run a new review and try again.' };
 }
 
-export function createForgeRovoTrial({ readSources, readCatalogue, readCatalogueAdf }) {
-  const trial = createRovoTrial({
+export function createForgeReview({ readSources, readCatalogue, readCatalogueAdf }) {
+  const engine = createReview({
     readSources, readCatalogue, readCatalogueAdf,
     storage,
     async signChannel(channel, claims, permission) {
       const result = await signRealtimeToken(channel, claims, [permission]);
-      if (!result.token || result.errors?.length) throw new Error('Could not sign the trial channel.');
+      if (!result.token || result.errors?.length) throw new Error('Could not sign the review channel.');
       return result.token;
     },
     async publish(channel, event, token) {
       const result = await publishGlobal(channel, event, { token });
-      if (!result.eventId || result.errors?.length) throw new Error('No active panel received the trial event.');
+      if (!result.eventId || result.errors?.length) throw new Error('No active panel received the review event.');
     },
   });
 
   function register(resolver) {
     function define(name, run) {
       resolver.define(name, async ({ payload, context }) => {
-        const config = await configuredTrial();
+        const config = await configuredReview();
         try {
           if (!config) throw new Error('DriftSignal review is not enabled on this installation.');
-          const actor = trialActor(context);
-          const selected = trial.configForPanel(config, actor, payload?.viewed);
+          const actor = reviewActor(context);
+          const selected = engine.configForPanel(config, actor, payload?.viewed);
           return { ok: true, data: await run(selected, actor, payload) };
         } catch (error) {
           return failure(error);
@@ -88,12 +88,12 @@ export function createForgeRovoTrial({ readSources, readCatalogue, readCatalogue
       });
     }
 
-    define('checkRovoTrialAlignment', (config, actor, { viewed }) =>
-      trial.checkAlignment(config, actor, viewed));
-    define('confirmRovoTrialAlignment', (config, actor, { viewed, confirmation }) =>
-      trial.confirmAlignment(config, actor, viewed, confirmation));
+    define('checkReviewAlignment', (config, actor, { viewed }) =>
+      engine.checkAlignment(config, actor, viewed));
+    define('confirmReviewAlignment', (config, actor, { viewed, confirmation }) =>
+      engine.confirmAlignment(config, actor, viewed, confirmation));
     // The panel's automatic review reuses cached answers; an explicit retry asks the model again.
-    define('suggestRovoTrialDraft', async (config, actor, { viewed, retry }) => {
+    define('suggestReviewDraft', async (config, actor, { viewed, retry }) => {
       const model = reviewModel();
       if (!model) return { unavailable: true };
       let limited = false;
@@ -108,57 +108,57 @@ export function createForgeRovoTrial({ readSources, readCatalogue, readCatalogue
       };
       const withLimit = result => (limited && result?.unavailable ? { ...result, reason: 'daily_limit' } : result);
       const propose = excerpts => proposeModelDraft(excerpts, { model, chat });
-      return withLimit(await trial.suggest(config, actor, viewed, propose));
+      return withLimit(await engine.suggest(config, actor, viewed, propose));
     });
-    define('startRovoTrial', (config, actor, { viewed }) => trial.start(config, actor, viewed));
-    define('previewRovoTrialDraft', (config, actor, { viewed, proposal }) => trial.preview(config, actor, viewed, proposal));
-    define('amendRovoTrialDraft', (config, actor, { viewed, confirmation, after }) =>
-      trial.amend(config, actor, viewed, confirmation, after));
-    define('saveRovoTrialDraft', (config, actor, { viewed, confirmation, draft }) =>
-      trial.save(config, actor, viewed, confirmation, draft));
-    define('rejectRovoTrialDraft', (config, actor, { viewed, confirmation }) =>
-      trial.reject(config, actor, viewed, confirmation));
-    define('loadRovoTrialDraft', (config, actor, { viewed }) => trial.load(config, actor, viewed));
-    define('loadRovoTrialPublicationConfirmation', (config, actor, { viewed }) =>
-      trial.loadPublicationConfirmation(config, actor, viewed));
-    define('recheckRovoTrialPublication', (config, actor, { viewed, reviewedVersion }) =>
-      trial.recheck(config, actor, viewed, reviewedVersion));
-    define('confirmRovoTrialPublication', (config, actor, { viewed, verificationToken }) =>
-      trial.confirmPublication(config, actor, viewed, verificationToken));
+    define('startReview', (config, actor, { viewed }) => engine.start(config, actor, viewed));
+    define('previewReviewDraft', (config, actor, { viewed, proposal }) => engine.preview(config, actor, viewed, proposal));
+    define('amendReviewDraft', (config, actor, { viewed, confirmation, after }) =>
+      engine.amend(config, actor, viewed, confirmation, after));
+    define('saveReviewDraft', (config, actor, { viewed, confirmation, draft }) =>
+      engine.save(config, actor, viewed, confirmation, draft));
+    define('rejectReviewDraft', (config, actor, { viewed, confirmation }) =>
+      engine.reject(config, actor, viewed, confirmation));
+    define('loadReviewDraft', (config, actor, { viewed }) => engine.load(config, actor, viewed));
+    define('loadReviewPublicationConfirmation', (config, actor, { viewed }) =>
+      engine.loadPublicationConfirmation(config, actor, viewed));
+    define('recheckReviewPublication', (config, actor, { viewed, reviewedVersion }) =>
+      engine.recheck(config, actor, viewed, reviewedVersion));
+    define('confirmReviewPublication', (config, actor, { viewed, verificationToken }) =>
+      engine.confirmPublication(config, actor, viewed, verificationToken));
   }
 
   return {
     /** Review flags for one discovered guide, with the sealed selection the panel sends back. */
     async flags(source, { via, context, narrative } = {}) {
-      const config = await configuredTrial();
+      const config = await configuredReview();
       if (!config) return {};
       const catalogue = via ? catalogueSnapshot(via) : null;
       if (via && !catalogue) return {};
       let selection;
       try {
-        selection = trial.issueSelection(config, trialActor(context), { ...source, ...(catalogue ? { catalogue } : {}) }, narrative);
+        selection = engine.issueSelection(config, reviewActor(context), { ...source, ...(catalogue ? { catalogue } : {}) }, narrative);
       } catch {
         return {};
       }
       return {
-        rovoTrial: true,
-        rovoTrialModel: Boolean(reviewModel()),
-        rovoTrialVerification: config.mode === 'draft',
-        ...(catalogue ? { rovoTrialCatalogue: catalogue } : {}),
-        rovoTrialSelection: selection,
+        reviewable: true,
+        reviewModel: Boolean(reviewModel()),
+        reviewVerification: config.mode === 'draft',
+        ...(catalogue ? { reviewCatalogue: catalogue } : {}),
+        reviewSelection: selection,
       };
     },
     register,
     async readEvidence(payload, context) {
       try {
-        return await trial.readEvidence(await configuredTrial(), trialActor(context), payload?.reference);
+        return await engine.readEvidence(await configuredReview(), reviewActor(context), payload?.reference);
       } catch (error) {
         return failure(error);
       }
     },
     async prepareDraft(payload, context) {
       try {
-        const question = await trial.prepare(await configuredTrial(), trialActor(context), payload);
+        const question = await engine.prepare(await configuredReview(), reviewActor(context), payload);
         return question
           ? { ok: true, status: 'question_required', message: question }
           : { ok: true, message: 'The draft was sent to Jira for review.' };

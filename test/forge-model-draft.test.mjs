@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNarrativeProposer } from '../src/discovery/narrative-forge.mjs';
-import { proposeModelDraft } from '../src/rovo/model-draft.mjs';
+import { proposeModelDraft } from '../src/review/model-draft.mjs';
 
 const excerpts = { jira: 'Jira statement.', confluence: 'Published instruction.' };
 const replacement = { jiraQuote: excerpts.jira, before: excerpts.confluence, after: 'Revised instruction.' };

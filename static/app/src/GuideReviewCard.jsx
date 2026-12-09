@@ -20,13 +20,13 @@ async function request(name, viewed, fields = {}) {
 }
 
 async function assessGuide(viewed, active) {
-  const publication = await request('loadRovoTrialPublicationConfirmation', viewed);
+  const publication = await request('loadReviewPublicationConfirmation', viewed);
   if (!active() || publication) return { publication };
-  const alignment = await request('checkRovoTrialAlignment', viewed);
+  const alignment = await request('checkReviewAlignment', viewed);
   if (!active() || !alignment.question) return { alignment };
-  const saved = await request('loadRovoTrialDraft', viewed);
+  const saved = await request('loadReviewDraft', viewed);
   if (!active() || saved) return { review: saved, saved: Boolean(saved) };
-  const result = await request('suggestRovoTrialDraft', viewed);
+  const result = await request('suggestReviewDraft', viewed);
   return { review: result.draft ? result : null, question: result.question,
     error: result.reason === 'daily_limit'
       ? 'The daily AI review limit for this site has been reached. Saved drafts and verification still work. Try again tomorrow.'
@@ -45,8 +45,8 @@ export default function GuideReviewCard({ report, doc, onAccessUnverified }) {
   const [recoveryVersion, setRecoveryVersion] = useState('');
   const viewed = {
     issueKey: report.issueKey, jiraUpdated: report.jiraUpdated, pageId: doc.pageId,
-    pageVersion: doc.contentEvidence?.pageVersion, catalogue: doc.rovoTrialCatalogue,
-    trialSelection: doc.rovoTrialSelection,
+    pageVersion: doc.contentEvidence?.pageVersion, catalogue: doc.reviewCatalogue,
+    reviewSelection: doc.reviewSelection,
   };
 
   useEffect(() => {
@@ -92,7 +92,7 @@ export default function GuideReviewCard({ report, doc, onAccessUnverified }) {
   const hasRecovery = !loading && !saved && !verified;
 
   function verify() {
-    run('recheckRovoTrialPublication', { reviewedVersion: verificationVersion }, result =>
+    run('recheckReviewPublication', { reviewedVersion: verificationVersion }, result =>
       setState(previous => ({ ...previous, publication: result,
         ...(result.status === 'resolved_verified' ? { question: null, alignment: null } : {}),
       })));
@@ -101,7 +101,7 @@ export default function GuideReviewCard({ report, doc, onAccessUnverified }) {
   function confirmDecision() {
     const approval = decision === 'approve';
     const fields = { confirmation: review.confirmation, ...(approval ? { draft } : {}) };
-    run(approval ? 'saveRovoTrialDraft' : 'rejectRovoTrialDraft', fields, result => {
+    run(approval ? 'saveReviewDraft' : 'rejectReviewDraft', fields, result => {
       setState(approval ? { review: result, saved: true } : { rejected: true });
       setDecision(null);
     });
@@ -120,7 +120,7 @@ export default function GuideReviewCard({ report, doc, onAccessUnverified }) {
       <p>{alignment.confirmedAt ? 'You confirmed the published instruction for this version.' :
         'The current Confluence instruction already covers the change declared in Jira.'}</p>
       {alignment.confirmation && <button type="button" disabled={busy}
-        onClick={() => run('confirmRovoTrialAlignment', { confirmation: alignment.confirmation }, result =>
+        onClick={() => run('confirmReviewAlignment', { confirmation: alignment.confirmation }, result =>
           setState(previous => ({ ...previous, alignment: result })))}>Confirm keep instruction</button>}
     </>}
     {draft && !verified && !ready && <>
@@ -161,7 +161,7 @@ export default function GuideReviewCard({ report, doc, onAccessUnverified }) {
       <p>Reviewed v{publication.reviewedVersion} · Published v{publication.publishedVersion}</p>
     </div>}
     {ready && <button type="button" disabled={busy}
-      onClick={() => run('confirmRovoTrialPublication', { verificationToken: publication.verificationToken }, result =>
+      onClick={() => run('confirmReviewPublication', { verificationToken: publication.verificationToken }, result =>
         setState(previous => ({ ...previous, publication: result, question: null, alignment: null })))}>Confirm published update</button>}
     {decision && draft && <dialog ref={dialog} className="reviewDialog" aria-labelledby={dialogHeading}
       onCancel={event => { event.preventDefault(); if (!busy) setDecision(null); }}>

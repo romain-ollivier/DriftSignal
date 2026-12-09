@@ -11,7 +11,7 @@ import { createB1Gateway } from './discovery/confluence-gateway.mjs';
 import { runInvestigation } from './investigation/run-investigation.mjs';
 import { ticketDecision } from './investigation/ticket-decision.mjs';
 import { readAuthorizedReviewSources } from './investigation/authorize-review-source.mjs';
-import { createForgeRovoTrial } from './rovo/trial-forge.mjs';
+import { createForgeReview } from './review/forge.mjs';
 import { configuredModel } from './review-models.mjs';
 import { guardedForgeChat } from './model-guard-forge.mjs';
 
@@ -62,7 +62,7 @@ const reviewSources = (issueKey, pageId) => ({
   readIssue: gateway.readIssue, readPage: gateway.readPage, issueKey, pageId,
 });
 
-const review = createForgeRovoTrial({
+const review = createForgeReview({
   readSources: (issueKey, pageId) => readAuthorizedReviewSources(reviewSources(issueKey, pageId)),
   readCatalogue: pageId => gateway.readPage(pageId),
   readCatalogueAdf: gateway.readCatalogueAdf,
@@ -125,5 +125,5 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
 });
 
 export const handler = resolver.getDefinitions();
-export const rovoTrialEvidence = review.readEvidence;
-export const rovoTrialDraft = review.prepareDraft;
+export const reviewEvidence = review.readEvidence;
+export const reviewDraft = review.prepareDraft;

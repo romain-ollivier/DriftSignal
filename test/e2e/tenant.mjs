@@ -140,7 +140,7 @@ export async function createTenant(caseName, { environmentType = 'STAGING' } = {
     return { choices: [{ finish_reason: 'tool_use', message: { role: 'assistant',
       tool_calls: [{ type: 'function', function: { name, arguments: args } }] } }] };
   } } });
-  const { handler, rovoTrialEvidence, rovoTrialDraft } = await import('../../src/index.js');
+  const { handler, reviewEvidence, reviewDraft } = await import('../../src/index.js');
   return {
     scenario, title, records, usage, models, searches,
     invoke: (actor, functionKey, payload) => account.run(actor, () => handler(
@@ -148,10 +148,10 @@ export async function createTenant(caseName, { environmentType = 'STAGING' } = {
     async rovo(actor, agent) {
       const reference = agent.prompt.split('Reference: ').at(-1);
       return account.run(actor, async () => {
-        const evidence = await rovoTrialEvidence({ reference }, { accountId: actor });
+        const evidence = await reviewEvidence({ reference }, { accountId: actor });
         assert.ok(evidence.confluence.includes(before));
         delivery = undefined;
-        const result = await rovoTrialDraft({ reference, ...recommendation }, { accountId: actor });
+        const result = await reviewDraft({ reference, ...recommendation }, { accountId: actor });
         assert.equal(result.ok, true);
         assert.ok(delivery);
         return delivery;

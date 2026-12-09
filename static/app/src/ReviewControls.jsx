@@ -54,7 +54,7 @@ function PublicationExcerpt({ evidence, label }) {
   </div>;
 }
 
-export default function RovoTrialControls({ viewed, report, doc, showModelCheck, showVerification, onAccessUnverified }) {
+export default function ReviewControls({ viewed, report, doc, modelAvailable, showVerification, onAccessUnverified }) {
   const session = useRef(null);
   const mounted = useRef(true);
   const [busy, setBusy] = useState(false);
@@ -87,11 +87,11 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
     const response = await invoke(name, { viewed, ...fields });
     if (!isCurrent()) return undefined;
     if (response?.sourceUnavailable) onAccessUnverified?.();
-    if (!response?.ok) throw new Error(response?.message || 'Rovo trial unavailable.');
+    if (!response?.ok) throw new Error(response?.message || 'Review unavailable.');
     return response.data;
   }
 
-  async function openTrial() {
+  async function openReview() {
     const active = {};
     session.current = active;
     const isCurrent = () => mounted.current && session.current === active;
@@ -106,26 +106,26 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
       const enabled = await rovo.isEnabled();
       if (!isCurrent()) return;
       if (!enabled) throw new Error('Rovo is disabled on this site.');
-      const trial = await call('startRovoTrial', {}, isCurrent);
+      const engine = await call('startReview', {}, isCurrent);
       if (!isCurrent()) return;
       const agent = {
         type: 'forge',
-        agentKey: 'driftsignal-staging-review',
+        agentKey: 'driftsignal-review',
         agentName: 'DriftSignal Review',
       };
-      if (trial.mode === 'question') {
+      if (engine.mode === 'question') {
         await rovo.open({
           ...agent,
-          prompt: 'Read the authorized evidence. Ask the returned evidence question in this chat. Reference: ' + trial.reference,
+          prompt: 'Read the authorized evidence. Ask the returned evidence question in this chat. Reference: ' + engine.reference,
         });
-        if (isCurrent()) setQuestion(trial.question ?? 'Continue with the evidence question in the Rovo chat.');
+        if (isCurrent()) setQuestion(engine.question ?? 'Continue with the evidence question in the Rovo chat.');
         return;
       }
-      const subscription = await realtime.subscribeGlobal(trial.channel, async event => {
+      const subscription = await realtime.subscribeGlobal(engine.channel, async event => {
         if (!isCurrent() || active.receiving || typeof event?.proposal !== 'string') return;
         active.receiving = true;
         try {
-          const result = await call('previewRovoTrialDraft', { proposal: event.proposal }, isCurrent);
+          const result = await call('previewReviewDraft', { proposal: event.proposal }, isCurrent);
           if (isCurrent()) {
             if (result.question) setQuestion(result.question);
             else {
@@ -142,7 +142,7 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
             setBusy(false);
           }
         }
-      }, { token: trial.subscriptionToken });
+      }, { token: engine.subscriptionToken });
       if (!isCurrent()) {
         subscription.unsubscribe();
         return;
@@ -151,7 +151,7 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
       setWaiting(true);
       await rovo.open({
         ...agent,
-        prompt: 'Review this case and return the supported draft to the Jira panel. Reference: ' + trial.reference,
+        prompt: 'Review this case and return the supported draft to the Jira panel. Reference: ' + engine.reference,
       });
     } catch (cause) {
       if (isCurrent()) {
@@ -198,7 +198,7 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
   const editTooLong = editing && new TextEncoder().encode(editedAfter).length > 700;
   const version = saved ? saved.source.pageVersion : Number(recoveryVersion);
   const locked = busy || waiting || Boolean(preview);
-  const verify = () => run('recheckRovoTrialPublication', { reviewedVersion: version }, setPublication);
+  const verify = () => run('recheckReviewPublication', { reviewedVersion: version }, setPublication);
   return <div className="privateReview">
     <strong>Rovo review</strong>
     <p className="note">Review the Jira evidence and proposed wording before saving a private draft.</p>
@@ -206,15 +206,15 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
       {showVerification && <button type="button" className="secondary" disabled={locked}
         onClick={() => {
           setSaved(null);
-          run('checkRovoTrialAlignment', {}, result => {
+          run('checkReviewAlignment', {}, result => {
             if (result.question) setQuestion(result.question);
             else setAlignment(result);
           });
         }}>Check current alignment</button>}
-      {showModelCheck && <button type="button" className="secondary" disabled={locked}
+      {modelAvailable && <button type="button" className="secondary" disabled={locked}
         onClick={() => {
           setSaved(null);
-          run('suggestRovoTrialDraft', { retry: true }, result => {
+          run('suggestReviewDraft', { retry: true }, result => {
             if (result.reason === 'daily_limit') setError('The daily AI review limit for this site has been reached. Try again tomorrow or open Rovo.');
             else if (result.unavailable) setError('The Forge model could not return a review. Try again or open Rovo.');
             else if (result.question) setQuestion(result.question);
@@ -226,27 +226,18 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
             }
           });
         }}>Suggest a correction with AI</button>}
-      <button type="button" className="secondary" disabled={locked} onClick={openTrial}>Review with Rovo</button>
+      <button type="button" className="secondary" disabled={locked} onClick={openReview}>Review with Rovo</button>
       <button type="button" className="secondary" disabled={locked}
-        onClick={() => run('loadRovoTrialDraft', {}, result => {
+        onClick={() => run('loadReviewDraft', {}, result => {
           setSaved(result);
           setStatus(result ? 'Saved draft loaded.' : 'No saved draft for these source versions.');
         })}>Load saved draft</button>
-      {showModelCheck && <button type="button" className="secondary" disabled={locked}
-        onClick={() => run('checkRovoTrialModel', {}, result => {
-          if (!result.available) {
-            setError('The configured Forge model did not return the expected test result.');
-            return;
-          }
-          setStatus(result.model + ' responded in ' + result.durationMs + ' ms. Tokens in/out: '
-            + (result.inputTokens ?? 'unknown') + '/' + (result.outputTokens ?? 'unknown') + '.');
-        })}>Run synthetic model check</button>}
     </div>
     {waiting && <p className="note" role="status">Waiting for the Rovo draft in this panel.</p>}
     <DocumentationImpact report={report} doc={doc} review={activeDraft}
       question={question} saved={Boolean(saved && !preview)} publication={publication} alignment={alignment} />
     {alignment?.confirmation && <button type="button" className="secondary" disabled={locked}
-      onClick={() => run('confirmRovoTrialAlignment', { confirmation: alignment.confirmation }, setAlignment)}>
+      onClick={() => run('confirmReviewAlignment', { confirmation: alignment.confirmation }, setAlignment)}>
       Confirm keep instruction
     </button>}
     {saved && !preview && !publication && showVerification &&
@@ -259,7 +250,7 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
       {preview && (editing ? <>
         <button type="button" className="secondary"
           disabled={busy || !editedAfter.trim() || editTooLong || editedAfter === draft.after || editedAfter.trim() === draft.before.trim()}
-          onClick={() => run('amendRovoTrialDraft', { confirmation: preview.confirmation, after: editedAfter }, result => {
+          onClick={() => run('amendReviewDraft', { confirmation: preview.confirmation, after: editedAfter }, result => {
             setPreview(result);
             setEditedAfter(null);
             setStatus('Review this draft before saving.');
@@ -268,7 +259,7 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
           onClick={() => setEditedAfter(null)}>Back to draft</button>
       </> : <>
         <button type="button" className="secondary" disabled={busy}
-          onClick={() => run('saveRovoTrialDraft', { confirmation: preview.confirmation, draft: preview.draft }, result => {
+          onClick={() => run('saveReviewDraft', { confirmation: preview.confirmation, draft: preview.draft }, result => {
             setSaved(result);
             setPreview(null);
             setStatus('Private draft saved.');
@@ -276,7 +267,7 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
         <button type="button" className="secondary" disabled={busy}
           onClick={() => setEditedAfter(draft.after)}>Edit proposal</button>
       </>)}
-      <button type="button" className="secondary" disabled={busy} onClick={discardDraft}>Cancel Rovo trial</button>
+      <button type="button" className="secondary" disabled={busy} onClick={discardDraft}>Cancel Rovo review</button>
     </div>}
     {showVerification && <div className="investigationDetail">
       {saved ? <button type="button" className="secondary" disabled={locked} onClick={verify}>Verify published page</button>
@@ -311,7 +302,7 @@ export default function RovoTrialControls({ viewed, report, doc, showModelCheck,
           <PublicationExcerpt key={index} evidence={finding} label={findingLabels[finding.reason]} />)}
         {publication.status === 'ready_for_human_confirmation' && publication.verificationToken &&
           <button type="button" className="secondary" disabled={locked}
-            onClick={() => run('confirmRovoTrialPublication', { verificationToken: publication.verificationToken }, result =>
+            onClick={() => run('confirmReviewPublication', { verificationToken: publication.verificationToken }, result =>
               setPublication({ ...publication, ...result, verificationToken: null }))}>
             Confirm verified correction
           </button>}

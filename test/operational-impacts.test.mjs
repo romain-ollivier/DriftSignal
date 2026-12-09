@@ -4,13 +4,13 @@ import { inspectCatalogue } from '../src/discovery/catalogue-link.mjs';
 import { profileJiraChange } from '../src/discovery/change-profiler.mjs';
 import { planDiscoveryQueries } from '../src/discovery/query-planner.mjs';
 import { runInvestigation } from '../src/investigation/run-investigation.mjs';
-import { catalogueSnapshot } from '../src/rovo/catalogue-proof.mjs';
-import { createRovoTrial } from '../src/rovo/trial.mjs';
-import { trialConfig } from './helpers/trial-config.mjs';
+import { catalogueSnapshot } from '../src/review/catalogue-proof.mjs';
+import { createReview } from '../src/review/engine.mjs';
+import { fixedReviewConfig } from './helpers/fixed-review-config.mjs';
 
 const site = 'https://fixture.atlassian.net';
 const service = 'cedar-reception';
-const project = trialConfig({ environmentType: 'STAGING', installationAri: { installationId: 'installation' } }, {
+const project = fixedReviewConfig({ environmentType: 'STAGING', installationAri: { installationId: 'installation' } }, {
   DRIFTSIGNAL_TRIAL_PROJECT: 'STAGING',
   DRIFTSIGNAL_TRIAL_SECRET: Buffer.alloc(32, 31).toString('base64url'),
 });
@@ -164,7 +164,7 @@ test('scope proof and approval are specific to each guide and survive independen
   const guides = new Map([first.guide, second.guide].map(page => [page.id, page]));
   const catalogues = new Map([first.catalogue, second.catalogue].map(page => [page.id, page]));
   const records = new Map();
-  const trial = createRovoTrial({
+  const engine = createReview({
     async readSources(issueKey, pageId) {
       const page = guides.get(pageId);
       return { source: { issueKey, pageId, jiraUpdated: issue.fields.updated, pageVersion: page.version.number }, issue, page };
@@ -187,36 +187,36 @@ test('scope proof and approval are specific to each guide and survive independen
     const doc = report.documents.find(doc => doc.pageId === item.guide.id);
     const current = { issueKey: issue.key, pageId: item.guide.id, pageVersion: 1,
       jiraUpdated: issue.fields.updated, catalogue: catalogueSnapshot(doc.via) };
-    const source = { ...current, trialSelection: trial.issueSelection(project, 'account-a', current) };
-    const config = trial.configForPanel(project, 'account-a', source);
-    const preview = await trial.suggest(config, 'account-a', source, async () => item.change);
+    const source = { ...current, reviewSelection: engine.issueSelection(project, 'account-a', current) };
+    const config = engine.configForPanel(project, 'account-a', source);
+    const preview = await engine.suggest(config, 'account-a', source, async () => item.change);
     assert.equal(preview.draft?.after, item.change.after);
     cases.push({ item, source, config, preview });
   }
   assert.equal(records.size, 0);
   const [a, b] = cases;
-  const wrongScope = await trial.suggest(b.config, 'account-a', b.source, async () => a.item.change);
+  const wrongScope = await engine.suggest(b.config, 'account-a', b.source, async () => a.item.change);
   assert.ok(wrongScope.question);
-  await assert.rejects(trial.save(b.config, 'account-a', b.source, a.preview.confirmation, a.preview.draft), /source is stale/u);
-  await trial.save(a.config, 'account-a', a.source, a.preview.confirmation, a.preview.draft);
-  assert.equal(await trial.load(b.config, 'account-a', b.source), null);
-  await trial.save(b.config, 'account-a', b.source, b.preview.confirmation, b.preview.draft);
-  assert.equal(await trial.load(b.config, 'account-b', b.source), null);
+  await assert.rejects(engine.save(b.config, 'account-a', b.source, a.preview.confirmation, a.preview.draft), /source is stale/u);
+  await engine.save(a.config, 'account-a', a.source, a.preview.confirmation, a.preview.draft);
+  assert.equal(await engine.load(b.config, 'account-a', b.source), null);
+  await engine.save(b.config, 'account-a', b.source, b.preview.confirmation, b.preview.draft);
+  assert.equal(await engine.load(b.config, 'account-b', b.source), null);
   const guide = a.item.guide;
   guides.set(guide.id, { ...guide, version: { number: 2 }, body: { storage: {
     value: guide.body.storage.value.replace(a.item.change.before, a.item.change.after),
   } } });
-  const publication = await trial.recheck(a.config, 'account-a', a.source);
+  const publication = await engine.recheck(a.config, 'account-a', a.source);
   assert.equal(publication.status, 'ready_for_human_confirmation');
-  assert.equal((await trial.recheck(b.config, 'account-a', b.source)).status, 'awaiting_publication');
-  assert.equal((await trial.confirmPublication(a.config, 'account-a', a.source, publication.verificationToken)).status,
+  assert.equal((await engine.recheck(b.config, 'account-a', b.source)).status, 'awaiting_publication');
+  assert.equal((await engine.confirmPublication(a.config, 'account-a', a.source, publication.verificationToken)).status,
     'resolved_verified');
   const published = { ...a.source, pageVersion: 2 };
-  assert.equal((await trial.loadPublicationConfirmation(a.config, 'account-a', published)).status, 'resolved_verified');
+  assert.equal((await engine.loadPublicationConfirmation(a.config, 'account-a', published)).status, 'resolved_verified');
   first.catalogue.body.storage.value = first.catalogue.body.storage.value.replace('For the Rouen crate handoff, use',
     '<span style="text-decoration:line-through">For the Rouen crate handoff, use</span>');
-  assert.equal(await trial.loadPublicationConfirmation(a.config, 'account-a', published), null);
-  assert.equal((await trial.recheck(a.config, 'account-a', a.source)).status, 'confirmation_stale');
+  assert.equal(await engine.loadPublicationConfirmation(a.config, 'account-a', published), null);
+  assert.equal((await engine.recheck(a.config, 'account-a', a.source)).status, 'confirmation_stale');
 });
 
 test('duplicate scoped changes and unlabelled links cannot establish independent provenance', async () => {

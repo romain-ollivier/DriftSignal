@@ -40,7 +40,7 @@ const replacementQuestions = {
   baseline_unavailable: 'Which exact published instruction should change, and what Jira evidence establishes the replacement for that scope?',
 };
 
-export class TrialSourceUnavailable extends Error {
+export class ReviewSourceUnavailable extends Error {
   constructor(stage, status) {
     super('Recheck the current Jira and Confluence sources.');
     this.stage = stage;
@@ -48,15 +48,15 @@ export class TrialSourceUnavailable extends Error {
   }
 }
 
-export class TrialQuestionOnly extends Error {
+export class ReviewQuestionOnly extends Error {
   constructor(question = 'Ask for the missing evidence in Rovo chat.') {
     super(question);
   }
 }
 
-export class TrialDecisionConflict extends Error {
+export class ReviewDecisionConflict extends Error {
   constructor() {
-    super('A decision already exists for this proposal or these source versions. Reopen the trial or load the saved draft.');
+    super('A decision already exists for this proposal or these source versions. Reopen the review or load the saved draft.');
   }
 }
 
@@ -82,7 +82,7 @@ function inReviewScope(config, issueKey) {
   return config.allProjects === true;
 }
 
-export function isTrialTarget(config, { issueKey, pageId } = {}) {
+export function isReviewTarget(config, { issueKey, pageId } = {}) {
   return Boolean(config?.issueKey && issueKey === config.issueKey && pageId === config.pageId);
 }
 
@@ -93,12 +93,12 @@ function configForCase(config, { issueKey, pageId, catalogue } = {}) {
       typeof pageId !== 'string' || !validPageId(pageId) ||
       (cataloguePageId !== null &&
         (typeof cataloguePageId !== 'string' || !validPageId(cataloguePageId) || cataloguePageId === pageId))) {
-    throw new TrialSourceUnavailable();
+    throw new ReviewSourceUnavailable();
   }
   return { ...config, issueKey, pageId, cataloguePageId };
 }
 
-export function trialActor(context) {
+export function reviewActor(context) {
   const direct = context?.accountId;
   const principal = context?.principal?.accountId;
   const actor = direct ?? principal;
@@ -109,7 +109,7 @@ export function trialActor(context) {
   return actor;
 }
 
-const purpose = type => Buffer.from('driftsignal:rovo-trial:v1:' + type);
+const purpose = type => Buffer.from('driftsignal:review:v1:' + type);
 
 function tokenIdentity(config, actor) {
   return {
@@ -127,10 +127,10 @@ function seal(key, type, data) {
 
 function unseal(config, actor, type, token, now) {
   if (!config || typeof token !== 'string' || token.length > MAX_TOKEN
-      || !/^[A-Za-z0-9_-]+$/.test(token)) throw new Error('Invalid trial reference.');
+      || !/^[A-Za-z0-9_-]+$/.test(token)) throw new Error('Invalid review reference.');
   const encoded = Buffer.from(token, 'base64url');
   if (encoded.length <= 28 || encoded.toString('base64url') !== token) {
-    throw new Error('Invalid trial reference.');
+    throw new Error('Invalid review reference.');
   }
   const decipher = createDecipheriv('aes-256-gcm', config.key, encoded.subarray(0, 12))
     .setAAD(purpose(type)).setAuthTag(encoded.subarray(12, 28));
@@ -139,7 +139,7 @@ function unseal(config, actor, type, token, now) {
       || value.projectKey !== config.projectKey
       || Boolean(value.allProjects) !== Boolean(config.allProjects)
       || value.expiresAt <= now) {
-    throw new Error('Trial reference expired or unavailable.');
+    throw new Error('Review reference expired or unavailable.');
   }
   return value;
 }
@@ -239,7 +239,7 @@ function evidence(config, { issue, page, source, catalogueProof }, { forSuggesti
 }
 
 function draftFrom(input, evidence) {
-  if (evidence.mode === 'question') throw new TrialQuestionOnly(evidence.question);
+  if (evidence.mode === 'question') throw new ReviewQuestionOnly(evidence.question);
   const { jiraQuote, before, after } = input ?? {};
   const texts = [jiraQuote, before, after];
   if (texts.some(text => typeof text !== 'string' || !text.trim() || Buffer.byteLength(text) > 700)
@@ -355,11 +355,11 @@ function sourceDigest(config, actor, source) {
 }
 
 function draftKey(config, actor, source) {
-  return 'rovo-trial:v1:' + sourceDigest(config, actor, source);
+  return 'review:v1:' + sourceDigest(config, actor, source);
 }
 
 function publicationIndexKey(config, actor, source) {
-  return 'rovo-trial:publication-index:v1:' + sourceDigest(config, actor, source);
+  return 'review:publication-index:v1:' + sourceDigest(config, actor, source);
 }
 
 function matchesResolution(record, actor, proof) {
@@ -375,17 +375,17 @@ function displayDraft({ source, draft, expiresAt, amended }, impact) {
   return { source, draft, expiresAt, impact, ...(amended ? { amended } : {}) };
 }
 
-function assertTrialSource(current, expected) {
+function assertReviewSource(current, expected) {
   assertViewedSource(current, expected);
-  if (!isDeepStrictEqual(current.catalogue, expected.catalogue)) throw new TrialSourceUnavailable();
+  if (!isDeepStrictEqual(current.catalogue, expected.catalogue)) throw new ReviewSourceUnavailable();
 }
 
-export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, storage, signChannel, publish, now = Date.now }) {
+export function createReview({ readSources, readCatalogue, readCatalogueAdf, storage, signChannel, publish, now = Date.now }) {
   async function currentSources(config, viewed, allowNewerPublication = false) {
-    if (!isTrialTarget(config, viewed) || !Number.isSafeInteger(viewed?.pageVersion) ||
+    if (!isReviewTarget(config, viewed) || !Number.isSafeInteger(viewed?.pageVersion) ||
         viewed.pageVersion < 1 ||
         (viewed.catalogue?.pageId ?? null) !== (config.cataloguePageId ?? null)) {
-      throw new TrialSourceUnavailable('viewed_source');
+      throw new ReviewSourceUnavailable('viewed_source');
     }
     let stage = 'source_read';
     try {
@@ -401,7 +401,7 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
       let catalogue = await readCatalogue(pageId, config.issueKey);
       stage = 'catalogue_origin';
       const siteId = verifiedCatalogueOrigin(current, catalogue);
-      if (!siteId) throw new TrialSourceUnavailable();
+      if (!siteId) throw new ReviewSourceUnavailable();
       if (readCatalogueAdf && inspectCatalogue(catalogue, { pageId, siteId }).nativeLinksUnverified) {
         stage = 'catalogue_adf_read';
         const alternate = await readCatalogueAdf(pageId);
@@ -410,12 +410,12 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
       }
       stage = 'catalogue_proof';
       const proof = verifiedCatalogueProof(current, catalogue, config.cataloguePageId);
-      if (!proof) throw new TrialSourceUnavailable();
+      if (!proof) throw new ReviewSourceUnavailable();
       stage = 'catalogue_snapshot';
-      if (!isDeepStrictEqual(proof.snapshot, viewed.catalogue)) throw new TrialSourceUnavailable();
+      if (!isDeepStrictEqual(proof.snapshot, viewed.catalogue)) throw new ReviewSourceUnavailable();
       return { ...current, source: { ...current.source, catalogue: proof.snapshot }, catalogueProof: proof };
     } catch (error) {
-      throw new TrialSourceUnavailable(stage, error?.status);
+      throw new ReviewSourceUnavailable(stage, error?.status);
     }
   }
 
@@ -441,16 +441,16 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
       ...(catalogue ? { catalogue: { section: catalogue.section, quote: catalogue.quote } } : {}),
     };
     const reviewDigest = digest(review);
-    return { review, reviewDigest, key: 'rovo-trial:alignment:v1:' + sourceDigest(config, actor, source) };
+    return { review, reviewDigest, key: 'review:alignment:v1:' + sourceDigest(config, actor, source) };
   }
 
   async function authorizedProposal(config, actor, viewed, confirmation) {
     const incoming = unseal(config, actor, 'confirmation', confirmation, now());
     const sources = await currentSources(config, viewed);
     const current = evidence(config, sources);
-    assertTrialSource(current.source, incoming.source);
+    assertReviewSource(current.source, incoming.source);
     if (incoming.scopedProofDigest && incoming.scopedProofDigest !== digest(scopedProposalSnapshot(sources))) {
-      throw new TrialSourceUnavailable();
+      throw new ReviewSourceUnavailable();
     }
     return { incoming, sources, current };
   }
@@ -479,7 +479,7 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
   async function recordDecision(config, actor, source, candidate, matches) {
     const { key, record } = await currentDecision(config, actor, source, candidate.proposalId);
     if (matches(record)) return record;
-    if (record) throw new TrialDecisionConflict();
+    if (record) throw new ReviewDecisionConflict();
     try {
       await storage.putNew(key, candidate);
       return candidate;
@@ -487,7 +487,7 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
       // Read back a concurrent decision or a write with a lost response.
       const winner = await storage.get(key);
       if (matches(winner)) return winner;
-      if (winner) throw new TrialDecisionConflict();
+      if (winner) throw new ReviewDecisionConflict();
       throw error;
     }
   }
@@ -501,7 +501,7 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
   }
 
   async function publicationSources(config, actor, viewed, reviewedVersion) {
-    if (config?.mode === 'question') throw new TrialQuestionOnly();
+    if (config?.mode === 'question') throw new ReviewQuestionOnly();
     const current = await currentSources(config, viewed, true);
     return publicationFromSource(config, actor, current, reviewedVersion);
   }
@@ -512,10 +512,10 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
       throw new Error('Choose a valid reviewed page version.');
     }
     const hold = ticketReviewHold(current.issue);
-    if (hold) throw new TrialQuestionOnly(hold);
+    if (hold) throw new ReviewQuestionOnly(hold);
     const jira = reviewJiraText(current.issue);
     const body = current.page.body.storage.value;
-    if (needsBatchCompletion(jira, body)) throw new TrialQuestionOnly(batchCompletionQuestion);
+    if (needsBatchCompletion(jira, body)) throw new ReviewQuestionOnly(batchCompletionQuestion);
     const reviewed = { ...source, pageVersion: reviewedVersion };
     const versions = {
       reviewedVersion, publishedVersion: source.pageVersion,
@@ -531,7 +531,7 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
     return {
       versions, jira, body, settingSource, catalogueProof: current.catalogueProof,
       proof: { reviewed, published: source, contentDigest: digest(snapshot) },
-      resolutionKey: 'rovo-trial:resolution:v1:' + sourceDigest(config, actor, reviewed),
+      resolutionKey: 'review:resolution:v1:' + sourceDigest(config, actor, reviewed),
     };
   }
 
@@ -555,7 +555,7 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
     if (typeof saved.draft?.jiraQuote !== 'string' ||
         !boundedEvidence(publication.jira).includes(saved.draft.jiraQuote) ||
         saved.draft.catalogueQuote !== publication.catalogueProof?.quote) {
-      throw new TrialSourceUnavailable();
+      throw new ReviewSourceUnavailable();
     }
     const proof = replacementProof(saved.draft, publication.jira, undefined, publication);
     if (proof.reason) return { status: 'insufficient_evidence', reasons: [proof.reason], findings: [] };
@@ -580,10 +580,10 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
   return {
     currentEvidence,
     issueSelection(config, actor, source, narrative) {
-      if (!isProjectMode(config)) throw new TrialSourceUnavailable();
+      if (!isProjectMode(config)) throw new ReviewSourceUnavailable();
       configForCase(config, source);
       if (typeof source.jiraUpdated !== 'string' || !source.jiraUpdated.trim() ||
-          !Number.isSafeInteger(source.pageVersion) || source.pageVersion < 1) throw new TrialSourceUnavailable();
+          !Number.isSafeInteger(source.pageVersion) || source.pageVersion < 1) throw new ReviewSourceUnavailable();
       const selection = { ...tokenIdentity(config, actor), source, expiresAt: now() + SESSION_MS };
       const discoveryAnalysis = captureReviewAnalysis(narrative);
       if (discoveryAnalysis.length) {
@@ -595,11 +595,11 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
     configForPanel(config, actor, viewed) {
       if (!isProjectMode(config)) return config;
       try {
-        const { source, discoveryAnalysis } = unseal(config, actor, 'selection', viewed?.trialSelection, now());
-        assertTrialSource(source, viewed);
+        const { source, discoveryAnalysis } = unseal(config, actor, 'selection', viewed?.reviewSelection, now());
+        assertReviewSource(source, viewed);
         return { ...configForCase(config, source), ...(discoveryAnalysis ? { discoveryAnalysis } : {}) };
       } catch {
-        throw new TrialSourceUnavailable('panel_selection');
+        throw new ReviewSourceUnavailable('panel_selection');
       }
     },
     async checkAlignment(config, actor, viewed) {
@@ -618,13 +618,13 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
     async confirmAlignment(config, actor, viewed, confirmation) {
       const incoming = unseal(config, actor, 'alignment', confirmation, now());
       const { question, review, reviewDigest, key } = await alignmentEvidence(config, actor, viewed);
-      if (question || reviewDigest !== incoming.reviewDigest) throw new TrialSourceUnavailable();
+      if (question || reviewDigest !== incoming.reviewDigest) throw new ReviewSourceUnavailable();
       const record = { schemaVersion: 1, actor, reviewDigest, confirmedAt: now() };
       const matches = saved => saved?.schemaVersion === 1 && saved.actor === actor &&
         saved.reviewDigest === reviewDigest && Number.isSafeInteger(saved.confirmedAt);
       const saved = await storage.get(key);
       if (matches(saved)) return { ...review, confirmedAt: saved.confirmedAt };
-      if (saved) throw new TrialSourceUnavailable();
+      if (saved) throw new ReviewSourceUnavailable();
       try {
         await storage.putNewResolution(key, record);
         return { ...review, confirmedAt: record.confirmedAt };
@@ -676,7 +676,7 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
       const { question, impact } = evaluateDraft(draft, latest);
       if (question) return finish('replacement_unverified', { question });
       if (impact.scope && !isDeepStrictEqual(scopedProposalSnapshot(sources), scopedProposalSnapshot(latest))) {
-        throw new TrialSourceUnavailable();
+        throw new ReviewSourceUnavailable();
       }
       const preview = draftPreview(config, {
         ...tokenIdentity(config, actor), id: randomUUID(), source: current.source,
@@ -711,7 +711,7 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
       const session = unseal(config, actor, 'case', input?.reference, now());
       const selected = configForCase(config, session.source);
       const sources = await currentSources(selected, session.source);
-      if (session.question) throw new TrialQuestionOnly(session.question);
+      if (session.question) throw new ReviewQuestionOnly(session.question);
       const draft = draftFrom(input, evidence(selected, sources));
       const { question, impact } = evaluateDraft(draft, sources);
       const proposal = seal(config.key, 'proposal', {
@@ -726,9 +726,9 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
       const incoming = unseal(config, actor, 'proposal', proposal, now());
       const sources = await currentSources(config, viewed);
       const current = evidence(config, sources);
-      assertTrialSource(current.source, incoming.source);
+      assertReviewSource(current.source, incoming.source);
       if (incoming.scopedProofDigest && incoming.scopedProofDigest !== digest(scopedProposalSnapshot(sources))) {
-        throw new TrialSourceUnavailable();
+        throw new ReviewSourceUnavailable();
       }
       if (current.question || incoming.question) return { question: current.question ?? incoming.question };
       const draft = draftFrom(incoming.draft, current);
@@ -739,7 +739,7 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
       const { incoming, current, sources } = await authorizedProposal(config, actor, viewed, confirmation);
       const draft = draftFrom({ ...incoming.draft, after }, current);
       const { question, impact } = evaluateDraft(draft, sources);
-      if (question) throw new TrialQuestionOnly(question);
+      if (question) throw new ReviewQuestionOnly(question);
       return draftPreview(config, incoming, draft, impact);
     },
     async save(config, actor, viewed, confirmation, displayedDraft) {
@@ -748,7 +748,7 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
       if (!isDeepStrictEqual(displayedDraft, draft)) throw new Error('Review the exact proposed text first.');
 
       const { verification, question, impact } = evaluateDraft(draft, sources);
-      if (question) throw new TrialQuestionOnly(question);
+      if (question) throw new ReviewQuestionOnly(question);
       const amended = Boolean(incoming.originalAfterDigest && incoming.originalAfterDigest !== digest(draft.after));
       const record = { source: current.source, proposalId: incoming.id, draft, amended, verification, expiresAt: now() + DRAFT_MS };
       const saved = await recordDecision(config, actor, current.source, record, existing =>
@@ -807,22 +807,22 @@ export function createRovoTrial({ readSources, readCatalogue, readCatalogueAdf, 
       return { ...versions, ...review, verificationToken };
     },
     async confirmPublication(config, actor, viewed, verificationToken) {
-      if (config?.mode === 'question') throw new TrialQuestionOnly();
+      if (config?.mode === 'question') throw new ReviewQuestionOnly();
       const incoming = unseal(config, actor, 'publication', verificationToken, now());
       const publication = await publicationSources(config, actor, viewed, incoming.proof.reviewed.pageVersion);
       const { proof, versions, resolutionKey } = publication;
-      if (!isDeepStrictEqual(proof, incoming.proof)) throw new TrialSourceUnavailable();
+      if (!isDeepStrictEqual(proof, incoming.proof)) throw new ReviewSourceUnavailable();
 
       const matches = record => matchesResolution(record, actor, proof) && record.reviewDigest === incoming.reviewDigest;
       const existing = await storage.get(resolutionKey);
       if (existing) {
-        if (!matches(existing)) throw new TrialSourceUnavailable();
+        if (!matches(existing)) throw new ReviewSourceUnavailable();
         await indexVerifiedPublication(config, actor, publication);
         return displayResolution(existing, versions);
       }
       const review = await reviewPublication(config, actor, publication);
       if (review.status !== 'ready_for_human_confirmation' || digest(review) !== incoming.reviewDigest) {
-        throw new TrialSourceUnavailable();
+        throw new ReviewSourceUnavailable();
       }
       const record = {
         schemaVersion: 1, status: 'resolved_verified', actor, proof,

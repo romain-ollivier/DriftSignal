@@ -15,7 +15,7 @@ modules:
       resolver:
         function: resolver
   rovo:agent:
-    - key: driftsignal-staging-review
+    - key: driftsignal-review
       name: DriftSignal Review
       description: Check a Jira change against its Confluence runbook and propose a documentation draft for human review.
       prompt: |
@@ -48,28 +48,28 @@ modules:
         question_required, ask that question in chat. When a draft is delivered,
         tell the reviewer to confirm it in the Jira panel.
       actions:
-        - driftsignal-trial-evidence
-        - driftsignal-trial-draft
+        - driftsignal-review-evidence
+        - driftsignal-review-draft
   action:
-    - key: driftsignal-trial-evidence
+    - key: driftsignal-review-evidence
       name: Read review evidence
-      function: trial-evidence
+      function: review-evidence
       actionVerb: GET
       description: Read the current authorized Jira and Confluence evidence for the open DriftSignal review.
       inputs:
         reference:
-          title: Trial reference
+          title: Review reference
           type: string
           required: true
           description: Exact opaque reference provided by the Jira panel.
-    - key: driftsignal-trial-draft
+    - key: driftsignal-review-draft
       name: Return draft to Jira
-      function: trial-draft
+      function: review-draft
       actionVerb: GET
       description: Preview the draft in the open Jira panel for the reviewer to approve.
       inputs:
         reference:
-          title: Trial reference
+          title: Review reference
           type: string
           required: true
           description: Exact opaque reference provided by the Jira panel.
@@ -89,16 +89,16 @@ modules:
           required: true
           description: Exact replacement text to preview for the reviewer.
   llm:
-    - key: driftsignal-trial-llm
+    - key: driftsignal-llm
       model:
         - claude
   function:
     - key: resolver
       handler: index.handler
-    - key: trial-evidence
-      handler: index.rovoTrialEvidence
-    - key: trial-draft
-      handler: index.rovoTrialDraft
+    - key: review-evidence
+      handler: index.reviewEvidence
+    - key: review-draft
+      handler: index.reviewDraft
 resources:
   - key: main
     path: static/app/dist

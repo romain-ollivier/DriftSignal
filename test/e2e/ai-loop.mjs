@@ -111,7 +111,7 @@ export async function exerciseAiLoop(t, caseName) {
   // Exercise the alternative agent channel up to review and cancellation.
   await button(a, 'Review with Rovo').click();
   await save().waitFor();
-  await button(a, 'Cancel Rovo trial').click();
+  await button(a, 'Cancel Rovo review').click();
   assert.equal(tenant.records.size, 0);
 
   await suggest();

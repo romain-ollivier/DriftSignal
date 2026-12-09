@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { invoke, router } from '@forge/bridge';
 import DocumentationImpact from './DocumentationImpact.jsx';
-import RovoTrialControls from './RovoTrialControls.jsx';
+import ReviewControls from './ReviewControls.jsx';
 
 const discoveryRoutes = {
   narrative_literal: 'Jira wording',
@@ -107,7 +107,7 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
 
   const assisted = report?.engine === 'ASSISTED';
   const needsSource = report && (report.coverage?.catalogueAmbiguous || report.coverage?.catalogueIncomplete ||
-    report.coverage?.someReadsFailed || !report.documents.some(doc => doc.rovoTrial));
+    report.coverage?.someReadsFailed || !report.documents.some(doc => doc.reviewable));
   const message = error || (sourceUnverified ? sourceFailure : '');
   return <section className="sourceCard investigation">
     <div className="sourceHead">
@@ -185,14 +185,14 @@ export default function InvestigationPanel({ issueKey, sourceUnverified, onInves
                   onClick={() => router.open(doc.via.url)}>Open catalogue ↗</button>}
               </>}
               {!assisted && <p className="note">An endpoint mention may be historical, conditional, rollback-only or active. Human interpretation is required.</p>}
-              {doc.rovoTrial && <RovoTrialControls key={issueKey + '/' + doc.pageId + '/' + report.clientRunId}
+              {doc.reviewable && <ReviewControls key={issueKey + '/' + doc.pageId + '/' + report.clientRunId}
                 viewed={{ issueKey: report.issueKey, pageId: doc.pageId,
                   jiraUpdated: report.jiraUpdated, pageVersion: doc.contentEvidence?.pageVersion,
-                  ...(doc.rovoTrialCatalogue ? { catalogue: doc.rovoTrialCatalogue } : {}),
-                  ...(doc.rovoTrialSelection ? { trialSelection: doc.rovoTrialSelection } : {}) }}
+                  ...(doc.reviewCatalogue ? { catalogue: doc.reviewCatalogue } : {}),
+                  ...(doc.reviewSelection ? { reviewSelection: doc.reviewSelection } : {}) }}
                 report={report} doc={doc}
-                showModelCheck={doc.rovoTrialModel}
-                showVerification={doc.rovoTrialVerification}
+                modelAvailable={doc.reviewModel}
+                showVerification={doc.reviewVerification}
                 onAccessUnverified={() => invalidateSourceEvidence(report.clientRunId)} />}
             </div>}
           </div>)}

@@ -37,7 +37,7 @@ export function endpointReplacementStatus(draft, jiraDescription) {
   if (!previous.length && !replacement.length) return null;
   const [oldRoute] = previous;
   const [newRoute] = replacement;
-  // A trial changes a route, preserving the method, caller context and parameters.
+  // A draft changes a route, preserving the method, caller context and parameters.
   if (previous.length !== 1 || replacement.length !== 1 || oldRoute.value === newRoute.value ||
       (oldRoute.offset > 0 && !/[\s'"`(]/u.test(before[oldRoute.offset - 1])) ||
       after !== before.slice(0, oldRoute.offset) + newRoute.value + before.slice(oldRoute.offset + oldRoute.value.length)) {

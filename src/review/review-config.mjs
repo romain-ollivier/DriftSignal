@@ -1,4 +1,4 @@
-import { installationReviewConfig } from './trial.mjs';
+import { installationReviewConfig } from './engine.mjs';
 
 /**
  * The review configuration for the current invocation: any Jira project the

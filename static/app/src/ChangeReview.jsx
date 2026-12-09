@@ -17,7 +17,7 @@ export default function ChangeReview({ issueKey, sourceUnverified, onReviewStart
         if (!active) return;
         if (!result?.ok) throw new Error(result?.message || 'The investigation could not be completed.');
         const report = result.data;
-        const eligible = report.documents.filter(doc => doc.rovoTrial && doc.rovoTrialModel && doc.rovoTrialVerification);
+        const eligible = report.documents.filter(doc => doc.reviewable && doc.reviewModel && doc.reviewVerification);
         setState({ report, eligible, selected: automaticReviews(report, eligible) });
       } catch (error) {
         if (active) setState({ error: error.message });

@@ -9,7 +9,7 @@ import { addNarrativeQueries, profileNarrative } from '../src/discovery/narrativ
 import { createNarrativeProposer } from '../src/discovery/narrative-forge.mjs';
 import { inspectCatalogue } from '../src/discovery/catalogue-link.mjs';
 import { attachCatalogueAdf } from '../src/discovery/confluence-gateway.mjs';
-import { verifiedCatalogueProof } from '../src/rovo/catalogue-proof.mjs';
+import { verifiedCatalogueProof } from '../src/review/catalogue-proof.mjs';
 import { runInvestigation } from '../src/investigation/run-investigation.mjs';
 import { createPassageReader } from '../src/evidence/investigation-passages.mjs';
 import { automaticReviews } from '../src/investigation/automatic-review.mjs';

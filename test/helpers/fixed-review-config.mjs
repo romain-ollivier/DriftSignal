@@ -3,9 +3,9 @@ import { validIssueKey, validPageId } from '../../src/core.mjs';
 /**
  * Test-only configurations for the review engine: a fixed issue and page, or
  * a single project. Production installations always use the installation-wide
- * configuration from src/rovo/review-config.mjs.
+ * configuration from src/review/review-config.mjs.
  */
-export function trialConfig(appContext, env) {
+export function fixedReviewConfig(appContext, env) {
   const projectKey = env.DRIFTSIGNAL_TRIAL_PROJECT;
   const issueKey = env.DRIFTSIGNAL_TRIAL_ISSUE;
   const pageId = env.DRIFTSIGNAL_TRIAL_PAGE;
