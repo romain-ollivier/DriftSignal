@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 /** Model calls allowed per installation and UTC day unless overridden. */
-export const DEFAULT_DAILY_MODEL_CALLS = 200;
+export const DEFAULT_DAILY_MODEL_CALLS = 5;
 export const MODEL_CACHE_DAYS = 7;
 export const MODEL_CACHE_PREFIX = 'driftsignal:model-cache:v1:';
 export const MODEL_CALLS_PREFIX = 'driftsignal:model-calls:';
