@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { readPublishedBlocks } from '../src/evidence/published-page.mjs';
 import { createPublicationBaseline, reviewPublishedReplacement } from '../src/evidence/publication-review.mjs';
 
-const corpus = JSON.parse(readFileSync(new URL('../fixtures/lot-a/corpus.json', import.meta.url)));
+const corpus = JSON.parse(readFileSync(new URL('./fixtures/lot-a-corpus.json', import.meta.url)));
 const page = id => corpus.pages.find(item => item.id === id).body;
 const ticket = id => corpus.tickets.find(item => item.id === id).description.join('\n');
 const published = id => corpus.publishedVariants.find(item => item.id === id).body;

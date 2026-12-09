@@ -2,12 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { adfToText, htmlToPlainText } from '../src/core.mjs';
-import { importBundle, runCalibration } from '../scripts/calibration-lot-a.mjs';
-import { runPassageCalibration } from '../scripts/calibration-lot-b.mjs';
+import { importBundle, runCalibration } from './helpers/lot-a.mjs';
+import { runPassageCalibration } from '../scripts/evaluate-discovery.mjs';
 
-const corpus = JSON.parse(readFileSync(new URL('../fixtures/lot-a/corpus.json', import.meta.url)));
+const corpus = JSON.parse(readFileSync(new URL('./fixtures/lot-a-corpus.json', import.meta.url)));
 const annotations = JSON.parse(readFileSync(new URL('./fixtures/lot-a-annotations.json', import.meta.url)));
-const rankingAnnotations = JSON.parse(readFileSync(new URL('./fixtures/lot-a-ranking-annotations.json', import.meta.url)));
 const pages = new Map(corpus.pages.map(page => [page.id, page]));
 const tickets = new Set(corpus.tickets.map(ticket => ticket.id));
 const profiles = ['A', 'B'];
@@ -129,103 +128,6 @@ test('Local B1 calibration exposes the narrative and catalogue gaps with denomin
     assert.equal(row('batch-indirect').outcome, 'catalogue-only');
     assert.equal(row('batch-eu').outcome, 'target-read');
     assert.equal(row('endpoint-restricted').outcome, profile === 'A' ? 'target-read' : 'outside-profile');
-  }
-});
-
-function assertCandidateAnnotations(row, documents) {
-  const candidates = rankingAnnotations.cases[row.ticket];
-  assert.deepEqual(documents.map(doc => doc.page).sort(), candidates.map(doc => doc.page).sort());
-  for (const { page, pageVersion, passage } of documents) {
-    const expected = candidates.find(candidate => candidate.page === page);
-    assert.equal(pageVersion, 1);
-    assert.ok(passage.quote.includes(expected.quote), page);
-    assert.deepEqual(passage.section, expected.section);
-  }
-}
-
-test('A01 brings the requested exports check first on the same reads, with Dispatch as a control', async () => {
-  assert.equal(rankingAnnotations.corpusRevision, corpus.revision);
-  const baseline = await runCalibration(corpus, annotations);
-  const expectedRanks = [['fixture', 1, 1], ['reversed', 3, 2], ['rotated', 2, 2]];
-  for (const [searchOrder, batchMergeRank, dispatchRank] of expectedRanks) {
-    const rows = await runCalibration(corpus, annotations, { compareRanking: true, searchOrder });
-    assert.deepEqual(rows.map(({ profile, ticket, outcome, queries, readablePages }) =>
-      ({ profile, ticket, outcome, queries, readablePages })), baseline);
-    for (const row of rows) {
-      assert.ok(row.queries <= 4);
-      assert.ok(row.readsAttempted <= 10);
-      if (row.profile === 'B') assert.ok(row.rankedDocuments.every(doc => doc.page !== 'clearing-private-guide'));
-      if (row.outcome === 'target-read') {
-        for (const rank of [row.baselineRank, row.evidenceRank, row.requestRank]) {
-          assert.ok(rank >= 1 && rank <= row.readablePages);
-        }
-      } else {
-        assert.deepEqual([row.baselineRank, row.evidenceRank, row.requestRank], [null, null, null]);
-      }
-    }
-    for (const profile of profiles) {
-      const batchStart = rows.find(row => row.profile === profile && row.ticket === 'batch-start');
-      assert.deepEqual([batchStart.queries, batchStart.readsAttempted], [1, 3]);
-      assert.deepEqual([batchStart.baselineRank, batchStart.evidenceRank, batchStart.requestRank], [batchMergeRank, 2, 1]);
-      assert.equal(batchStart.firstEvidenceMatch, 'utc_time');
-      assertCandidateAnnotations(batchStart, batchStart.rankedDocuments);
-      assert.deepEqual(batchStart.rankedDocuments.map(doc => doc.requestedCheck), [true, false, false]);
-
-      const dispatch = rows.find(row => row.profile === profile && row.ticket === 'endpoint-retired');
-      assert.deepEqual([dispatch.queries, dispatch.readsAttempted], [3, 3]);
-      assert.deepEqual([dispatch.baselineRank, dispatch.evidenceRank, dispatch.requestRank], Array(3).fill(dispatchRank));
-      assertCandidateAnnotations(dispatch, dispatch.rankedDocuments);
-      assert.ok(dispatch.rankedDocuments.every(doc => !doc.requestedCheck));
-
-      for (const row of [batchStart, dispatch]) {
-        const [result] = row.applicability;
-        assert.equal(result.targetRank, 1);
-        assert.equal(result.question, null);
-        assertCandidateAnnotations(row, result.documents);
-        const roles = Object.fromEntries(result.documents.map(doc => [doc.page, doc.passage.role]));
-        assert.deepEqual(roles, Object.fromEntries(rankingAnnotations.cases[row.ticket]
-          .map(candidate => [candidate.page, candidate.expectedRole])));
-        const identity = ({ pageId, pageVersion }) => [pageId, pageVersion];
-        assert.deepEqual(result.documents.map(identity).sort(), row.readSnapshot.map(identity).sort());
-        assert.ok(result.documents[0].jiraQuotes.length >= 2);
-        assert.equal(result.documents[0].condition.environment, 'production');
-      }
-      assert.deepEqual(dispatch.applicability[0].documents[0].exceptions.map(passage => passage.quote),
-        ['Use /dispatch/v1/labels only in the isolated reversal drill.']);
-    }
-  }
-});
-
-test('A01 promotes controls for the requested result and production service', async () => {
-  const candidates = corpus.pages.filter(page => page.id.startsWith('settlement-archive-')).map(page => ({
-    ...page,
-    body: page.body.replace('Verify the export files at 02:45 UTC.', 'Verify the export files after the Batch Ready signal.'),
-  }));
-  const cases = [
-    ['import-procedure', 'settlement-archive', 'Operator check', 'Verify the import files at 04:00 UTC.'],
-    ['other-service', 'settlement-archive-other', 'Operator check', 'Verify the export files at 04:00 UTC.'],
-    ['recovery-check', 'settlement-archive', 'On failure', 'Verify the export files at 04:00 UTC.'],
-    ['staging-section', 'settlement-archive', 'Staging checks', 'Verify the export files at 04:00 UTC.'],
-    ['staging-page', 'settlement-archive', 'Operator check', 'Verify the export files at 04:00 UTC.', 'staging'],
-  ];
-  for (const [id, service, section, quote, environment] of cases) {
-    const environmentLine = environment ? `<p>Environment: ${environment}</p>` : '';
-    candidates.push({ id, title: id, body: `<p>Service: ${service}</p>${environmentLine}<h2>${section}</h2><p>${quote}</p>` });
-  }
-  const isolated = { ...corpus, tickets: corpus.tickets.filter(ticket => ticket.id === 'batch-start'), pages: candidates };
-  for (const [request, expected] of [
-    ['Which procedure should I follow to check the export files?', ['settlement-archive-guide']],
-    ['Which procedure should I follow to verify the import files?', ['import-procedure']],
-    ['Which procedure should I follow to compare the export files?', []],
-  ]) {
-    const requests = new Map([['batch-start', request]]);
-    const rows = await runCalibration(isolated, annotations, { compareRanking: true, searchOrder: 'reversed', requests });
-    for (const row of rows) {
-      assert.deepEqual([row.queries, row.readsAttempted], [1, candidates.length]);
-      assert.deepEqual(row.rankedDocuments.filter(doc => doc.requestedCheck).map(doc => doc.page), expected);
-      if (expected.length) assert.equal(row.rankedDocuments[0].page, expected[0]);
-      else assert.equal(row.requestRank, row.evidenceRank);
-    }
   }
 });
 

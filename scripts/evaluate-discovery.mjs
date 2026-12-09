@@ -7,7 +7,7 @@ import { resolveDirectPage } from '../src/discovery/confluence-cql.mjs';
 import { addNarrativeQueries, profileNarrative } from '../src/discovery/narrative-profile.mjs';
 import { planDiscoveryQueries } from '../src/discovery/query-planner.mjs';
 import { runInvestigation } from '../src/investigation/run-investigation.mjs';
-import { importBundle } from './calibration-lot-a.mjs';
+import { importBundle } from '../test/helpers/lot-a.mjs';
 
 const profiles = ['A', 'B'];
 const siteId = 'https://fixture.atlassian.net';
@@ -157,15 +157,15 @@ export async function runPassageCalibration(corpus, annotations) {
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const flag = process.argv[2];
   if (process.argv.length > 3 || (flag && flag !== '--json')) {
-    process.stderr.write('Usage: node scripts/calibration-lot-b.mjs [--json]\n');
+    process.stderr.write('Usage: node scripts/evaluate-discovery.mjs [--json]\n');
     process.exitCode = 1;
   } else {
-    const corpus = JSON.parse(readFileSync(new URL('../fixtures/lot-a/corpus.json', import.meta.url), 'utf8'));
+    const corpus = JSON.parse(readFileSync(new URL('../test/fixtures/lot-a-corpus.json', import.meta.url), 'utf8'));
     const annotations = JSON.parse(readFileSync(new URL('../test/fixtures/lot-a-annotations.json', import.meta.url), 'utf8'));
     const report = await runPassageCalibration(corpus, annotations);
     if (flag === '--json') console.log(JSON.stringify(report, null, 2));
     else {
-      console.log('Lot B passage calibration | ' + report.corpusRevision + ' | local search and scripted model response');
+      console.log('Discovery evaluation | ' + report.corpusRevision + ' | local search and scripted model response');
       console.table(report.summary);
     }
   }

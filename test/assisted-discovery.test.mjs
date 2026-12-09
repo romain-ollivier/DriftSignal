@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { htmlToPlainText } from '../src/core.mjs';
-import { importBundle } from '../scripts/calibration-lot-a.mjs';
+import { importBundle } from './helpers/lot-a.mjs';
 import { profileJiraChange } from '../src/discovery/change-profiler.mjs';
 import { planDiscoveryQueries } from '../src/discovery/query-planner.mjs';
 import { addNarrativeQueries, profileNarrative } from '../src/discovery/narrative-profile.mjs';
@@ -14,7 +14,7 @@ import { runInvestigation } from '../src/investigation/run-investigation.mjs';
 import { createPassageReader } from '../src/evidence/investigation-passages.mjs';
 import { automaticReviews } from '../src/investigation/automatic-review.mjs';
 
-const corpus = JSON.parse(readFileSync(new URL('../fixtures/lot-a/corpus.json', import.meta.url)));
+const corpus = JSON.parse(readFileSync(new URL('./fixtures/lot-a-corpus.json', import.meta.url)));
 const bundle = importBundle(corpus);
 const siteId = 'https://fixture.atlassian.net';
 const empty = { schemaVersion: 1, declarations: [], terms: [] };

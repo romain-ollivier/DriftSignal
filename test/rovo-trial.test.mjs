@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { importBundle } from '../scripts/calibration-lot-a.mjs';
+import { importBundle } from './helpers/lot-a.mjs';
 import { profileJiraChange } from '../src/discovery/change-profiler.mjs';
 import { planDiscoveryQueries } from '../src/discovery/query-planner.mjs';
 import { runInvestigation } from '../src/investigation/run-investigation.mjs';
@@ -31,7 +31,7 @@ const env = {
 };
 const config = trialConfig(app, env);
 const project = trialConfig(app, { ...env, DRIFTSIGNAL_TRIAL_PROJECT: 'STAGING' });
-const calibration = JSON.parse(readFileSync(new URL('../fixtures/lot-a/corpus.json', import.meta.url)));
+const calibration = JSON.parse(readFileSync(new URL('./fixtures/lot-a-corpus.json', import.meta.url)));
 const origin = 'https://fixture.atlassian.net';
 
 function setup({

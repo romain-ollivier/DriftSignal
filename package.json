@@ -8,9 +8,7 @@
     "build": "npm --prefix static/app run build",
     "test": "node --test test/*.test.mjs",
     "check": "npm test && npm run build",
-    "benchmark:calibration": "node scripts/calibration-lot-a.mjs",
-    "benchmark:a01": "node scripts/evaluate-a01.mjs",
-    "benchmark:lot-b": "node scripts/calibration-lot-b.mjs",
+    "evaluate": "node scripts/evaluate-discovery.mjs",
     "test:e2e:ai": "node --experimental-test-module-mocks --test test/e2e/*.test.mjs"
   },
   "dependencies": {

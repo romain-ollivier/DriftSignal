@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { mock } from 'node:test';
 
 export const origin = 'https://fixture.atlassian.net';
-const corpus = JSON.parse(readFileSync(new URL('../../fixtures/lot-a/corpus.json', import.meta.url)));
+const corpus = JSON.parse(readFileSync(new URL('../fixtures/lot-a-corpus.json', import.meta.url)));
 const cases = {
   agate: {
     ticketId: 'batch-indirect', guideId: 'agate-dependent-guide', key: 'TRIAL-7', viaCatalogue: true,
