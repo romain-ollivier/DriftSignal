@@ -730,7 +730,7 @@ test('An amended Agate draft binds the original citations and verifies the exact
   const initial = await prepare(fixture, recommendation, settings, displayed);
   const after = 'After Snapshot Finalized, compare the exported totals.';
   const amend = text => trial.amend(settings, 'account-a', displayed, initial.confirmation, text);
-  for (const invalid of [initial.draft.before, '   ', 'x'.repeat(351)]) {
+  for (const invalid of [initial.draft.before, '   ', 'x'.repeat(701)]) {
     await assert.rejects(amend(invalid), /replacement and literal source quotes/);
   }
   await assert.rejects(trial.amend(settings, 'account-b', displayed, initial.confirmation, after));

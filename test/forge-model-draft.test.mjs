@@ -27,7 +27,7 @@ test('Partial, multiple, malformed and oversized tool outputs and timeout stay u
   const c = call({ decision: 'replace', ...replacement });
   for (const bad of [response([c], 'max_tokens'), response([c, c]), response([]),
     response([call({ decision: 'abstain', after: 'extra' })]),
-    response([call({ decision: 'replace', ...replacement, after: 'x'.repeat(351) })]),
+    response([call({ decision: 'replace', ...replacement, after: 'x'.repeat(701) })]),
     response([call('{broken')]), response([call('[]')]),
     response([call(JSON.stringify({ decision: 'abstain' }) + ' '.repeat(16_384))])]) {
     await assert.rejects(proposeModelDraft(excerpts, { model: 'fixture', chat: async () => bad }));
