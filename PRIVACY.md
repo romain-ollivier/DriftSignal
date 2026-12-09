@@ -1,6 +1,6 @@
 # DriftSignal Privacy Policy
 
-**Draft prepared on 8 December 2026. This policy describes DriftSignal version 2.0.0.**
+**Last updated 9 December 2026. This policy describes DriftSignal 1.0.0.**
 
 ## 1. Publisher and scope
 
@@ -14,10 +14,11 @@ This policy describes how data is handled when you use DriftSignal in Jira Cloud
 | --- | --- | --- |
 | Jira | Issue key, title, description, status, components and last updated time. The text may include personal data entered by your organization. | Understand the change and its scope, find the affected instructions and check that the issue used for the decision is still current. |
 | Confluence | Page IDs, titles, links, documentation context, versions and content of pages read during the review. | Find the published instruction, cite relevant passages, present a proposed correction and check the published version after the user updates it. |
-| Account and review decisions | Atlassian account ID, installation ID, source references, decisions and timestamps. Depending on the action, DriftSignal may also store approved wording, excerpts needed for verification or the reviewer's written reasoning. | Keep drafts and decisions private to the relevant account, retrieve confirmations and verify them against their sources. |
+| Account and review decisions | Atlassian account ID, installation ID, source references, decisions and timestamps. Depending on the action, DriftSignal may also store approved wording and the excerpts needed for verification. | Keep drafts and decisions private to the relevant account, retrieve confirmations and verify them against their sources. |
+| AI usage | A digest of the account and request, the model's answer for that request, and a daily count of model calls for the installation. | Avoid repeating identical model calls and limit usage per site. |
 | Diagnostics and support | Technical information such as error codes, the step that failed or a response status. For support requests, your email address, message and any attachments you choose to send. | Diagnose incidents, respond to requests and follow up on their resolution. |
 
-DriftSignal reads Jira and Confluence with the permissions of the account that starts the review. Drafts and decisions are tied to the installation and the relevant account. The app rechecks access to the sources before retrieving a private review or verifying a decision against the published page. Users make any changes to Jira or Confluence themselves. In this version, approval saves the decision in DriftSignal, and the user makes the corresponding edit in Confluence.
+DriftSignal reads Jira and Confluence with the permissions of the account that starts the review. Drafts and decisions are tied to the installation and the relevant account. The app rechecks access to the sources before retrieving a saved draft or verifying a decision against the published page. Users make any changes to Jira or Confluence themselves. In this version, approval saves the decision in DriftSignal, and the user makes the corresponding edit in Confluence.
 
 ## 3. Use of AI
 
@@ -34,7 +35,8 @@ Processing locations depend on the Atlassian services used and how they are conf
 ## 5. Retention
 
 - **Approved drafts.** Drafts are available for 24 hours after saving. Forge storage is configured to expire these records after one day. Expiry in the app and physical deletion by the underlying infrastructure may occur at different times.
-- **Confirmations and review history.** Certain records, including confirmations that an instruction should be kept, publication verification records and private review history, remain in the installation's storage so decisions can be retrieved. Version 2.0.0 does not automatically expire these records.
+- **Cached AI answers and usage counters.** A model answer is cached for the same account and request for seven days. Daily call counters expire after two days.
+- **Confirmations.** Confirmations that an instruction should be kept, and publication verification records, remain in the installation's storage so decisions can be retrieved. Version 1.0.0 does not automatically expire these records.
 - **Technical logs and support requests.** Forge-hosted logs follow the platform's retention schedule. Support correspondence is kept as long as necessary to handle the request and follow up.
 - **Uninstallation.** Uninstalling DriftSignal ends its use on the site. Atlassian then applies its Forge data deletion and recovery lifecycle. Your organization continues to manage issues, pages and their versions in Jira and Confluence. [Forge data lifecycle](https://developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/)
 

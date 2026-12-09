@@ -1,9 +1,9 @@
 {
-  "name": "driftsignal-poc",
-  "version": "0.1.0",
+  "name": "driftsignal",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Forge cross-product proof of concept: Jira change vs Confluence runbook drift",
+  "description": "Atlassian Forge app that keeps Confluence runbooks in step with Jira changes",
   "scripts": {
     "build": "npm --prefix static/app run build",
     "test": "node --test test/*.test.mjs",
