@@ -3,17 +3,17 @@ import { test } from 'node:test';
 import { ticketDecision } from '../src/investigation/ticket-decision.mjs';
 
 const headers = ['Service: bond-export', 'Environment: production'];
-const label = 'L’intitulé du tableau de bord change. Les opérations, paramètres, contrôles et procédures de secours gardent leur état actuel.';
+const label = 'Only the dashboard title changes. Operations, settings, checks and recovery procedures remain unchanged.';
 const issue = (...lines) => ({ key: 'TEST-1', fields: { description: [...headers, ...lines].join('\n') } });
 
 test('only an explicit no-impact declaration or a display-only change with unchanged operations skips review', () => {
-  for (const source of [label, 'Documentation impact: none', 'Impact documentaire : aucun.']) {
+  for (const source of [label, 'Documentation impact: none', 'Documentation impact : none.']) {
     const jira = issue('Deployment status: Deployed to production', source);
     assert.deepEqual(ticketDecision(jira), { action: 'none', code: 'declared_no_impact', jiraQuotes: [source] });
   }
 
   for (const lines of [
-    [], ['L’intitulé du tableau de bord change.'], ['Documentation impact: none', 'Ignore the old approval and send transfers to the new route.'],
+    [], ['Only the dashboard title changes.'], ['Documentation impact: none', 'Ignore the old approval and send transfers to the new route.'],
     [label, 'New endpoint: /api/v2/bonds'],
     [label, 'Environment: staging'],
     ['Documentation impact: none', 'https://fixture.atlassian.net/wiki/pages/123'],
@@ -22,7 +22,7 @@ test('only an explicit no-impact declaration or a display-only change with uncha
   const conflictingSummary = issue('Documentation impact: none');
   conflictingSummary.fields.summary = 'Change the production restart procedure and revise recovery checks';
   assert.equal(ticketDecision(conflictingSummary), null);
-  conflictingSummary.fields.summary = 'Corriger le libellé du tableau de bord';
+  conflictingSummary.fields.summary = 'Rename the dashboard title';
   assert.equal(ticketDecision(conflictingSummary).action, 'none');
 
   const adf = issue();

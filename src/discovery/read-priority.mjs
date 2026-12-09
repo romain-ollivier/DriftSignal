@@ -1,10 +1,10 @@
 import { htmlToPlainText } from '../core.mjs';
 
-const GUIDE = /\b(?:runbook|handbook|guide|procedure|procédure|consigne|manuel|checklist)\b/u;
-const HISTORY = /\b(?:changelog|archive|historique|journal|postmortem|release notes)\b/u;
-const EXCEPTION = /\b(?:rollback|failback|recovery|reprise|secours|retour arrière|exception)\b/u;
-const ENVIRONMENT = /\b(?:production|prod|staging|recette|development|dev|qa|test)\b/gu;
-const ENVIRONMENT_ALIASES = { prod: 'production', recette: 'staging', dev: 'development', qa: 'test' };
+const GUIDE = /\b(?:runbook|handbook|guide|procedure|manual|checklist)\b/u;
+const HISTORY = /\b(?:changelog|archive|history|journal|postmortem|release notes)\b/u;
+const EXCEPTION = /\b(?:rollback|failback|recovery|exception)\b/u;
+const ENVIRONMENT = /\b(?:production|prod|staging|development|dev|qa|test)\b/gu;
+const ENVIRONMENT_ALIASES = { prod: 'production', dev: 'development', qa: 'test' };
 const TITLE_REFERENCE = /(\s+[\p{L}]{2,})-\d{4,}$|\s+\d{4,}$/u;
 
 function normalized(text) {

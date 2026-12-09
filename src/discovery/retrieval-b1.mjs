@@ -386,7 +386,7 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
     if ([...incompleteSources].some(key => key !== destination)) return { incomplete: true };
     return choice;
   }
-  const exerciseCatalogueTitle = /\b(?:catalog(?:ue)?|registre|registry|register)(?:\s+de\s+|\s+d['’]|\s+for\s+|\s+)(?:exercices?|simulation|training|sandbox|staging|qa)\b/iu;
+  const exerciseCatalogueTitle = /\b(?:(?:catalog(?:ue)?|registry|register)(?:\s+for\s+|\s+)(?:exercises?|simulation|training|sandbox|staging|qa)|(?:exercise|simulation|training|sandbox|staging|qa)\s+(?:catalog(?:ue)?|registry|register))\b/iu;
 
   // Search titles help allocate the last read. The published relationship
   // still comes exclusively from the permission-checked catalogue body.

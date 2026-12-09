@@ -15,26 +15,26 @@ const issue = { key: 'FIX-9', fields: { description: [
   'Environment: production',
   'Old endpoint: /entries/v1',
   'New endpoint: /entries/v2',
-  'Retirer la route V1 du trafic nominal en EU.',
+  'Retire route V1 from normal traffic in EU.',
 ].join('\n') } };
 const profile = profileJiraChange(issue);
 const base = planDiscoveryQueries(profile, { maxCqlQueries: 4 });
 
 test('apostrophe-only grounding restores the source and refuses ambiguous or reconstructed quotes', async () => {
-  assert.equal(sourceQuote('À l’agence Est, conserver l’archive.', "l'agence Est"), 'l’agence Est');
-  assert.equal(sourceQuote("À l'agence Est", 'l’agence Est'), "l'agence Est");
-  assert.equal(sourceQuote('l’agence Est, l’agence Est', "l'agence Est"), null);
-  assert.equal(sourceQuote('L’agence Est reste active. Exception. Conserver l’archive.', "L'agence Est reste active. Conserver l'archive."), null);
-  assert.equal(sourceQuote('Commande ‘activer’', "Commande 'activer'"), null);
+  assert.equal(sourceQuote('At the East agency’s desk, keep the archive.', "East agency's desk"), 'East agency’s desk');
+  assert.equal(sourceQuote("At the East agency's desk", 'East agency’s desk'), "East agency's desk");
+  assert.equal(sourceQuote('agency’s desk, agency’s desk', "agency's desk"), null);
+  assert.equal(sourceQuote('The East agency’s desk stays open. Exception. Keep the archive.', "The East agency's desk stays open. Keep the archive."), null);
+  assert.equal(sourceQuote('Command ‘enable’', "Command 'enable'"), null);
 
-  const text = 'Pour l’agence Est, attendre le reçu d’audit.';
+  const text = 'For the East desk, wait for the agency’s audit receipt.';
   const jira = { ...issue, fields: { description: 'Service: mast-export\n' + text } };
   const result = await profileNarrative(jira, async () => ({
     declarations: [{ line: 2, quote: text.replaceAll('’', "'") }],
-    impacts: [{ kind: 'nominal', line: 2, instruction: { line: 2, text: "attendre le reçu d'audit" }, searchTerms: ['reçu audit'] }],
+    impacts: [{ kind: 'nominal', line: 2, instruction: { line: 2, text: "wait for the agency's audit receipt" }, searchTerms: ['audit receipt'] }],
   }), { planImpacts: true });
   assert.deepEqual(result.declarations, [{ line: 2, quote: text }]);
-  assert.deepEqual(result.impacts[0].instruction, { line: 2, text: 'attendre le reçu d’audit' });
+  assert.deepEqual(result.impacts[0].instruction, { line: 2, text: 'wait for the agency’s audit receipt' });
 });
 
 test('the model proposes distinct search hypotheses from intact Jira lines within the query cap', async () => {
@@ -48,8 +48,8 @@ test('the model proposes distinct search hypotheses from intact Jira lines withi
       declarations: [excerpts[2], excerpts[4]],
       impacts: [
         { kind: 'nominal', line: 5, instruction: { line: 3, text: '/entries/v1' },
-          scope: { line: 5, text: 'EU' }, searchTerms: ['procédure nominale'] },
-        { kind: 'exception', line: 5, searchTerms: ['guide de retour arrière'] },
+          scope: { line: 5, text: 'EU' }, searchTerms: ['normal procedure'] },
+        { kind: 'exception', line: 5, searchTerms: ['rollback guide'] },
         { kind: 'nominal', line: 5, scope: { line: 5, text: 'US' }, searchTerms: ['fiction'] },
       ],
     };
@@ -62,11 +62,11 @@ test('the model proposes distinct search hypotheses from intact Jira lines withi
   assert.deepEqual(narrative.impacts.map(impact => [impact.kind, impact.scope?.text]), [
     ['nominal', 'EU'], ['exception', undefined],
   ]);
-  assert.equal(narrative.declarations.at(-1).quote, 'Retirer la route V1 du trafic nominal en EU.');
+  assert.equal(narrative.declarations.at(-1).quote, 'Retire route V1 from normal traffic in EU.');
   assert.deepEqual(plan.queries.map(query => query.searchText),
-    ['atlas-export', '/entries/v1', 'procédure nominale', 'guide de retour arrière']);
+    ['atlas-export', '/entries/v1', 'normal procedure', 'rollback guide']);
   assert.equal(plan.coverage.omittedStructuredQueries, 1);
-  assert.equal(cqlFromIntent(plan.queries[2]), 'type=page AND text ~ "procédure nominale"');
+  assert.equal(cqlFromIntent(plan.queries[2]), 'type=page AND text ~ "normal procedure"');
 });
 
 test('surplus model suggestions stay bounded and an altered Jira quote cannot ground a search', async () => {
@@ -74,19 +74,19 @@ test('surplus model suggestions stay bounded and an altered Jira quote cannot gr
     schemaVersion: '1',
     declarations: [excerpts[4], excerpts[0], excerpts[1], excerpts[2], excerpts[3]],
     impacts: [
-      { kind: 'nominal', line: 5, searchTerms: ['trafic nominal', 'exploitation nominale', 'ancienne voie', 'surplus terme'] },
-      { kind: 'exception', line: 5, searchTerms: ['retour arrière'] },
-      { kind: 'nominal', line: 4, searchTerms: ['déclaration hors limite'] },
-      { kind: 'exception', line: 5, searchTerms: ['impact hors limite'] },
+      { kind: 'nominal', line: 5, searchTerms: ['normal traffic', 'normal operations', 'old lane', 'surplus term'] },
+      { kind: 'exception', line: 5, searchTerms: ['rollback'] },
+      { kind: 'nominal', line: 4, searchTerms: ['out of bounds declaration'] },
+      { kind: 'exception', line: 5, searchTerms: ['out of bounds impact'] },
     ],
   }), { planImpacts: true });
   assert.equal(narrative.status, 'ready');
   assert.equal(narrative.declarations.length, 4);
   assert.deepEqual(narrative.impacts.map(impact => impact.terms),
-    [['trafic nominal', 'exploitation nominale', 'ancienne voie'], ['retour arrière']]);
+    [['normal traffic', 'normal operations', 'old lane'], ['rollback']]);
 
   const invented = await profileNarrative(issue, async () => ({
-    declarations: [{ line: 5, quote: 'Retirer la route V1 de tout le trafic.' }],
+    declarations: [{ line: 5, quote: 'Retire route V1 from all traffic.' }],
     impacts: [{ kind: 'nominal', line: 5, searchTerms: ['invented term'] }],
   }), { planImpacts: true });
   assert.equal(invented.status, 'no_verified_proposals');
@@ -104,7 +104,7 @@ test('structured headers cannot take impact query slots when Jira describes the 
     declarations: excerpts,
     impacts: [
       { kind: 'nominal', line: 1, searchTerms: ['atlas-export operating guide'] },
-      { kind: 'exception', line: changeLines[0], searchTerms: ['retour arrière'] },
+      { kind: 'exception', line: changeLines[0], searchTerms: ['rollback'] },
     ],
     terms: [{ line: 2, kind: 'alias', text: 'ordinary production' }],
   }), { planImpacts: true });
@@ -112,13 +112,13 @@ test('structured headers cannot take impact query slots when Jira describes the 
   assert.equal(narrative.declarations.some(source => source.line === 5), true);
   assert.deepEqual(narrative.impacts.map(impact => impact.line), [5]);
   assert.deepEqual(addNarrativeQueries(base, narrative).queries.map(query => query.searchText),
-    ['atlas-export', '/entries/v1', 'retour arrière', '/entries/v2']);
+    ['atlas-export', '/entries/v1', 'rollback', '/entries/v2']);
 
   const headerOnly = { ...issue, fields: { description: 'Service: atlas-export\nEnvironment: production' } };
   const fallback = await profileNarrative(headerOnly, async ({ excerpts, changeLines }) => {
     assert.deepEqual(changeLines, []);
     return { declarations: [excerpts[0]], impacts: [
-      { kind: 'nominal', line: 1, searchTerms: ['runbook des exports'] },
+      { kind: 'nominal', line: 1, searchTerms: ['exports runbook'] },
     ] };
   }, { planImpacts: true });
   assert.equal(fallback.impacts.length, 1);
@@ -151,10 +151,10 @@ test('model diagnostics distinguish timeout, request and response failures witho
 
 test('numbered copies share early slots while distinct operational titles remain selectable', () => {
   const copies = Array.from({ length: 12 }, (_, index) => ({
-    title: 'atlas-export – Guide opérateur EU-' + (4200 + index),
+    title: 'atlas-export – Operator guide EU-' + (4200 + index),
   }));
-  const otherRegion = { title: 'atlas-export – Guide opérateur US-4200' };
-  const neutralTitle = { title: 'atlas-export – Contrôle des entrées' };
+  const otherRegion = { title: 'atlas-export – Operator guide US-4200' };
+  const neutralTitle = { title: 'atlas-export – Entry checks' };
   const candidates = [...copies, otherRegion, neutralTitle];
   const excerpts = new Map(candidates.map(candidate => [candidate, ['Use /entries/v1.']]));
   assert.deepEqual(rankForRead(candidates, excerpts, { profile }),
@@ -166,20 +166,20 @@ test('ranking inspects deep hits, reserves room for distinct guides and withhold
   const narrative = await profileNarrative(issue, async ({ excerpts }) => ({
     schemaVersion: 1, declarations: [excerpts[2], excerpts[4]], terms: [], impacts: [
       { kind: 'nominal', line: 5, instruction: { line: 3, text: '/entries/v1' },
-        scope: { line: 5, text: 'EU' }, searchTerms: ['trafic nominal'] },
-      { kind: 'exception', line: 5, searchTerms: ['retour arrière'] },
+        scope: { line: 5, text: 'EU' }, searchTerms: ['normal traffic'] },
+      { kind: 'exception', line: 5, searchTerms: ['rollback'] },
     ],
   }), { planImpacts: true });
   const hits = Array.from({ length: 50 }, (_, index) => ({
-    content: { id: String(index + 1), title: 'Journal réseau ' + index },
+    content: { id: String(index + 1), title: 'Network journal ' + index },
     excerpt: '<b>atlas-export-canary</b> uses /entries/v1 on QA.',
   }));
-  hits[47] = { content: { id: '48', title: 'Reprise régionale' },
-    excerpt: 'Retour arrière atlas-export. <b>Dérogation</b> active pour EU.' };
-  hits[48] = { content: { id: '49', title: 'Contrôle des entrées' },
-    excerpt: '@@@hl@@@atlas-export@@@endhl@@@: use /entries/v1. Trafic nominal.' };
+  hits[47] = { content: { id: '48', title: 'Regional recovery' },
+    excerpt: 'Rollback for atlas-export. <b>Waiver</b> active for EU.' };
+  hits[48] = { content: { id: '49', title: 'Entry checks' },
+    excerpt: '@@@hl@@@atlas-export@@@endhl@@@: use /entries/v1. Normal traffic.' };
   hits[49] = { content: { id: '50', title: 'Guide atlas-export' },
-    excerpt: 'Trafic nominal dans staging uniquement. Utiliser /entries/v1.' };
+    excerpt: 'Normal traffic in staging only. Use /entries/v1.' };
   const attempts = [];
   const { report, retrieval } = await runInvestigation({
     issue, profile, plan: addNarrativeQueries(base, narrative), narrative,
@@ -205,5 +205,5 @@ test('ranking inspects deep hits, reserves room for distinct guides and withhold
   assert.equal(allowed?.contentEvidence.pageVersion, 3);
   assert.equal(allowed?.contentEvidence.passages[0].quote, 'Use /entries/v1 for atlas-export.');
   assert.equal(report.documents.some(document => document.pageId === '48'), false);
-  assert.doesNotMatch(JSON.stringify({ report, retrieval }), /Dérogation|@@@hl@@@|Reprise régionale/);
+  assert.doesNotMatch(JSON.stringify({ report, retrieval }), /Waiver|@@@hl@@@|Regional recovery/);
 });

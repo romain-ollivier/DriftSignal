@@ -21,7 +21,7 @@ import { verifiedCatalogueOrigin, verifiedCatalogueProof } from './catalogue-pro
 const SESSION_MS = 10 * 60 * 1000;
 const DRAFT_MS = 24 * 60 * 60 * 1000;
 const MAX_TOKEN = 8192;
-const nonCurrentGuideTitle = /(?:^|[^\p{L}])(?:archives?|archived|historical|history|historique|obsolete|obsolète|retired|withdrawn|deprecated|draft|brouillon|retirée?)(?=$|[^\p{L}])/iu;
+const nonCurrentGuideTitle = /(?:^|[^\p{L}])(?:archives?|archived|historical|history|obsolete|retired|withdrawn|deprecated|draft)(?=$|[^\p{L}])/iu;
 const alignmentQuestion = 'Which current published instruction establishes the declared change for this production scope?';
 const batchCompletionQuestion = 'Which signal or authoritative check confirms availability for this same batch run or business date, and which manual recovery instruction remains valid?';
 const replacementQuestions = {
@@ -319,10 +319,9 @@ function evaluateDraft(draft, sources) {
   }
   const matches = blocks.filter(block => block.text === draft.before);
   const block = matches.length === 1 && matches[0];
-  const nominal = /^(?:normal (?:operations|recovery|restarts?)|standard (?:operations|recovery)|(?:ledger|batch) operator checks|operator checks?|reprise (?:normale|standard))$/iu;
+  const nominal = /^(?:normal (?:operations|recovery|restarts?)|standard (?:operations|recovery)|(?:ledger|batch) operator checks|operator checks?)$/iu;
   const normalInstruction = block && ['paragraph', 'list_item'].includes(block.kind) && !block.table &&
-    block.section.length && block.section.every(heading => nominal.test(heading) ||
-      (['batch', 'flag'].includes(proof.family) && /^exploitation nominale$/iu.test(heading)));
+    block.section.length && block.section.every(heading => nominal.test(heading));
   const calendarInstruction = block && proof.family === 'batch' && isCalendarBatchReplacement(draft, jira, block);
   if (proof.operational && !anchoredOperationalPassage(body, draft.before, proof.operational)) {
     return { question: replacementQuestions[proof.baselineReason] };

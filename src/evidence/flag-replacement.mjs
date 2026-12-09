@@ -3,11 +3,12 @@ import { normalizeEvidenceText } from './published-page.mjs';
 
 const FLAG = '(?<flag>[A-Za-z][A-Za-z0-9_-]{1,63})';
 const COHORT = '(?<cohort>[\\p{L}][\\p{L}\\p{N}_-]{1,63})';
-const CHANGE = new RegExp('^(?<action>Activer|Désactiver) ' + FLAG + ' pour le groupe ' + COHORT + '\\.$', 'iu');
-const SETTING = new RegExp('^Laisser ' + FLAG + ' (?<state>activé|désactivé) pour (?<scope>le groupe|les comptes) ' + COHORT + '\\.$', 'iu');
+// "Enable dense_view for the pilot group." and "Keep dense_view disabled for the pilot group."
+const CHANGE = new RegExp('^(?<action>Enable|Disable) ' + FLAG + ' for the ' + COHORT + ' group\\.$', 'iu');
+const SETTING = new RegExp('^Keep ' + FLAG + ' (?<state>enabled|disabled) for (?:the )?' + COHORT + ' (?<scope>group|accounts)\\.$', 'iu');
 
 function declaration(text) {
-  return text.replace(/ en production\.$/iu, '.').match(CHANGE)?.groups;
+  return text.replace(/ in production\.$/iu, '.').match(CHANGE)?.groups;
 }
 
 function sameFlagAndGroup(left, right) {
@@ -25,9 +26,9 @@ export function flagReplacementStatus(draft, jira) {
   const proposed = normalizeEvidenceText(draft.after).match(CHANGE)?.groups;
   if (!current && !proposed) return null;
   const invalid = 'flag_scope_unverified';
-  if (!current || !proposed || current.scope.toLowerCase() !== 'le groupe' ||
+  if (!current || !proposed || current.scope.toLowerCase() !== 'group' ||
       !sameFlagAndGroup(current, proposed) ||
-      (current.state.toLowerCase() === 'activé') === (proposed.action.toLowerCase() === 'activer')) return invalid;
+      (current.state.toLowerCase() === 'enabled') === (proposed.action.toLowerCase() === 'enable')) return invalid;
 
   const { context, signals } = profileJiraChange({ fields: { description: jira } });
   const deployments = signals.filter(signal => signal.family === 'deployment_state');

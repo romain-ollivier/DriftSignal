@@ -16,7 +16,7 @@ const CONTAINERS = new Set([
 const STATIC_CONFLUENCE_CONTAINERS = new Set(['ac:layout', 'ac:layout-section', 'ac:layout-cell']);
 const TABLE_GROUPS = new Set(['thead', 'tbody', 'tfoot']);
 const NOTE_CONTAINERS = new Set(['aside', 'blockquote']);
-const SCOPE_HEADER = /^(?:scope|environment|region|portée|périmètre|environnement|région)$/iu;
+const SCOPE_HEADER = /^(?:scope|environment|region)$/iu;
 
 export function normalizeEvidenceText(value) {
   return value.normalize('NFC').replace(/\s+/gu, ' ').trim();

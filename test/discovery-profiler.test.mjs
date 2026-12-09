@@ -152,7 +152,6 @@ test('B1 preserves mixed deployment declarations as evidence requiring clarifica
     ['Not deployed in staging, deployed in production', 'unknown'],
     ['Deployed in production, not deployed in staging', 'unknown'],
     ['Not deployed in production, deployed in production', 'production'],
-    ['Non déployé en staging, déployé en production', 'unknown'],
     ['Deployed to test, not deployed to production', 'unknown'],
   ]) {
     const declaration = 'Deployment status: ' + value;

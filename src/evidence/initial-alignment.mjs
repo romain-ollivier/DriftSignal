@@ -6,17 +6,17 @@ import { normalizeEvidenceText, readPublishedBlocks } from './published-page.mjs
 const METADATA = /^(?:service(?: id| name)?|environment|env|deployment status)\s*:/iu;
 const BATCH_SECTION = /^(?:ledger operator checks|batch operator checks|normal operations)$/iu;
 const BATCH_EVIDENCE = /^attach the exported file id to the balancing ticket\.$/iu;
-const RESTART_HEAD = /^(?:normal production restart|redémarrage nominal production)$/iu;
-const REGION_HEAD = /^(?:régime nominal)[\s–—-]+production ([\p{L}-]+)$/iu;
-const RESTART = /^(?:restart (?:the )?[\p{L}\p{N}-]+|redémarrer (?:le|la) [\p{L}\p{N}-]+)\.$/iu;
-const STOP = /^(?:stop intake|suspendre les entrées)\.$/iu;
-const STOP_SUBSCRIPTIONS = /^suspendre les nouvelles souscriptions\.$/iu;
-const ZERO = /^(?:wait for (?:the )?queue depth to reach (?:zero|0)|attendre que la profondeur de file soit à zéro)\.$/iu;
-const CHECK_DEPTH = /^(?:check (?:the )?queue depth after restart|contrôler la profondeur de file après redémarrage)\.$/iu;
-const LOG_DEPTH = /^noter la profondeur de file dans le journal d'exploitation\.$/iu;
-const RESTART_DUTIES = /^(?:A normal production restart requires stopping intake, waiting for queue depth to reach zero, and checking queue depth after restart|Le redémarrage nominal exige de suspendre les entrées, d'attendre que la profondeur de file soit à zéro et de contrôler cette profondeur après le redémarrage)\.$/iu;
-const REGIONAL_DUTIES = /^Avant tout redémarrage nominal en région ([\p{L}-]+), suspendre les nouvelles souscriptions puis attendre la vidange complète de la file\.$/iu;
-const AFTER_RESTART = /^Après redémarrage, noter la profondeur de file dans le journal d'exploitation\.$/iu;
+const RESTART_HEAD = /^normal production restart$/iu;
+const REGION_HEAD = /^normal operations[\s–—-]+production ([\p{L}-]+)$/iu;
+const RESTART = /^restart (?:the )?[\p{L}\p{N}-]+\.$/iu;
+const STOP = /^stop intake\.$/iu;
+const STOP_SUBSCRIPTIONS = /^pause new subscriptions\.$/iu;
+const ZERO = /^wait for (?:the )?queue depth to reach (?:zero|0)\.$/iu;
+const CHECK_DEPTH = /^check (?:the )?queue depth after restart\.$/iu;
+const LOG_DEPTH = /^record the queue depth in the operations log\.$/iu;
+const RESTART_DUTIES = /^(?:A normal production restart requires stopping intake, waiting for queue depth to reach zero, and checking queue depth after restart)\.$/iu;
+const REGIONAL_DUTIES = /^Before any normal restart in the ([\p{L}-]+) region, pause new subscriptions and wait for the queue to drain completely\.$/iu;
+const AFTER_RESTART = /^After the restart, record the queue depth in the operations log\.$/iu;
 
 function operationStatements(jira) {
   return jira.split(/\r?\n|(?<=[.!?])\s+/u).map(text => normalizeEvidenceText(text).replaceAll('’', "'"))
@@ -46,7 +46,7 @@ function restartAlignment(statements, blocks) {
     ?.match(REGIONAL_DUTIES)?.[1]?.toLowerCase();
   const guideRegion = heading.match(REGION_HEAD)?.[1]?.toLowerCase();
   if (statements.length !== 3 || !declaredRegion || declaredRegion !== guideRegion ||
-      !statements.some(statement => statement.toLowerCase().replace(/\.$/u, '') === 'scope: région ' + declaredRegion) ||
+      !statements.some(statement => statement.toLowerCase().replace(/\.$/u, '') === 'scope: region ' + declaredRegion) ||
       !statements.some(statement => AFTER_RESTART.test(statement)) || !STOP_SUBSCRIPTIONS.test(first) || !LOG_DEPTH.test(fourth)) return null;
   return { family: 'procedure', blocks };
 }

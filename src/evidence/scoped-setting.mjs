@@ -1,27 +1,27 @@
 import { readPublishedBlocks } from './published-page.mjs';
 
 const SERVICE = /^Service(?: id| name)?\s*:\s*([a-z0-9][a-z0-9._:-]{2,63})$/iu;
-const NOMINAL = /^(?:exploitation nominale|normal operations)$/iu;
+const NOMINAL = /^normal operations$/iu;
 const DEPLOYED = /^Deployment status\s*:\s*deployed (?:to|in) production[.]?$/iu;
 const PRODUCTION = /^(?:Environment|Env)\s*:\s*prod(?:uction)?[.]?$/iu;
-const NON_CURRENT_TITLE = /(?:^|[^\p{L}\p{N}])(?:archives?|archived|historical|history|historique|obsol[eè]te|retired|withdrawn|deprecated|draft|brouillon|retirée?)(?=$|[^\p{L}\p{N}])/iu;
-const NON_NOMINAL_TITLE = /(?:^|[^\p{L}\p{N}])(?:staging|sandbox|qa|recette|development|développement|pr[eé][- ]?prod(?:uction)?|non[- ]prod(?:uction)?|tests?|simulation|rollback|retour[ -]arri[eè]re)(?=$|[^\p{L}\p{N}])/iu;
+const NON_CURRENT_TITLE = /(?:^|[^\p{L}\p{N}])(?:archives?|archived|historical|history|obsolete|retired|withdrawn|deprecated|draft)(?=$|[^\p{L}\p{N}])/iu;
+const NON_NOMINAL_TITLE = /(?:^|[^\p{L}\p{N}])(?:staging|sandbox|qa|development|pre[- ]?prod(?:uction)?|non[- ]prod(?:uction)?|tests?|simulation|rollback)(?=$|[^\p{L}\p{N}])/iu;
 const FORMATTING_MARKS = new Set(['strong', 'em', 'underline']);
 const SETTINGS = [
   {
     family: 'configuration',
-    declaration: /^Basculer le cache du périmètre (?<scope>[\p{L}-]+) sur le profil (?<value>[A-Za-z0-9_-]+)\.$/iu,
-    instructions: [/^Utiliser le profil (?<value>[A-Za-z0-9_-]+) pour la (?<scope>[\p{L}-]+)\.$/diu],
-    retained: /^Conserver le profil [A-Za-z0-9_-]+ pour les autres régions\.$/iu,
+    declaration: /^Switch the (?<scope>[\p{L}-]+) cache to the (?<value>[A-Za-z0-9_-]+) profile\.$/iu,
+    instructions: [/^Use the (?<value>[A-Za-z0-9_-]+) profile for (?<scope>[\p{L}-]+)\.$/diu],
+    retained: /^Keep the [A-Za-z0-9_-]+ profile for the other regions\.$/iu,
   },
   {
     family: 'network',
-    declaration: /^Le site (?<scope>[\p{L}\p{N}-]+) a basculé (?:en production )?sur (?:la (?:nouvelle )?|le (?:nouveau )?)(?<resource>passerelle|relais) (?<value>[\p{L}\p{N}_-]+)\.$/iu,
+    declaration: /^The (?<scope>[\p{L}\p{N}-]+) site (?:has )?switched (?:in production )?to the (?:new )?(?<value>[\p{L}\p{N}_-]+) (?<resource>gateway|relay)\.$/iu,
     instructions: [
-      /^Pour le site (?<scope>[\p{L}\p{N}-]+), utiliser (?:la |le )(?<resource>passerelle|relais) (?<value>[\p{L}\p{N}_-]+)\.$/diu,
-      /^Utiliser (?:la |le )(?<resource>passerelle|relais) (?<value>[\p{L}\p{N}_-]+) au site (?<scope>[\p{L}\p{N}-]+)\.$/diu,
+      /^For the (?<scope>[\p{L}\p{N}-]+) site, use the (?<value>[\p{L}\p{N}_-]+) (?<resource>gateway|relay)\.$/diu,
+      /^Use the (?<value>[\p{L}\p{N}_-]+) (?<resource>gateway|relay) at the (?<scope>[\p{L}\p{N}-]+) site\.$/diu,
     ],
-    retained: /^(?:Le site (?<otherSite>[\p{L}\p{N}-]+) continue d’utiliser [\p{L}\p{N}_-]+|Maintenir (?:la |le )(?<resource>passerelle|relais) [\p{L}\p{N}_-]+ sur le site (?<site>[\p{L}\p{N}-]+))\.$/iu,
+    retained: /^(?:The (?<otherSite>[\p{L}\p{N}-]+) site continues to use [\p{L}\p{N}_-]+|Keep the [\p{L}\p{N}_-]+ (?<resource>gateway|relay) at the (?<site>[\p{L}\p{N}-]+) site)\.$/iu,
   },
 ];
 

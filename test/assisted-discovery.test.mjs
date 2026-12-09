@@ -122,7 +122,7 @@ test('A single authorised catalogue hop reaches Agate and shows both published v
   assert.deepEqual(found.via, {
     pageId: catalogue.id, pageVersion: catalogue.version.number, title: catalogue.title,
     url: siteId + '/wiki/pages/viewpage.action?pageId=' + catalogue.id,
-    section: 'Downstream consumers', quote: 'The ledger team validates totals using the guide Rapprochement de fin de journée.',
+    section: 'Downstream consumers', quote: 'The ledger team validates totals using the guide Ledger balancing checks.',
   });
   assert.equal(found.contentEvidence.pageVersion, target.version.number);
   assert.equal(found.contentEvidence.quote, 'Compare the exported totals at 18:10 UTC.');
@@ -177,32 +177,6 @@ test('Assisted discovery locates a batch check in its table and a restart instru
   assert.equal(step.role, 'recovery');
   assert.equal(step.kind, 'list_item');
   assert.match(step.path, /\/ol\[\d+\]\/li\[\d+\]\/$/);
-});
-
-test('automatic review picks active French instructions in cells and scope-prefixed paragraphs', () => {
-  const issue = { key: 'FIX-9', fields: { description: 'Service: fort-export\nEnvironment: production\nLes auditeurs de Lormont changent de registre.' } };
-  const evidence = createPassageReader(issue, profileJiraChange(issue), empty);
-  const instruction = 'Pour les auditeurs de Lormont, sélectionner le registre Quartz.';
-  function guide(pageId, section, contents, title = 'Guide actif') {
-    const value = `<p>Service: fort-export</p><h2>${section}</h2>${contents}`;
-    return { pageId, contentEvidence: evidence({ title, version: { number: 3 }, body: { storage: { value } } }) };
-  }
-  const table = guide('1', 'Exploitation nominale', `<table><tr><th>Instruction</th></tr><tr><td>${instruction}</td></tr></table>`);
-  const paragraph = guide('2', 'Consignes d’exploitation', `<p>${instruction}</p>`);
-  const archived = guide('3', 'Historique', `<p>${instruction}</p>`);
-  const recovery = guide('4', 'Plan de secours', `<p>${instruction}</p>`);
-  const staging = guide('5', 'Consignes d’exploitation', '<p>Pour la recette de Lormont, envoyer le registre.</p>');
-  const snapshot = guide('6', 'Consignes d’exploitation', '<p>Les auditeurs ont des attentes sur ce registre.</p>');
-  const exceptions = ['le secours', 'le retour arrière', 'la préproduction', 'la QA'].map((scope, index) =>
-    guide(String(index + 7), 'Consignes d’exploitation', `<p>Pour ${scope} de Lormont, sélectionner le registre.</p>`));
-  const archiveTitle = guide('11', 'Consignes d’exploitation', `<p>${instruction}</p>`, 'Archive du guide');
-  const archiveAncestor = guide('12', 'Guide archivé', `<h3>Consignes d’exploitation</h3><p>${instruction}</p>`);
-  assert.equal(table.contentEvidence.passages[0].kind, 'table_cell');
-  assert.equal(table.contentEvidence.passages[0].quote, instruction);
-  assert.equal(paragraph.contentEvidence.passages[0].role, 'nominal');
-  assert.equal(staging.contentEvidence.passages[0].outsideEnvironment, true);
-  const guides = [table, paragraph, archived, recovery, staging, snapshot, ...exceptions, archiveTitle, archiveAncestor];
-  assert.deepEqual(automaticReviews({}, guides).map(doc => doc.pageId), ['1', '2']);
 });
 
 test('An old route in active instructions and rollback outranks history, with bounded command and note evidence', async () => {
@@ -432,7 +406,7 @@ test('Duplicate model terms keep one search and distinct terms respect the remai
   assert.deepEqual(plan.queries[0].families, ['service_identity']);
 });
 
-test('A French downstream relation can identify the service and yield the same fresh catalogue proof', async () => {
+test('A prose downstream relation can identify the service and yield the same fresh catalogue proof', async () => {
   const tenant = stagingFixtures();
   const issue = {
     ...fixtureIssue('batch-indirect'), self: siteId + '/rest/api/3/issue/100',
@@ -440,25 +414,25 @@ test('A French downstream relation can identify the service and yield the same f
   };
   const catalogue = tenant.pages.get('agate-catalogue');
   const guide = tenant.pages.get('agate-dependent-guide');
-  catalogue.title = 'Catalogue des traitements';
-  guide.title = 'Guide de rapprochement';
-  const paragraph = '<p>Le service atlas-cycle utilise le <a href="/wiki/pages/' + guide.id +
-    '">Guide de rapprochement</a> pour rapprocher les comptes.</p>';
-  const body = '<h2>Contrôles aval</h2>' + paragraph;
+  catalogue.title = 'Batch catalogue';
+  guide.title = 'Reconciliation guide';
+  const paragraph = '<p>The atlas-cycle service uses the <a href="/wiki/pages/' + guide.id +
+    '">Reconciliation guide</a> to reconcile the accounts.</p>';
+  const body = '<h2>Downstream checks</h2>' + paragraph;
   catalogue.body.storage.value = body;
   tenant.searchConfluence = async () => ({ siteId, results: [catalogue] });
   const report = await investigate(issue, tenant, emptyProposal, { readBudget: 2 });
   assert.deepEqual(tenant.calls.reads, [catalogue.id, guide.id]);
   const citation = report.documents.find(doc => doc.pageId === guide.id).via;
-  assert.equal(citation.quote, 'Le service atlas-cycle utilise le Guide de rapprochement pour rapprocher les comptes.');
-  assert.equal(citation.section, 'Contrôles aval');
+  assert.equal(citation.quote, 'The atlas-cycle service uses the Reconciliation guide to reconcile the accounts.');
+  assert.equal(citation.section, 'Downstream checks');
 
   const reread = { issue, page: guide, source: { pageId: guide.id } };
   assert.equal(verifiedCatalogueProof(reread, catalogue, catalogue.id)?.service, 'atlas-cycle');
   for (const variant of [
-    '<h1>Historique</h1>' + body,
-    body.replace('pour rapprocher', 'uniquement en QA pour rapprocher'),
-    body.replace('pour rapprocher', 'pour former les opérateurs à rapprocher'),
+    '<h1>History</h1>' + body,
+    body.replace('to reconcile', 'only in QA to reconcile'),
+    body.replace('to reconcile', 'to train operators to reconcile'),
     '<p>Service: other-cycle</p>' + body,
     body + paragraph.replace('atlas-cycle', 'other-cycle'),
   ]) {
@@ -472,7 +446,7 @@ test('generic catalogue titles outside the ordinary budget do not veto a service
   const catalogue = tenant.pages.get('agate-catalogue');
   const guide = tenant.pages.get('agate-dependent-guide');
   const ordinary = tenant.pages.get('settlement-archive-guide');
-  const registry = { ...ordinary, id: '98293', title: 'Registre de contrôle quotidien' };
+  const registry = { ...ordinary, id: '98293', title: 'Daily control registry' };
   tenant.pages.set('registry', registry);
   tenant.searchConfluence = async () => ({ siteId, results: [catalogue, ordinary, registry] });
   const report = await investigate(fixtureIssue('batch-indirect'), tenant, emptyProposal, { readBudget: 2 });
@@ -493,7 +467,7 @@ test('the last read can follow a service-backed link when the ordinary hit is an
   const catalogue = tenant.pages.get('agate-catalogue');
   const guide = tenant.pages.get('agate-dependent-guide');
   const witness = tenant.pages.get('settlement-archive-guide');
-  witness.title = 'Catalogue d’exercice Agate';
+  witness.title = 'Agate exercise catalogue';
   tenant.searchConfluence = async () => ({ siteId, results: [catalogue, witness] });
   const report = await investigate(fixtureIssue('batch-indirect'), tenant, emptyProposal, { readBudget: 2 });
   assert.deepEqual(tenant.calls.reads, [catalogue.id, guide.id]);
@@ -511,7 +485,7 @@ test('an active registry in the last ordinary slot can contradict a catalogue, e
     const catalogue = tenant.pages.get('agate-catalogue');
     const guide = tenant.pages.get('agate-dependent-guide');
     const competing = { ...catalogue, id: '98294', logicalId: 'competing-catalogue',
-      title: 'Registre de contrôle Agate', body: { storage: { value:
+      title: 'Agate control registry', body: { storage: { value:
         catalogue.body.storage.value.replace('/pages/' + guide.id, '/pages/98295') } } };
     tenant.pages.set(competing.logicalId, competing);
     tenant.searchConfluence = async () => ({ siteId, results: [catalogue, guide, competing] });
@@ -521,7 +495,7 @@ test('an active registry in the last ordinary slot can contradict a catalogue, e
     assert.equal(Boolean(report.coverage.catalogueAmbiguous), !blocked);
     assert.ok(report.documents.every(doc => !doc.via));
     assert.doesNotMatch(JSON.stringify(report), /98295/);
-    if (blocked) assert.doesNotMatch(JSON.stringify(report), /98294|Registre de contrôle Agate/);
+    if (blocked) assert.doesNotMatch(JSON.stringify(report), /98294|Agate control registry/);
   }
 });
 

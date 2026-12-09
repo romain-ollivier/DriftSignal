@@ -311,7 +311,7 @@ test('A project review keeps the discovered catalogue in the selection and rerea
   await trial.prepare(project, actor, { reference, ...recommendation });
   const proposal = calls.events.at(-1).event.proposal;
   const preview = await trial.preview(settings, actor, selection, proposal);
-  assert.match(preview.draft.catalogueQuote, /Rapprochement de fin de journée/);
+  assert.match(preview.draft.catalogueQuote, /Ledger balancing checks/);
   fixture.setCatalogueAccess(false);
   await assert.rejects(trial.readEvidence(project, actor, reference), TrialSourceUnavailable);
   await assert.rejects(trial.save(settings, actor, selection, preview.confirmation, preview.draft), TrialSourceUnavailable);
@@ -619,14 +619,14 @@ test('a previously issued publication token cannot confirm a correction once the
 });
 
 test('a regional retirement with an unscoped guide asks for applicability and preserves the documented rollback', async () => {
-  const retirement = 'Retrait de la route V2 pour le trafic nominal en APAC.';
+  const retirement = 'Retire route V2 for normal traffic in APAC.';
   const description = [
     'Service: order-lookup', 'Environment: production',
     'Old endpoint: /orders/v2/lookup', 'New endpoint: /orders/v3/lookup', retirement,
   ].join('\n');
-  const before = 'Envoyer les appels nominaux vers /orders/v2/lookup.';
-  const rollback = 'Conserver /orders/v2/lookup pour le test de retour arrière isolé.';
-  const body = '<h2>Exploitation nominale</h2><p>Service: order-lookup</p><p>' + before + '</p>';
+  const before = 'Send normal calls to /orders/v2/lookup.';
+  const rollback = 'Keep /orders/v2/lookup for the isolated rollback test.';
+  const body = '<h2>Normal operations</h2><p>Service: order-lookup</p><p>' + before + '</p>';
   const fixture = setup({ description, pageBody: body + '<p>' + rollback + '</p>' });
   let modelCalls = 0;
   const propose = async () => {
@@ -646,7 +646,7 @@ test('a regional retirement with an unscoped guide asks for applicability and pr
   assert.deepEqual(await noRollback.trial.suggest(config, 'account-a', viewed, propose), { question });
   assert.equal(modelCalls, 0);
 
-  const explicitRegion = setup({ description, pageBody: body.replace('Exploitation nominale', 'Exploitation nominale APAC') });
+  const explicitRegion = setup({ description, pageBody: body.replace('Normal operations', 'Normal operations APAC') });
   const result = await explicitRegion.trial.suggest(config, 'account-a', viewed, propose);
   assert.equal(modelCalls, 1);
   assert.equal(result.confirmation, undefined);
@@ -730,7 +730,7 @@ test('An amended Agate draft binds the original citations and verifies the exact
   const initial = await prepare(fixture, recommendation, settings, displayed);
   const after = 'After Snapshot Finalized, compare the exported totals.';
   const amend = text => trial.amend(settings, 'account-a', displayed, initial.confirmation, text);
-  for (const invalid of [initial.draft.before, '   ', 'é'.repeat(351)]) {
+  for (const invalid of [initial.draft.before, '   ', 'x'.repeat(351)]) {
     await assert.rejects(amend(invalid), /replacement and literal source quotes/);
   }
   await assert.rejects(trial.amend(settings, 'account-b', displayed, initial.confirmation, after));
@@ -884,7 +884,7 @@ test('The Agate handoff binds the catalogue quote to consent and checks publicat
   const evidence = await trial.readEvidence(settings, 'account-a', started.reference);
   assert.deepEqual(evidence.catalogue, {
     service: 'agate-sweep', section: 'Downstream consumers',
-    quote: 'The ledger team validates totals using the guide Rapprochement de fin de journée.',
+    quote: 'The ledger team validates totals using the guide Ledger balancing checks.',
   });
   assert.equal(draft.catalogueQuote, evidence.catalogue.quote);
   assert.equal(records.size, 0);
@@ -1107,7 +1107,7 @@ test('A catalogue proof needs current permissions, the same service and the exac
       '<div hidden>' + body + '</div>',
       '<div aria-hidden="true">' + body + '</div>',
       '<div style="visibility: hidden">' + body + '</div>',
-      body.replace('>Rapprochement de fin de journée</a>', '><span hidden>Hidden label</span></a>'),
+      body.replace('>Ledger balancing checks</a>', '><span hidden>Hidden label</span></a>'),
       body.replace('validates totals', 'checks totals'),
       body.replace('Service: agate-sweep', 'Service: other-service'),
     ].map(value => ({ ...catalogue, body: { storage: { value } } })),
@@ -1452,28 +1452,28 @@ test('Model batch suggestions preserve the action and exclude historical, traini
   assert.equal(f.records.size, 0);
 });
 
-test('A French batch proposal keeps the current business date and the separately published evidence instruction', async () => {
-  const jiraQuote = 'Attendre Export Validated pour la date métier du lot courant avant de comparer les écritures.';
-  const before = 'Comparer les écritures du lot à 21:10 UTC.';
-  const after = 'Comparer les écritures du lot après Export Validated pour la date métier du lot courant.';
-  const retained = 'Joindre le récapitulatif au ticket de contrôle.';
-  const guide = '<h2>Exploitation nominale</h2><p>Service: journal-export</p><p>' +
+test('A batch proposal keeps the current business date and the separately published evidence instruction', async () => {
+  const jiraQuote = 'Wait for Export Validated for the business date of the current batch before comparing the entries.';
+  const before = 'Compare the entries of the batch at 21:10 UTC.';
+  const after = 'Compare the entries of the batch after Export Validated for the business date of the current batch.';
+  const retained = 'Attach the summary to the control ticket.';
+  const guide = '<h2>Normal operations</h2><p>Service: journal-export</p><p>' +
     before + '</p><p>' + retained + '</p>';
   const description = 'Service: journal-export\nEnvironment: production\n' + jiraQuote;
   const f = setup({ description, pageBody: guide });
   const proposal = { jiraQuote, before, after };
   for (const invalid of [
-    after.replace(' pour la date métier du lot courant', ''),
-    after.replace('lot courant', 'lot précédent'),
+    after.replace(' for the business date of the current batch', ''),
+    after.replace('current batch', 'previous batch'),
     after.replace('Export Validated', 'Export Started'),
-    after.replace('Comparer les écritures du lot', 'Comparer les écritures'),
-    after.replace('Comparer les écritures du lot', 'Comparer les soldes du lot'),
+    after.replace('Compare the entries of the batch', 'Compare the entries'),
+    after.replace('Compare the entries of the batch', 'Compare the balances of the batch'),
   ]) {
     const result = await f.trial.suggest(config, 'account-a', viewed, () => ({ ...proposal, after: invalid }));
     assert.ok(result.question, invalid);
     assert.equal(result.confirmation, undefined);
   }
-  const conflicting = setup({ description: description + '\nAttendre Export Validated avant de comparer les écritures du lot.',
+  const conflicting = setup({ description: description + '\nWait for Export Validated before comparing the entries of the batch.',
     pageBody: guide });
   assert.ok((await conflicting.trial.suggest(config, 'account-a', viewed, () => proposal)).question);
 
@@ -1491,21 +1491,21 @@ test('A French batch proposal keeps the current business date and the separately
 });
 
 test('A feature flag replacement preserves other audiences through proposal and publication', async () => {
-  const jiraQuote = 'Activer dense_view pour le groupe pilote en production.';
-  const before = 'Laisser dense_view désactivé pour le groupe pilote.';
-  const after = 'Activer dense_view pour le groupe pilote.';
-  const retained = 'Laisser dense_view désactivé pour les comptes externes.';
+  const jiraQuote = 'Enable dense_view for the pilot group in production.';
+  const before = 'Keep dense_view disabled for the pilot group.';
+  const after = 'Enable dense_view for the pilot group.';
+  const retained = 'Keep dense_view disabled for external accounts.';
   const description = ['Service: console-ui', 'Environment: production', 'Deployment status: Deployed to production', jiraQuote].join('\n');
-  const guide = '<h2>Exploitation nominale</h2><p>Service: console-ui</p><p>' + before + '</p><p>' + retained + '</p>';
+  const guide = '<h2>Normal operations</h2><p>Service: console-ui</p><p>' + before + '</p><p>' + retained + '</p>';
   const proposal = { jiraQuote, before, after };
   const f = setup({ description, pageBody: guide });
   const suggest = (fixture, candidate) => fixture.trial.suggest(config, 'account-a', viewed, () => candidate);
   for (const unsafe of [
-    { ...proposal, after: 'Activer dense_view.' },
-    { ...proposal, after: after.replace('pilote', 'externe') },
+    { ...proposal, after: 'Enable dense_view.' },
+    { ...proposal, after: after.replace('pilot', 'external') },
     { ...proposal, after: after.replace('dense_view', 'dense_view_v2') },
-    { ...proposal, after: after + ' Activer dense_view pour les comptes externes.' },
-    { ...proposal, before: retained, after: 'Activer dense_view pour les comptes externes.' },
+    { ...proposal, after: after + ' Enable dense_view for external accounts.' },
+    { ...proposal, before: retained, after: 'Enable dense_view for external accounts.' },
     { ...proposal, jiraQuote: 'Deployment status: Deployed to production' },
   ]) {
     const result = await suggest(f, unsafe);
@@ -1513,10 +1513,10 @@ test('A feature flag replacement preserves other audiences through proposal and 
     assert.equal(result.confirmation, undefined);
   }
   for (const ambiguous of [
-    setup({ description: description + '\nDésactiver dense_view pour le groupe pilote en production.', pageBody: guide }),
+    setup({ description: description + '\nDisable dense_view for the pilot group in production.', pageBody: guide }),
     setup({ description: description.replace('Deployed to production', 'Deployed to staging'), pageBody: guide }),
-    setup({ description, pageBody: guide.replace('Exploitation nominale', 'Historique') }),
-    setup({ description, pageBody: guide + '<p>Activer dense_view pour tous les comptes.</p>' }),
+    setup({ description, pageBody: guide.replace('Normal operations', 'History') }),
+    setup({ description, pageBody: guide + '<p>Enable dense_view for all accounts.</p>' }),
   ]) {
     assert.ok((await suggest(ambiguous, proposal)).question);
   }
@@ -1527,7 +1527,7 @@ test('A feature flag replacement preserves other audiences through proposal and 
   assert.ok(preview.impact.retained.some(item => item.quote === retained));
   assert.equal(f.records.size, 0);
   await assert.rejects(f.trial.amend(config, 'account-a', viewed, preview.confirmation,
-    'Activer dense_view pour tous les comptes.'), TrialQuestionOnly);
+    'Enable dense_view for all accounts.'), TrialQuestionOnly);
   await f.trial.save(config, 'account-a', viewed, preview.confirmation, preview.draft);
   const saved = await f.trial.load(config, 'account-a', viewed);
   assert.equal(saved.draft.after, after);
@@ -1535,7 +1535,7 @@ test('A feature flag replacement preserves other audiences through proposal and 
 
   const published = guide.replace(before, after);
   for (const unsafe of [published.replace('<p>' + retained + '</p>', ''),
-    published.replace(retained, 'Activer dense_view pour les comptes externes.'), published + '<p>' + before + '</p>']) {
+    published.replace(retained, 'Enable dense_view for external accounts.'), published + '<p>' + before + '</p>']) {
     f.publish(unsafe);
     const result = await f.trial.recheck(config, 'account-a', viewed);
     assert.equal(result.verificationToken, undefined);
@@ -1655,23 +1655,23 @@ test('An aligned published batch instruction can be kept privately without creat
 });
 
 test('An aligned regional cache profile keeps both scoped instructions and records a private decision', async () => {
-  const jiraQuote = 'Basculer le cache du périmètre Belgique sur le profil compact.';
-  const setting = 'Utiliser le profil compact pour la Belgique.';
-  const retained = 'Conserver le profil standard pour les autres régions.';
+  const jiraQuote = 'Switch the Belgium cache to the compact profile.';
+  const setting = 'Use the compact profile for Belgium.';
+  const retained = 'Keep the standard profile for the other regions.';
   const description = ['Service: invoice-cache', 'Environment: production',
     'Deployment status: Deployed to production', jiraQuote].join('\n');
-  const pageBody = '<h2>Exploitation nominale</h2><p>Service: invoice-cache</p><p>' +
+  const pageBody = '<h2>Normal operations</h2><p>Service: invoice-cache</p><p>' +
     setting + '</p><p>' + retained + '</p>';
   for (const variant of [
-    { pageBody: pageBody.replace('Belgique', 'Suisse') },
+    { pageBody: pageBody.replace('Belgium', 'Switzerland') },
     { pageBody: pageBody.replace('compact', 'standard') },
-    { pageBody: pageBody.replace(setting, 'Utiliser le profil compact.') },
+    { pageBody: pageBody.replace(setting, 'Use the compact profile.') },
     { pageBody: pageBody.replace('<p>' + retained + '</p>', '') },
-    { pageBody: pageBody + '<p>Utiliser le profil standard pour la Belgique.</p>' },
-    { pageBody: pageBody.replace('Exploitation nominale', 'Historique') },
+    { pageBody: pageBody + '<p>Use the standard profile for Belgium.</p>' },
+    { pageBody: pageBody.replace('Normal operations', 'History') },
     { pageBody: pageBody.replace('invoice-cache', 'unrelated-cache') },
     { description: description.replace('Deployed to production', 'Deployed to staging') },
-    { description: description + '\nBasculer le cache du périmètre Belgique sur le profil standard.' },
+    { description: description + '\nSwitch the Belgium cache to the standard profile.' },
   ]) {
     const f = setup({ description, pageBody, ...variant });
     const result = await f.trial.checkAlignment(config, 'account-a', viewed);
@@ -1702,31 +1702,31 @@ test('An aligned regional cache profile keeps both scoped instructions and recor
 
 const scopedChanges = [
   {
-    family: 'configuration', service: 'claims-cache', scope: 'Suisse', otherScope: 'Belgique',
-    jiraQuote: 'Basculer le cache du périmètre Suisse sur le profil fast.',
-    before: 'Utiliser le profil standard pour la Suisse.', after: 'Utiliser le profil fast pour la Suisse.',
-    retained: 'Conserver le profil standard pour les autres régions.',
+    family: 'configuration', service: 'claims-cache', scope: 'Switzerland', otherScope: 'Belgium',
+    jiraQuote: 'Switch the Switzerland cache to the fast profile.',
+    before: 'Use the standard profile for Switzerland.', after: 'Use the fast profile for Switzerland.',
+    retained: 'Keep the standard profile for the other regions.',
   },
   {
     family: 'network', service: 'clearing-link', scope: 'Lyon', otherScope: 'Nantes',
-    jiraQuote: 'Le site Lyon a basculé sur la nouvelle passerelle Iris.',
-    before: 'Pour le site Lyon, utiliser la passerelle Olympe.', after: 'Pour le site Lyon, utiliser la passerelle Iris.',
-    retained: 'Le site Nantes continue d’utiliser Olympe.',
-    conflictingRetained: 'Le site Lyon continue d’utiliser Olympe.',
+    jiraQuote: 'The Lyon site switched to the new Iris gateway.',
+    before: 'For the Lyon site, use the Olympe gateway.', after: 'For the Lyon site, use the Iris gateway.',
+    retained: 'The Nantes site continues to use Olympe.',
+    conflictingRetained: 'The Lyon site continues to use Olympe.',
   },
   {
     family: 'network', service: 'freight-link', scope: 'Lille', otherScope: 'Pau',
-    jiraQuote: 'Le site Lille a basculé en production sur le relais Lambda.',
-    before: 'Utiliser le relais Sigma au site Lille.', after: 'Utiliser le relais Lambda au site Lille.',
-    retained: 'Maintenir le relais Sigma sur le site Pau.',
-    conflictingRetained: 'Maintenir le relais Sigma sur le site Lille.',
+    jiraQuote: 'The Lille site switched in production to the Lambda relay.',
+    before: 'Use the Sigma relay at the Lille site.', after: 'Use the Lambda relay at the Lille site.',
+    retained: 'Keep the Sigma relay at the Pau site.',
+    conflictingRetained: 'Keep the Sigma relay at the Lille site.',
   },
 ];
 
 for (const scenario of scopedChanges) {
   const { family, service, scope, otherScope, jiraQuote, before, after, retained, conflictingRetained } = scenario;
   const description = ['Service: ' + service, 'Environment: production', 'Deployment status: Deployed to production', jiraQuote].join('\n');
-  const body = instruction => '<h2>Exploitation nominale</h2><p>Service: ' + service + '</p><p>' + instruction + '</p><p>' + retained + '</p>';
+  const body = instruction => '<h2>Normal operations</h2><p>Service: ' + service + '</p><p>' + instruction + '</p><p>' + retained + '</p>';
   const pageBody = body(before);
   const proposal = { jiraQuote, before, after };
 
@@ -1735,7 +1735,7 @@ for (const scenario of scopedChanges) {
     assert.ok((await trial.checkAlignment(config, 'account-a', viewed)).question);
     const preview = await trial.suggest(config, 'account-a', viewed, async () => proposal);
     assert.equal(preview.impact.family, family);
-    assert.deepEqual(preview.impact.passage.section, ['Exploitation nominale']);
+    assert.deepEqual(preview.impact.passage.section, ['Normal operations']);
     assert.ok(preview.impact.retained.some(passage => passage.quote === retained));
     assert.equal(records.size, 0);
     await trial.save(config, 'account-a', viewed, preview.confirmation, preview.draft);
@@ -1746,7 +1746,7 @@ for (const scenario of scopedChanges) {
     publish(published.replace('<p>' + after + '</p>', '<blockquote><p>' + after + '</p></blockquote>'));
     assert.equal((await trial.recheck(config, 'account-a', viewed)).status, 'insufficient_evidence');
     publish(published);
-    setPageTitle('Historique');
+    setPageTitle('History');
     assert.deepEqual((await trial.recheck(config, 'account-a', viewed)).reasons, ['scoped_setting_unverified']);
     setPageTitle('Runbook');
     const report = await trial.recheck(config, 'account-a', viewed);
@@ -1768,7 +1768,7 @@ for (const scenario of scopedChanges) {
       { description: description + '\n' + jiraQuote.replace(scope, otherScope) },
       { pageBody: pageBody.replace('Service: ' + service, 'Service: unrelated-service') },
       { pageBody: pageBody.replace('<p>Service: ' + service + '</p>', '') },
-      { pageBody: pageBody.replace('Exploitation nominale', 'Historique') },
+      { pageBody: pageBody.replace('Normal operations', 'History') },
       { pageBody: pageBody.replace('<p>' + retained + '</p>', '') },
       { pageBody: pageBody + '<p>' + after + '</p>' },
       { draft: { ...proposal, after: after.replace(scope, otherScope) } },
@@ -1788,7 +1788,7 @@ for (const scenario of scopedChanges) {
 test('The staging proposal diagnostic separates generic question paths without exposing an outcome to Jira', async () => {
   const { jiraQuote, before, after, retained, service } = scopedChanges[0];
   const description = ['Service: ' + service, 'Environment: production', 'Deployment status: Deployed to production', jiraQuote].join('\n');
-  const pageBody = '<h2>Exploitation nominale</h2><p>Service: ' + service + '</p><p>' + before + '</p><p>' + retained + '</p>';
+  const pageBody = '<h2>Normal operations</h2><p>Service: ' + service + '</p><p>' + before + '</p><p>' + retained + '</p>';
   const proposal = { jiraQuote, before, after };
   const ask = async ({ outcome, propose, initialBody = pageBody }) => {
     const fixture = setup({ description, pageBody: initialBody });
@@ -1807,7 +1807,7 @@ test('The staging proposal diagnostic separates generic question paths without e
     ['refreshed_source_gate', f => { f.setPageBody(unavailablePage); return proposal; }],
     ['literal_quote_mismatch', () => ({ ...proposal, before: before.slice(0, -1) + '!' })],
     ['unchanged_proposal', () => ({ ...proposal, after: before })],
-    ['replacement_unverified', () => ({ ...proposal, after: after.replace('Suisse', 'Belgique') })],
+    ['replacement_unverified', () => ({ ...proposal, after: after.replace('Switzerland', 'Belgium') })],
   ]) {
     assert.deepEqual(await ask({ outcome, propose }), question);
   }
@@ -1819,10 +1819,10 @@ test('The staging proposal diagnostic separates generic question paths without e
 });
 
 test('the model quote is re-anchored before replacement validation and must be exact at the second read', async () => {
-  const jiraQuote = 'L’agence Est doit changer son registre.';
-  const before = 'Utiliser l’ancien registre.';
+  const jiraQuote = 'The East agency’s register must change.';
+  const before = 'Use the agency’s old register.';
   const pageBody = '<h2>Normal operations</h2><p>' + before + '</p>';
-  const proposed = { jiraQuote: jiraQuote.replace('’', "'"), before: before.replace('’', "'"), after: 'Modifier le registre sans preuve.' };
+  const proposed = { jiraQuote: jiraQuote.replace('’', "'"), before: before.replace('’', "'"), after: 'Change the register without proof.' };
   const fixture = setup({ description: jiraQuote, pageBody });
   const outcomes = [];
   const run = propose => fixture.trial.suggest(config, 'account-a', viewed, propose, status => outcomes.push(status));
@@ -1838,7 +1838,7 @@ test('the model quote is re-anchored before replacement validation and must be e
 test('A model abstention yields a source-based preview only for an unchanged, provable regional cache correction', async () => {
   const { jiraQuote, before, after, retained, service } = scopedChanges[0];
   const description = ['Service: ' + service, 'Environment: production', 'Deployment status: Deployed to production', jiraQuote].join('\n');
-  const pageBody = '<h2>Exploitation nominale</h2><p>Service: ' + service + '</p><p>' + before + '</p><p>' + retained + '</p>';
+  const pageBody = '<h2>Normal operations</h2><p>Service: ' + service + '</p><p>' + before + '</p><p>' + retained + '</p>';
   const f = setup({ description, pageBody });
   const outcomes = [];
   const preview = await f.trial.suggest(config, 'account-a', viewed, async () => null, code => outcomes.push(code));
@@ -1851,9 +1851,9 @@ test('A model abstention yields a source-based preview only for an unchanged, pr
   await assert.rejects(f.trial.save(config, 'account-b', viewed, preview.confirmation, preview.draft));
 
   for (const body of [
-    pageBody.replace('Exploitation nominale', 'Recette'),
+    pageBody.replace('Normal operations', 'Staging'),
     pageBody.replace(before, '<s>' + before + '</s>'),
-    pageBody.replace(retained, 'Une autre instruction.'),
+    pageBody.replace(retained, 'Another instruction.'),
     pageBody.replace(before, after),
     pageBody + '<p>' + before + '</p>',
   ]) {
@@ -1891,7 +1891,7 @@ test('Scoped decision requires authoritative Jira text and a single current prod
   const paragraph = (...content) => ({ type: 'paragraph', content });
   const adf = last => ({ type: 'doc', version: 1, content: [...metadata.map(line => paragraph(text(line))), last] });
   const description = [...metadata, jiraQuote].join('\n');
-  const guide = '<h2>Exploitation nominale</h2><p>Service: ' + service + '</p><p>' + before + '</p><p>' + retained + '</p>';
+  const guide = '<h2>Normal operations</h2><p>Service: ' + service + '</p><p>' + before + '</p><p>' + retained + '</p>';
   const proposal = { jiraQuote, before, after };
   const suggest = fixture => fixture.trial.suggest(config, 'account-a', viewed, async () => proposal);
   const keep = fixture => fixture.trial.checkAlignment(config, 'account-a', viewed);
@@ -1909,12 +1909,12 @@ test('Scoped decision requires authoritative Jira text and a single current prod
     { description: adf({ type: 'blockquote', content: [businessParagraph] }) },
     { description: adf({ type: 'codeBlock', content: [text(jiraQuote)] }) },
     { description: adf(paragraph(text(jiraQuote, [{ type: 'strike' }]))) },
-    { title: 'Runbook de recette' },
-    { title: 'Runbook de simulation' },
-    { title: 'Passerelle réseau — test uniquement' },
-    { title: 'Procédure de retour arrière' },
-    { pageBody: '<h2>Recette uniquement</h2>' + guide },
-    { pageBody: guide.replace('<h2>Exploitation nominale</h2>', '<blockquote><h2>Exploitation nominale</h2></blockquote>') },
+    { title: 'Staging runbook' },
+    { title: 'Simulation runbook' },
+    { title: 'Network gateway — test only' },
+    { title: 'Rollback procedure' },
+    { pageBody: '<h2>Staging only</h2>' + guide },
+    { pageBody: guide.replace('<h2>Normal operations</h2>', '<blockquote><h2>Normal operations</h2></blockquote>') },
     { pageBody: guide.replace(before, '<q>' + before + '</q>') },
     { pageBody: guide.replace(before, '<s>' + before + '</s>') },
     { pageBody: guide.replace(retained, '<del>' + retained + '</del>') },
@@ -1948,7 +1948,7 @@ test('Scoped decision requires authoritative Jira text and a single current prod
   await f.trial.confirmPublication(config, 'account-a', viewed, ready.verificationToken);
   const currentView = { ...viewed, pageVersion: viewed.pageVersion + 1 };
   assert.equal((await f.trial.loadPublicationConfirmation(config, 'account-a', currentView)).status, 'resolved_verified');
-  f.setPageTitle('Archive de recette');
+  f.setPageTitle('Staging archive');
   assert.equal((await f.trial.recheck(config, 'account-a', viewed)).status, 'confirmation_stale');
   assert.equal(await f.trial.loadPublicationConfirmation(config, 'account-a', currentView), null);
 });
@@ -1986,11 +1986,11 @@ test('Keep requires a nominal batch condition, the evidence instruction, and a s
     assert.ok((await check()).question);
   }
   fixture.setPageBody(current);
-  for (const title of ['Archive — Rapprochement', 'Rapprochement (historique)', 'Retired reconciliation guide']) {
+  for (const title of ['Archive — Ledger balancing checks', 'Ledger balancing checks (history)', 'Retired reconciliation guide']) {
     fixture.setPageTitle(title);
     assert.ok((await check()).question);
   }
-  fixture.setPageTitle('Rapprochement de fin de journée');
+  fixture.setPageTitle('Ledger balancing checks');
   assert.ok((await check()).confirmation);
   fixture.setDescription('Service: agate-sweep\nEnvironment: production\nThe batch starts at 04:00 UTC.');
   assert.ok((await check()).question);
@@ -1998,21 +1998,21 @@ test('Keep requires a nominal batch condition, the evidence instruction, and a s
 });
 
 test('Keep requires the four ordered restart steps and the exact declared region', async () => {
-  const description = "Service: east-queue\nEnvironment: production\nScope: région Est. Avant tout redémarrage nominal en région Est, suspendre les nouvelles souscriptions puis attendre la vidange complète de la file. Après redémarrage, noter la profondeur de file dans le journal d’exploitation.";
-  const body = '<p>Service: east-queue</p><h2>Régime nominal — production Est</h2><ol>' +
-    '<li>Suspendre les nouvelles souscriptions.</li><li>Attendre que la profondeur de file soit à zéro.</li>' +
-    '<li>Redémarrer le souscripteur.</li><li>Noter la profondeur de file dans le journal d’exploitation.</li></ol>';
+  const description = 'Service: east-queue\nEnvironment: production\nScope: region East. Before any normal restart in the East region, pause new subscriptions and wait for the queue to drain completely. After the restart, record the queue depth in the operations log.';
+  const body = '<p>Service: east-queue</p><h2>Normal operations — production East</h2><ol>' +
+    '<li>Pause new subscriptions.</li><li>Wait for the queue depth to reach zero.</li>' +
+    '<li>Restart the subscriber.</li><li>Record the queue depth in the operations log.</li></ol>';
   const fixture = setup({ description, pageBody: body });
   const check = () => fixture.trial.checkAlignment(config, 'account-a', viewed);
   const result = await check();
   assert.equal(result.family, 'procedure');
   assert.equal(result.passages.length, 4);
   for (const variant of [
-    body.replaceAll('ol>', 'ul>'), body.replace('production Est', 'production Ouest'),
-    body.replace('Régime nominal — production Est', 'Reprise de secours Est'),
-    body.replace('<li>Noter la profondeur de file dans le journal d’exploitation.</li>', ''),
-    body.replace('Attendre que la profondeur de file soit à zéro.', 'Redémarrer le souscripteur.')
-      .replace('Redémarrer le souscripteur.</li><li>Noter', 'Attendre que la profondeur de file soit à zéro.</li><li>Noter'),
+    body.replaceAll('ol>', 'ul>'), body.replace('production East', 'production West'),
+    body.replace('Normal operations — production East', 'Emergency recovery East'),
+    body.replace('<li>Record the queue depth in the operations log.</li>', ''),
+    body.replace('Wait for the queue depth to reach zero.', 'Restart the subscriber.')
+      .replace('Restart the subscriber.</li><li>Record', 'Wait for the queue depth to reach zero.</li><li>Record'),
   ]) {
     fixture.setPageBody(variant);
     assert.ok((await check()).question);
@@ -2215,9 +2215,9 @@ test('downstream replacement declines other scopes, ambiguous evidence and non-n
     { description: 'Service: stone-manifest\nEnvironment: production\n' + downstreamChange.jiraQuote },
     { description: 'Service: stone-manifest\nEnvironment: production\nDeployment status: Deployed to production\n' +
       downstreamChange.jiraQuote + '\nWait for approval before carrying out the handoff.' },
-    { title: 'Guide archivé' },
+    { title: 'Archived guide' },
     { summary: 'Keep the Intake ledger for the Marseille records handoff.' },
-    { catalogueParent: '<h1>Exercice isolé</h1>' },
+    { catalogueParent: '<h1>Isolated exercise</h1>' },
     { catalogueExtra: '<h2>QA</h2><p>Use <a href="/wiki/pages/42">this guide</a> only in QA.</p>' },
     { guide: '<h2>Normal operations</h2><p>' + downstreamChange.before + '</p>' +
       '<h2>Additional operating instructions</h2>' +
@@ -2469,14 +2469,14 @@ test('discovery analysis never makes a previously valid panel selection exceed t
 });
 
 test('suggestion links a narrative Jira change to the exact published passage and leaves lexical ties unassigned', async () => {
-  const jiraQuote = 'Le contrôle de rapprochement des bordereaux attend désormais le reçu signé.';
-  const target = 'Clôturer le rapprochement des bordereaux sur le premier accusé.';
-  const retained = 'Conserver le numéro de dossier pour la traçabilité.';
-  const guide = '<h2>Contrôles aval</h2><p>' + target + '</p><p>' + retained + '</p>';
+  const jiraQuote = 'The waybill reconciliation check now waits for the signed receipt.';
+  const target = 'Close the waybill reconciliation on the first acknowledgement.';
+  const retained = 'Keep the case number for traceability.';
+  const guide = '<h2>Downstream checks</h2><p>' + target + '</p><p>' + retained + '</p>';
   const fixture = setup({
     description: 'Environment: production\nDeployment status: Deployed to production\n' + jiraQuote,
     pageBody: guide + '<h2>Archives</h2><p>' + target + '</p>' +
-      '<h2>Staging</h2><p>' + target + '</p><h2>Opérations</h2><p><s>' + target + '</s></p>',
+      '<h2>Staging</h2><p>' + target + '</p><h2>Operations</h2><p><s>' + target + '</s></p>',
   });
   const run = async () => {
     let observed;
@@ -2489,12 +2489,12 @@ test('suggestion links a narrative Jira change to the exact published passage an
   };
   const impact = await run();
   assert.deepEqual(impact.candidatePassages, [{
-    quote: target, section: ['Contrôles aval'], path: '/p[2]/', role: 'control',
+    quote: target, section: ['Downstream checks'], path: '/p[2]/', role: 'control',
     jiraExcerpt: jiraQuote, matchedBy: 'shared_terms', hypothesis: true,
   }]);
-  assert.deepEqual(impact.preserve.map(item => item.section), [['Contrôles aval'], ['Staging']]);
+  assert.deepEqual(impact.preserve.map(item => item.section), [['Downstream checks'], ['Staging']]);
   assert.equal(impact.preserve[0].quote, retained);
-  fixture.setPageBody(guide + '<p>Vérifier le rapprochement des bordereaux au dernier accusé.</p>');
+  fixture.setPageBody(guide + '<p>Verify the waybill reconciliation at the last acknowledgement.</p>');
   const ambiguous = await run();
   assert.deepEqual(ambiguous.candidatePassages, []);
   assert.deepEqual(ambiguous.preserve.map(item => item.quote), [retained]);

@@ -4,13 +4,13 @@ import { normalizeEvidenceText } from '../evidence/published-page.mjs';
 import { containsUnverifiedPageReference } from '../investigation/adf-source-guards.mjs';
 import { resolveDirectPage } from './confluence-cql.mjs';
 
-const CATALOGUE_TITLE = /\b(?:catalog(?:ue)?|registry|register|registre)\b/i;
-const DOWNSTREAM_SECTION = /\b(?:downstream|dependen[ct]\w*|consumers?|consommateurs?|contr[oô]les? aval)\b/iu;
-const PROSE_SERVICE = /^le service ([a-z0-9][a-z0-9._:-]{2,63}) utilise l[ea](?: (guide|proc[ée]dure|runbook))?$/iu;
-const PROSE_PURPOSE = /^pour (?:rapprocher|contr[oô]ler|v[ée]rifier|comparer|valider)\s+\S/iu;
-const PROSE_DOCUMENT = /^(?:guide|proc[ée]dure|runbook)(?:\s|$)/iu;
+const CATALOGUE_TITLE = /\b(?:catalog(?:ue)?|registry|register)\b/i;
+const DOWNSTREAM_SECTION = /\b(?:downstream|dependen[ct]\w*|consumers?)\b/iu;
+const PROSE_SERVICE = /^the ([a-z0-9][a-z0-9._:-]{2,63}) service uses the(?: (guide|procedure|runbook))?$/iu;
+const PROSE_PURPOSE = /^to (?:reconcile|check|verify|compare|validate)\s+\S/iu;
+const PROSE_DOCUMENT = /(?:^|\s)(?:guide|procedure|runbook)$/iu;
 const SCOPED_RELATION = /^For (?:the )?(?<scope>[^,!:;?.]+), use$/iu;
-const NON_NOMINAL_RELATION = /\b(?:staging|sandbox|recette|qa|pr[ée][- ]?production|hors production|simulat\w*|essais?|exercices?|historiques?|archives?|ficti\w*|exemples?|pr[ée]c[ée]dent\w*|ancien\w*|seulement|uniquement|sauf|si|formation|provisoire)\b/iu;
+const NON_NOMINAL_RELATION = /\b(?:staging|sandbox|qa|pre[- ]?production|non[- ]production|simulat\w*|trials?|exercises?|histor\w*|archives?|ficti\w*|examples?|previous\w*|former\w*|only|except|if|training|provisional|temporary)\b/iu;
 const CONTAINERS = new Set(['div', 'section', 'article', 'main', 'ul', 'ol', 'li', 'dl', 'dd', 'dt',
   'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'ac:layout', 'ac:layout-section', 'ac:layout-cell']);
 const INLINE = new Set(['span', 'b', 'strong', 'em', 'i', 'u', 'code', 'sub', 'sup']);

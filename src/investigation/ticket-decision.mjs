@@ -5,10 +5,10 @@ import { containsUnverifiedPageReference, jiraDescriptionForEvidence } from './a
 const contextHeader = /^(?:service(?: id| name)?|environment|env|deployment status)\s*:/iu;
 const liveHeader = /^deployment status\s*:\s*(?:(?:already|fully|successfully)\s+)?deployed(?:\s+(?:to|in|on)\s+(?:production|prod|staging|development|dev|test|qa))?(?:\s+after (?:a|the) smoke test)?[.!]?$/iu;
 const headerFamilies = new Set(['service_identity', 'environment', 'deployment_state']);
-const noImpact = /^(?:documentation impact|impact documentaire)\s*:\s*(?:none|aucun)[.!]?$/iu;
-const displaySummary = /^(?:(?:corriger|modifier|renommer) (?:le libellé|l'intitulé|le titre) du tableau (?:de bord|d'inventaire)|(?:rename|change) the (?:inventory dashboard|dashboard) title)[.!]?$/iu;
-const titleOnly = /^(?:l'intitulé du tableau (?:d'inventaire|de bord) change|only the (?:inventory dashboard|dashboard) title changes)$/iu;
-const unchangedOperations = /^(?:les opérations, paramètres, contrôles et procédures de secours gardent leur état actuel|operations, settings, checks and recovery procedures remain unchanged)$/iu;
+const noImpact = /^documentation impact\s*:\s*none[.!]?$/iu;
+const displaySummary = /^(?:rename|change) the (?:inventory dashboard|dashboard) title[.!]?$/iu;
+const titleOnly = /^only the (?:inventory dashboard|dashboard) title changes$/iu;
+const unchangedOperations = /^operations, settings, checks and recovery procedures remain unchanged$/iu;
 
 function isPlainParagraph(block) {
   return block?.type === 'paragraph' && (block.content ?? []).every(node => node?.type === 'text' &&

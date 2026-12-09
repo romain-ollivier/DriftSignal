@@ -6,16 +6,16 @@ import { readPublishedBlocks } from '../evidence/published-page.mjs';
 const scopeKey = value => value?.trim().replace(/^the\s+/iu, '').normalize('NFC').toLowerCase();
 const protectedRoles = new Set(['recovery', 'rollback']);
 const changeRoles = new Set(['old', 'new', 'current']);
-const inactiveLabel = /\b(?:archiv(?:e[ds]?|ées?)|histor(?:y|ical|ique)|draft|brouillon|training|exercise|simulation|obsol[eè]tes?)\b/iu;
-const inactivePrefix = /^(?:example|exemple|training|simulation|exercise|exercice|historical|formerly|obsolete|obsolète|previously)\b/iu;
-const recoveryPrefix = /^(?:(?:for|in|during|en cas de|pour la|pour le)\s+)?(?:manual recovery|recovery|fallback|on failure|failure|reprise|échec|secours)\b/iu;
-const otherEnvironment = /\b(?:staging|qa|recette|sandbox|development|développement|pr[eé][- ]?prod(?:uction)?|test(?: environment)?)\b/iu;
-const scopePrefix = /^(?:(?:for|in|pour|en) )?([^,.:;]{1,90})[:,]/iu;
-const explicitScope = /^(?:scope|p[ée]rim[èe]tre)\s*:\s*(.+?)\.?$|^only the ([\p{L}\p{N}_-]+) (?:site|region|group)\b|^seul(?:e)? (?:le site|la r[ée]gion|le groupe) ([\p{L}\p{N}_-]+)\b/iu;
-const scopeType = /^(?:region|région|site|cohort|groupe?|périmètre)\s+/iu;
-const environmentScope = /^(?:prod(?:uction)?|staging|qa|recette|sandbox|development|développement|test)$/iu;
-const exclusionBefore = /\b(?:except(?: for)?|excluding|outside(?: of)?|other than|not(?: for| in)?|hors|sauf|sans)(?: (?:the|le|la|les|site|region|région|groupe))*\s*$/iu;
-const exclusionAfter = /^\s+(?:is |est )?(?:excluded|exclu(?:e|s|es)?)\b/iu;
+const inactiveLabel = /\b(?:archiv(?:e[ds]?)|histor(?:y|ical)|draft|training|exercise|simulation|obsolete)\b/iu;
+const inactivePrefix = /^(?:example|training|simulation|exercise|historical|formerly|obsolete|previously)\b/iu;
+const recoveryPrefix = /^(?:(?:for|in|during)\s+)?(?:manual recovery|recovery|fallback|on failure|failure)\b/iu;
+const otherEnvironment = /\b(?:staging|qa|sandbox|development|pre[- ]?prod(?:uction)?|test(?: environment)?)\b/iu;
+const scopePrefix = /^(?:(?:for|in) )?([^,.:;]{1,90})[:,]/iu;
+const explicitScope = /^scope\s*:\s*(.+?)\.?$|^only the ([\p{L}\p{N}_-]+) (?:site|region|group)\b/iu;
+const scopeType = /^(?:region|site|cohort|group)\s+/iu;
+const environmentScope = /^(?:prod(?:uction)?|staging|qa|sandbox|development|test)$/iu;
+const exclusionBefore = /\b(?:except(?: for)?|excluding|outside(?: of)?|other than|not(?: for| in)?)(?: (?:the|site|region|group))*\s*$/iu;
+const exclusionAfter = /^\s+(?:is )?excluded\b/iu;
 const instructionKinds = new Set(['paragraph', 'list_item', 'table_cell']);
 
 function passageCitation({ text, role, section, path }) {

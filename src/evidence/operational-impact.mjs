@@ -5,19 +5,19 @@ const PRODUCTION = /^Environment: production$/iu;
 const DEPLOYED = /^Deployment status: Deployed to production\.?$/iu;
 const SCOPED_CHANGE = /^For (?<scope>[^,!:;?.]+), (?<next>[^,!:;?.]+) (?:instead of|rather than) (?<old>[\p{L}\p{N}][\p{L}\p{N} '-]{0,79})\.$/u;
 const TRAILING_SCOPE_CHANGE = /^(?<next>[A-Z][^,!:;?.]+) (?:instead of|rather than) (?<old>[\p{L}\p{N}][\p{L}\p{N} '-]{0,79}) for (?<scope>[^,!:;?.]+)\.$/u;
-const NOMINAL = /^(?:normal operations|exploitation nominale)$/iu;
+const NOMINAL = /^normal operations$/iu;
 const WORKPLACE_HEADING = /^(?<subject>[\p{L}\p{N}][\p{L}\p{N}' -]*) (?:desk|station|workstation)$/iu;
-const EXCEPTION = /^(?:manual recovery|rollback|reprise manuelle|retour arrière)$/iu;
-const EXCEPTION_CONTEXT = /^(?:for |pour (?:la |le ))(manual recovery|rollback|reprise manuelle|retour arrière), /iu;
-const NOMINAL_CONTEXT = /\b(?:normal operations|nominal|production|prod|exploitation normale)\b/iu;
-const NON_NOMINAL = /(?:^|[^\p{L}\p{N}])(?:archiv(?:e[ds]?|é(?:e)?s?)|historical|historique|retired|obsolete|obsolète|deprecated|draft|brouillon|withdrawn|superseded|annulée?s?|obsolètes?|antérieur(?:e|es|s)?|previous|formerly|manual recovery|rollback|reversal|reprise|exercise|simulation|training|sandbox|staging|preproduction|qa|test|recette|development|pending|planned|unless|until|if|only|not|never|no longer|may|might|should|could|would|will|example|subject to|provided|approval|optionally|plan to|intend to|expect to|propose to|consider|scheduled)(?=$|[^\p{L}\p{N}])/iu;
+const EXCEPTION = /^(?:manual recovery|rollback)$/iu;
+const EXCEPTION_CONTEXT = /^for (manual recovery|rollback), /iu;
+const NOMINAL_CONTEXT = /\b(?:normal operations|nominal|production|prod)\b/iu;
+const NON_NOMINAL = /(?:^|[^\p{L}\p{N}])(?:archiv(?:e[ds]?)|historical|retired|obsolete|deprecated|draft|withdrawn|superseded|previous|formerly|manual recovery|rollback|reversal|exercise|simulation|training|sandbox|staging|preproduction|qa|test|development|pending|planned|unless|until|if|only|not|never|no longer|may|might|should|could|would|will|example|subject to|provided|approval|optionally|plan to|intend to|expect to|propose to|consider|scheduled)(?=$|[^\p{L}\p{N}])/iu;
 const OPERAND = /^(?<article>the )?(?<label>[\p{L}\p{N}][\p{L}\p{N}'-]{0,39}) (?<kind>[\p{L}][\p{L}\p{N}'-]{0,39})$/u;
 const CONDITIONAL_OPERAND = /\b(?:and|or|then|also|with|except|if|unless|until|only|never|not|provided|subject to|approval|approved|authorized|pending|after|before|during|when|once|maybe|possibly)\b/iu;
 const RECORDING_ACTION = /^(?:log|record|register)\b/iu;
-const ATTACHMENT_STEP = /^(?:Attach [\p{L}\p{N}' -]+ to |Joindre [\p{L}\p{N}' -]+ (?:à|au) )[\p{L}\p{N}' -]+\.$/u;
+const ATTACHMENT_STEP = /^Attach [\p{L}\p{N}' -]+ to [\p{L}\p{N}' -]+\.$/u;
 const STEP_REFERENCE = /\b(?:as|per|from|instead|rather|previous|same|this|that|these|those|it|its|their)\b/iu;
-const COMMON_WORD = /^(?:a|an|the|in|to|for|on|at|of|de|du|des|la|le|les|un|une|au|aux|dans|à)$/u;
-const RELATION_SECTION = /^(?:downstream consumers|contrôles aval)$/iu;
+const COMMON_WORD = /^(?:a|an|the|in|to|for|on|at|of)$/u;
+const RELATION_SECTION = /^downstream consumers$/iu;
 const EXERCISE_CONTEXT = /\b(?:rehearsal|dry[- ]run|drill|mock|demo(?:nstration)?|non[- ]production)\b/iu;
 
 function dormant(text) {

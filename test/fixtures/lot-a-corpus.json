@@ -145,7 +145,7 @@
   "pages": [
     {
       "id": "dispatch-runbook",
-      "title": "Gestion des étiquettes de transport",
+      "title": "Shipping label management",
       "body": "<p>Service: waybill-edge</p><h2>Normal operations</h2><p>Send dispatch label requests to /dispatch/v1/labels.</p><h2>Reversal drill</h2><p>Use /dispatch/v1/labels only in the isolated reversal drill.</p>"
     },
     {
@@ -165,7 +165,7 @@
     },
     {
       "id": "routing-release-notes",
-      "title": "Notes de la répétition réseau",
+      "title": "Network rehearsal notes",
       "body": "<p>The north-routing sandbox exercises /routing/v3/quote before the production change window opens.</p>"
     },
     {
@@ -175,7 +175,7 @@
     },
     {
       "id": "archive-partner-guide",
-      "title": "Réception des écritures déposées",
+      "title": "Receiving submitted entries",
       "body": "<h2>Receipt intake</h2><p>Send partner receipts to /archive/v3/receipts.</p><h2>Background</h2><p>External partners may roll out the new contract at different times.</p>"
     },
     {
@@ -206,12 +206,12 @@
     },
     {
       "id": "settlement-eu-guide",
-      "title": "Clôture comptable",
+      "title": "Accounting close",
       "body": "<p>Service: settlement-pilot</p><h2>Normal operations</h2><p>Reconcile at 02:15 UTC.</p><h2>Manual recovery</h2><p>Retain the 02:15 UTC check.</p>"
     },
     {
       "id": "settlement-pilot-register",
-      "title": "Registre des signaux de règlement",
+      "title": "Settlement signals register",
       "body": "<p>The settlement-pilot service publishes Settlement Closed after posting its last European record. A start signal can appear before posting begins.</p>"
     },
     {
@@ -231,17 +231,17 @@
     },
     {
       "id": "settlement-archive-baseline",
-      "title": "Historique des exports de règlement",
+      "title": "Settlement export history",
       "body": "<p>Archive of old settlement-archive start times from past operations windows.</p>"
     },
     {
       "id": "agate-catalogue",
       "title": "Agate downstream catalogue",
-      "body": "<p>Service: agate-sweep</p><h2>Downstream consumers</h2><p>The ledger team validates totals using the guide Rapprochement de fin de journée.</p>"
+      "body": "<p>Service: agate-sweep</p><h2>Downstream consumers</h2><p>The ledger team validates totals using the guide Ledger balancing checks.</p>"
     },
     {
       "id": "agate-dependent-guide",
-      "title": "Rapprochement de fin de journée",
+      "title": "Ledger balancing checks",
       "body": "<h2>Ledger operator checks</h2><p>Compare the exported totals at 18:10 UTC.</p><h2>Evidence</h2><p>Attach the exported file ID to the balancing ticket.</p>"
     },
     {
@@ -251,7 +251,7 @@
     },
     {
       "id": "billing-clock-guide",
-      "title": "Contrôles après export de la facturation",
+      "title": "Billing post-export checks",
       "body": "<p>Service: carrier-billing</p><h2>Paris</h2><table><tbody><tr><th>Scope</th><th>Check</th></tr><tr><td>Paris production</td><td>Check the export at 06:15 UTC every day.</td></tr></tbody></table><h2>Singapore</h2><p>Use the existing Singapore business calendar.</p>"
     },
     {
@@ -311,7 +311,7 @@
     },
     {
       "id": "refund-operator-guide",
-      "title": "Vérifications avant rejeu de remboursement",
+      "title": "Refund pre-replay checks",
       "body": "<p>The refund-ledger feeds refund settlement after promotion.</p><h2>Europe</h2><p>Submit a replay immediately after ledger promotion.</p><h2>Americas</h2><p>Use the regional reconciliation checklist before replay.</p>"
     },
     {
@@ -326,7 +326,7 @@
     },
     {
       "id": "site-incident-index",
-      "title": "Annuaire des incidents d’exploitation",
+      "title": "Operations incident directory",
       "body": "<p>Contact the on-call lead before escalating to the global incident commander.</p>"
     },
     {
@@ -341,7 +341,7 @@
     },
     {
       "id": "site-archive-index",
-      "title": "Index des procédures archivées",
+      "title": "Archived procedures index",
       "body": "<p>Archived procedures describe previous practices and the periods in which they applied.</p>"
     }
   ],
@@ -349,7 +349,7 @@
     {
       "from": "agate-catalogue",
       "to": "agate-dependent-guide",
-      "label": "Rapprochement de fin de journée"
+      "label": "Ledger balancing checks"
     }
   ],
   "publishedVariants": [

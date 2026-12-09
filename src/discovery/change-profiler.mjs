@@ -206,7 +206,7 @@ export function profileJiraChange(issue) {
       // The words "stage" and "test" can refer to a rollout step or a check.
       const scopes = new Set([
         ...(value.match(/\b(?:production|prod|staging|development|dev|qa)\b/gi) ?? []),
-        ...Array.from(value.matchAll(/\b(?:in|to|on|en|vers)\s+(?:the\s+)?(stage|test)\b/gi), match => match[1]),
+        ...Array.from(value.matchAll(/\b(?:in|to|on)\s+(?:the\s+)?(stage|test)\b/gi), match => match[1]),
       ].map(normalizeEnvironment));
       const hasNegation = /\b(?:not|never|no|without)\b/i.test(value);
       const withoutNegatedDeployment = value.replace(/\b(?:not|never)\s+(?:(?:yet|currently|ever)\s+)?deployed\b/gi, '');

@@ -5,18 +5,18 @@ import { isNormalProcedureBlock } from './procedure-replacement.mjs';
 import { normalizeEvidenceText, readPublishedBlocks } from './published-page.mjs';
 
 const ROUTE = /(?:\/[a-z0-9_.~%-]+){2,}/gi;
-const RECOVERY = /\b(?:manual recovery|reprise manuelle)\b/iu;
-const ROLLBACK = /\b(?:rollback|reversal drill|retour arri[eè]re)\b/iu;
-const KEEP = /\b(?:retain|preserve|keep|still use|continue to use|conserver|maintenir)\b/iu;
-const ENVIRONMENT = /\b(?:staging|pre[- ]?prod(?:uction)?|sandbox|development|(?:test|qa) environment|recette|production|prod)\b/giu;
+const RECOVERY = /\bmanual recovery\b/iu;
+const ROLLBACK = /\b(?:rollback|reversal drill)\b/iu;
+const KEEP = /\b(?:retain|preserve|keep|still use|continue to use)\b/iu;
+const ENVIRONMENT = /\b(?:staging|pre[- ]?prod(?:uction)?|sandbox|development|(?:test|qa) environment|production|prod)\b/giu;
 const PRODUCTION = /^prod(?:uction)?$/iu;
 const CUTOVER_PREFIX = /^(?:after the (?:(?!(?:next|planned|future|pending|proposed)\b)[\w-]+ ){0,8}cutover,\s+)?(?:the (?:old|legacy) (?:route|endpoint) )?$/iu;
 const RETIRED = /^\s+(?:is|was|has been) (?:closed|disabled|retired|withdrawn) (?:for|from) (?:(?:normal|nominal) )?(?:production|prod) (?:traffic|calls|requests|use)[.!]?$/iu;
 const DEPLOYED_TO_PRODUCTION = /^deployed (?:to|in) (?:production|prod)[.!]?$/iu;
-const REGIONAL_RETIREMENT = /^(?:Retrait|retrait) de la route ([Vv]\d+) pour le trafic nominal (?:en|sur) ([A-Z]{2,10}(?:-[A-Z0-9]{1,8}){0,2})[.]?$/u;
+const REGIONAL_RETIREMENT = /^Retire route ([Vv]\d+) for normal traffic in ([A-Z]{2,10}(?:-[A-Z0-9]{1,8}){0,2})[.]?$/u;
 const CONTINUED_USE = /\b(?:it|(?:old|legacy|previous) (?:route|endpoint))\s+(?:is still|remains|continues|still (?:accepts|serves|handles)|can still|may still)\b/iu;
-const CONTEXTUAL = /\b(?:previously|formerly|historical|retired|deprecated|no longer|do not|never|auparavant|anciennement|historique|ne plus)\b/iu;
-const ACTION = /\b(?:reconcil\w*|compar\w*|perform\w*|verif\w*|check\w*|use|send|call|run|execute|request\w*|wait|start|rapproch\w*|contr[oô]l\w*|attendr\w*|utilis\w*|envoi\w*)\b/iu;
+const CONTEXTUAL = /\b(?:previously|formerly|historical|retired|deprecated|no longer|do not|never)\b/iu;
+const ACTION = /\b(?:reconcil\w*|compar\w*|perform\w*|verif\w*|check\w*|use|send|call|run|execute|request\w*|wait|start)\b/iu;
 const MAX_BASELINE_SIGNATURES = 256;
 
 function values(text, kind) {
@@ -95,7 +95,7 @@ export function endpointRegionQuestion(jiraDescription, blocks) {
     values(block.text, 'endpoint').some(route => route.value === old[0]));
   if (!nominal || blocks.some(block => regionWord.test([block.text, ...block.section].join(' ')))) return null;
   const isolatedRollback = blocks.some(block => ROLLBACK.test(block.text) && KEEP.test(block.text) &&
-    /(?:^|[^\p{L}])(?:isolated|isolé|isolée)(?=$|[^\p{L}])/iu.test(block.text) && !CONTEXTUAL.test(block.text) &&
+    /(?:^|[^\p{L}])isolated(?=$|[^\p{L}])/iu.test(block.text) && !CONTEXTUAL.test(block.text) &&
     values(block.text, 'endpoint').some(route => route.value === old[0]));
   return 'Which published instruction confirms whether this guide applies only to nominal production traffic in ' +
     region + ' or also covers other regions?' +

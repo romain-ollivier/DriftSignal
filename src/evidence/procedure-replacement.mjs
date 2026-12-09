@@ -1,15 +1,15 @@
 import { profileJiraChange } from '../discovery/change-profiler.mjs';
 import { normalizeEvidenceText } from './published-page.mjs';
 
-const RESTART_OR_REPLAY = /\b(?:restart(?:s|ed|ing)?|replay(?:s|ed|ing)?|red[ée]marr\w*)\b/iu;
-const EXCEPTION = /\b(?:only if|provided that|declared emergency|exception|uniquement si|sauf)\b/iu;
+const RESTART_OR_REPLAY = /\b(?:restart(?:s|ed|ing)?|replay(?:s|ed|ing)?)\b/iu;
+const EXCEPTION = /\b(?:only if|provided that|declared emergency|exception|except)\b/iu;
 const NORMAL_DRAIN = /^Before (?:any )?normal (?<component>[\p{L}\p{N}_-]+) restart, stop intake and wait for (?:the )?queue depth to reach (?:zero|0)\.$/iu;
 const CONFIRMS_DRAIN = /^Restart only after (?:the )?drain is complete\.$/iu;
 const IMMEDIATE_RESTART = /^Restart (?:the )?(?<component>[\p{L}\p{N}_-]+) immediately\.$/iu;
 const DRAIN_BEFORE_RESTART = /^Stop intake and wait for (?:the )?queue depth to reach (?:zero|0) before restarting (?:the )?(?<component>[\p{L}\p{N}_-]+)\.$/iu;
 const DRAIN_CONTEXT = /\b(?:restart(?:s|ed|ing)?|stop intake|queue depth|drain\w*)\b/iu;
-const NORMAL_PROCEDURE = /^(?:(?:normal|standard) (?:recovery|operations|restarts?)|reprise (?:normale|standard))$/iu;
-const OTHER_SCOPE = /\b(?:emergency|exception|manual recovery|on failure|rollback|reversal drill|staging|pre[- ]?prod(?:uction)?|sandbox|histor(?:y|ical)|reprise manuelle|urgence|recette)\b/iu;
+const NORMAL_PROCEDURE = /^(?:normal|standard) (?:recovery|operations|restarts?)$/iu;
+const OTHER_SCOPE = /\b(?:emergency|exception|manual recovery|on failure|rollback|reversal drill|staging|pre[- ]?prod(?:uction)?|sandbox|histor(?:y|ical))\b/iu;
 const METADATA = /^(?:service(?: id)?|environment|env|deployment status)\s*:/iu;
 
 export function isNormalProcedureBlock(block) {
