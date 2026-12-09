@@ -2,7 +2,7 @@
  * Explicitly limited browser-facing projection of B1 retrieval.
  *
  * Raw candidate paths, query hits, failed page identifiers and all search
- * counts remain in the controlled benchmark report. Never send the raw
+ * counts remain in the internal retrieval report. Never send the raw
  * runB1Retrieval result to Forge Custom UI.
  */
 export function toPublicB1Retrieval(report, plan) {

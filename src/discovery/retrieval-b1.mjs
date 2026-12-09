@@ -14,7 +14,7 @@ import { rankForRead } from './read-priority.mjs';
  *   The adapter MUST verify the current Atlassian tenant before returning
  *   sameTenant=true. The readPage request MUST be made as the current user.
  *
- * IMPORTANT: This return value is INTERNAL benchmark data, including identities
+ * IMPORTANT: This return value is INTERNAL diagnostic data, including identities
  * of search hits that were not read. Never return it directly from a Forge
  * resolver to Custom UI; produce a permission-aware projection separately.
  *
@@ -193,7 +193,7 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
   };
   const candidates = new Map();
   // Search excerpts are ephemeral ranking input. Keep them out of returned
-  // candidates, even inside internal benchmark reports.
+  // candidates, even inside internal diagnostics.
   const excerpts = new WeakMap();
   const add = (siteId, id, title, url, path) => {
     if (typeof siteId !== 'string' || !siteId.trim() || !validPageId(id)) return;
