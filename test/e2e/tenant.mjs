@@ -45,6 +45,8 @@ export async function createTenant(caseName, { environmentType = 'STAGING' } = {
   const records = new Map();
   // Model cache entries, daily counters and the installation key, kept apart from review decisions.
   const usage = new Map();
+  // Page verifications shown to Confluence readers, overwritten by newer versions.
+  const pages = new Map();
   const searches = [];
   const models = [];
   let version = 1;
@@ -97,8 +99,14 @@ export async function createTenant(caseName, { environmentType = 'STAGING' } = {
     route: (parts, ...values) => parts.reduce((s, part, i) => s + (i ? encodeURIComponent(values[i - 1]) : '') + part, ''),
   } });
   mock.module('@forge/kvs', { namedExports: { kvs: {
-    get: async key => (key.startsWith('driftsignal:model-') || key.startsWith('driftsignal:review-seal:') ? usage : records).get(key),
+    get: async key => (key.startsWith('review:page:') ? pages
+      : key.startsWith('driftsignal:model-') || key.startsWith('driftsignal:review-seal:') ? usage : records).get(key),
     async set(key, value, options) {
+      if (key.startsWith('review:page:')) {
+        assert.equal(options, undefined);
+        pages.set(key, structuredClone(value));
+        return;
+      }
       if (key.startsWith('driftsignal:review-seal:')) {
         assert.equal(options.keyPolicy, 'FAIL_IF_EXISTS');
         if (usage.has(key)) throw new Error('Duplicate record');
@@ -140,9 +148,12 @@ export async function createTenant(caseName, { environmentType = 'STAGING' } = {
     return { choices: [{ finish_reason: 'tool_use', message: { role: 'assistant',
       tool_calls: [{ type: 'function', function: { name, arguments: args } }] } }] };
   } } });
-  const { handler, reviewEvidence, reviewDraft } = await import('../../src/index.js');
+  const { handler, reviewEvidence, reviewDraft, bylineDetails } = await import('../../src/index.js');
   return {
-    scenario, title, records, usage, models, searches,
+    scenario, title, records, usage, pages, models, searches,
+    byline: (actor, pageId) => account.run(actor, () => bylineDetails(
+      { extension: { type: 'confluence:contentBylineItem', content: { id: pageId, type: 'page' } } },
+      { principal: { accountId: actor } })),
     invoke: (actor, functionKey, payload) => account.run(actor, () => handler(
       { call: { functionKey, payload }, context: {} }, { principal: { accountId: actor } })),
     async rovo(actor, agent) {

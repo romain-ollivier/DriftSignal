@@ -31,7 +31,7 @@ DriftSignal runs in a Jira issue panel.
    - **Correct:** the current instruction, the proposed wording and the instructions that must stay unchanged.
    - **Keep:** the published instruction already covers the change.
    - **Request evidence:** the sources leave the decision open, and DriftSignal names the missing proof.
-5. **Approve and verify.** The reviewer accepts, amends or rejects the wording. An accepted draft stays private to that reviewer for 24 hours. After the guide is edited in Confluence, *Verify publication* reads the new version. It checks that the approved wording is present, the old instruction is gone and the preserved instructions are intact. The reviewer then confirms the result.
+5. **Approve and verify.** The reviewer accepts, amends or rejects the wording. An accepted draft stays private to that reviewer for 24 hours. After the guide is edited in Confluence, *Verify publication* reads the new version. It checks that the approved wording is present, the old instruction is gone and the preserved instructions are intact. The reviewer then confirms the result, and the page byline in Confluence shows **Verified** to its readers.
 
 A model proposal is never trusted on its own. Forge rechecks the source identities, versions, access and literal quotes before anything is shown or saved. Specialised validators cover endpoint retirements, batch completion milestones, restart procedures, feature flags, scoped settings, network cutovers and downstream handoffs. A **DriftSignal Review** Rovo agent can draft the same correction from chat and send it back to the open panel for approval.
 
@@ -43,7 +43,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design.
 
 | Dependency | Version | Purpose |
 | --- | --- | --- |
-| [Atlassian Forge](https://developer.atlassian.com/platform/forge/) | Node.js 22 runtime | Hosting, Jira issue panel, Rovo agent and actions |
+| [Atlassian Forge](https://developer.atlassian.com/platform/forge/) | Node.js 22 runtime | Hosting, Jira issue panel, Confluence byline item, Rovo agent and actions |
 | [Forge LLM](https://developer.atlassian.com/platform/forge/runtime-reference/forge-llms-api/) | Claude (`claude-sonnet-4-6` by default) | Search hypotheses and correction proposals |
 | [Forge CLI](https://developer.atlassian.com/platform/forge/getting-started/) | Latest | Deploy and install |
 | [Node.js](https://nodejs.org/) | 22 or later | Local tests and builds, as in CI |

@@ -1,8 +1,9 @@
 # Architecture
 
-DriftSignal is a single Forge app with two entry points:
+DriftSignal is a single Forge app with three entry points:
 
 - a Jira issue panel (React Custom UI);
+- a Confluence byline item that shows readers whether the page was verified;
 - a Rovo agent with two actions.
 
 All backend code runs in one Node.js 22 Forge function. Each Jira or Confluence read uses `api.asUser()`, so the app never sees more than the person using it.
@@ -116,10 +117,11 @@ The agent never writes to Jira or Confluence.
 | `review:v1:` | Saved draft for one actor and source version | 24 hours |
 | `review:alignment:v1:` | Keep confirmation | Kept |
 | `review:resolution:v1:`, `review:publication-index:v1:` | Verified publication records | Kept |
+| `review:page:v1:<pageId>` | Latest verified version of a page, its Jira issue and date, shown in the Confluence byline | Kept, replaced by newer versions |
 | `driftsignal:model-cache:v1:` | Cached model response per user and request | 7 days |
 | `driftsignal:model-calls:` | Daily call counter | 2 days |
 
-Record keys are digests of the installation, actor and source, so one user's records are invisible to another.
+Review record keys are digests of the installation, actor and source, so one user's records are invisible to another. The page record is the exception by design: any reader of the page sees that it was verified, and sees the Jira issue key only if they can open that issue.
 
 ## 6. Custom UI
 

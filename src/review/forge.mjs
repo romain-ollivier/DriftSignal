@@ -6,6 +6,7 @@ import { catalogueSnapshot } from './catalogue-proof.mjs';
 import { loadInstallationKey } from './installation-key.mjs';
 import { resolveReviewConfig } from './review-config.mjs';
 import { configuredModel } from '../review-models.mjs';
+import { recordPageVerification } from '../page-verification.mjs';
 import { ModelBudgetExceeded } from '../model-guard.mjs';
 import { guardedForgeChat } from '../model-guard-forge.mjs';
 import {
@@ -46,6 +47,9 @@ const storage = {
     ...(record.expiresAt ? { ttl: { unit: 'DAYS', value: 1 } } : {}),
   }),
   putNewResolution: (key, record) => kvs.set(key, record, { keyPolicy: 'FAIL_IF_EXISTS' }),
+  notePageVerification: (published, confirmedAt) => recordPageVerification({
+    get: key => kvs.get(key), set: (key, value) => kvs.set(key, value),
+  }, published, confirmedAt),
 };
 
 function failure(error) {

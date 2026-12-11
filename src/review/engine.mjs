@@ -535,6 +535,14 @@ export function createReview({ readSources, readCatalogue, readCatalogueAdf, sto
     };
   }
 
+  // Lets Confluence readers see that the page was verified. Best effort: the
+  // attestation above is the record of the decision.
+  async function notePageVerification(published, confirmedAt) {
+    try {
+      await storage.notePageVerification?.(published, confirmedAt);
+    } catch {}
+  }
+
   async function indexVerifiedPublication(config, actor, { proof, versions }) {
     const key = publicationIndexKey(config, actor, proof.published);
     if (await storage.get(key)) return;
@@ -834,9 +842,11 @@ export function createReview({ readSources, readCatalogue, readCatalogueAdf, sto
         const winner = await storage.get(resolutionKey);
         if (!matches(winner)) throw error;
         await indexVerifiedPublication(config, actor, publication);
+        await notePageVerification(proof.published, winner.confirmedAt);
         return displayResolution(winner, versions);
       }
       await indexVerifiedPublication(config, actor, publication);
+      await notePageVerification(proof.published, record.confirmedAt);
       return displayResolution(record, versions);
     },
   };

@@ -1,5 +1,6 @@
 import ResolverModule from '@forge/resolver';
 import api, { route } from '@forge/api';
+import { kvs } from '@forge/kvs';
 import { requireOk } from './http.mjs';
 import { validIssueKey } from './core.mjs';
 import { profileJiraChange } from './discovery/change-profiler.mjs';
@@ -14,6 +15,7 @@ import { readAuthorizedReviewSources } from './investigation/authorize-review-so
 import { createForgeReview } from './review/forge.mjs';
 import { configuredModel } from './review-models.mjs';
 import { guardedForgeChat } from './model-guard-forge.mjs';
+import { bylineProperties, pageVerificationView } from './page-verification.mjs';
 
 const Resolver = ResolverModule.default ?? ResolverModule;
 const resolver = new Resolver();
@@ -124,6 +126,39 @@ resolver.define('startInvestigation', async ({ payload, context }) => {
   }
 });
 
+// What a Confluence reader may see about the page's verification, read with their permissions.
+function readerPageView(pageId) {
+  return pageVerificationView({
+    pageId,
+    storage: { get: key => kvs.get(key) },
+    async currentVersion(id) {
+      const response = await api.asUser().requestConfluence(route`/wiki/api/v2/pages/${id}`, { headers: { Accept: 'application/json' } });
+      return response.ok ? (await response.json())?.version?.number ?? null : null;
+    },
+    async canReadIssue(key) {
+      const response = await api.asUser().requestJira(route`/rest/api/3/issue/${key}?fields=summary`, { headers: { Accept: 'application/json' } });
+      return response.ok;
+    },
+  });
+}
+
+resolver.define('pageVerification', async ({ context }) => {
+  try {
+    return { ok: true, data: await readerPageView(context?.extension?.content?.id) };
+  } catch {
+    return { ok: false, message: 'The verification could not be read.' };
+  }
+});
+
 export const handler = resolver.getDefinitions();
+
+/** Title and tooltip of the Confluence byline item. */
+export async function bylineDetails(payload) {
+  try {
+    return bylineProperties(await readerPageView(payload?.extension?.content?.id));
+  } catch {
+    return {};
+  }
+}
 export const reviewEvidence = review.readEvidence;
 export const reviewDraft = review.prepareDraft;

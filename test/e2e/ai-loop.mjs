@@ -91,6 +91,7 @@ export async function exerciseAiLoop(t, caseName) {
   assert.equal(await button(card(a), 'Approve change').count(), 0);
   await shot(a, '03-needs-evidence');
   assert.ok(tenant.searches.includes('type=page AND text ~ "' + alias + '"'));
+  assert.equal((await tenant.byline('A', '52')).title, 'DriftSignal');
 
   // An explicit retry asks the model again and gets a supported correction.
   tenant.setDecision('replace');
@@ -166,6 +167,8 @@ export async function exerciseAiLoop(t, caseName) {
   await confirm().click();
   await see(card(a), 'Published update verified.');
   await see(card(a), 'Verified');
+  // Confluence readers see the verification in the page byline.
+  assert.equal((await tenant.byline('A', '52')).title, 'Verified · ' + scenario.key);
   await shot(a, '10-verified');
   assert.equal(tenant.records.size, 3);
 

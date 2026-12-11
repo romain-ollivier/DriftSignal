@@ -6,6 +6,17 @@ modules:
       resource: main
       resolver:
         function: resolver
+  confluence:contentBylineItem:
+    - key: driftsignal-byline
+      title: DriftSignal
+      tooltip: Runbook verification by DriftSignal
+      icon: resource:icon;driftsignal.svg
+      resource: main
+      resolver:
+        function: resolver
+      dynamicProperties:
+        function: byline-details
+      viewportSize: small
   rovo:agent:
     - key: driftsignal-review
       name: DriftSignal Review
@@ -91,6 +102,8 @@ modules:
       handler: index.reviewEvidence
     - key: review-draft
       handler: index.reviewDraft
+    - key: byline-details
+      handler: index.bylineDetails
 resources:
   - key: main
     path: static/app/dist
