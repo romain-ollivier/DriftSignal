@@ -1,16 +1,8 @@
 modules:
   jira:issuePanel:
     - key: driftsignal-jira-panel
-      title: DriftSignal - Documentation Integrity
-      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
-      resource: main
-      resolver:
-        function: resolver
-      viewportSize: large
-  confluence:globalPage:
-    - key: driftsignal-confluence-page
-      title: DriftSignal
-      route: driftsignal
+      title: DriftSignal runbook check
+      icon: resource:icon;driftsignal.svg
       resource: main
       resolver:
         function: resolver
@@ -102,6 +94,8 @@ modules:
 resources:
   - key: main
     path: static/app/dist
+  - key: icon
+    path: static/icon
 app:
   runtime:
     name: nodejs22.x

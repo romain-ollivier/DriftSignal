@@ -43,7 +43,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design.
 
 | Dependency | Version | Purpose |
 | --- | --- | --- |
-| [Atlassian Forge](https://developer.atlassian.com/platform/forge/) | Node.js 22 runtime | Hosting, Jira issue panel, Confluence global page, Rovo agent and actions |
+| [Atlassian Forge](https://developer.atlassian.com/platform/forge/) | Node.js 22 runtime | Hosting, Jira issue panel, Rovo agent and actions |
 | [Forge LLM](https://developer.atlassian.com/platform/forge/runtime-reference/forge-llms-api/) | Claude (`claude-sonnet-4-6` by default) | Search hypotheses and correction proposals |
 | [Forge CLI](https://developer.atlassian.com/platform/forge/getting-started/) | Latest | Deploy and install |
 | [Node.js](https://nodejs.org/) | 22 or later | Local tests and builds, as in CI |
@@ -78,7 +78,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design.
 
 ### Install from the distribution link
 
-DriftSignal installs into the production environment without any configuration. Open the installation link and choose the Jira and Confluence site. Then open any Jira issue and expand the **DriftSignal - Documentation Integrity** panel.
+DriftSignal installs into the production environment without any configuration. Open the installation link and choose the Jira and Confluence site. Then open any Jira issue, add the **DriftSignal runbook check** panel and select **Check runbooks**.
 
 ### Build and deploy from source
 
