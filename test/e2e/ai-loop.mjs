@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { createTenant, origin } from './tenant.mjs';
 
+// Read before the tenant clears DriftSignal variables.
+const shots = process.env.DRIFTSIGNAL_SCREENSHOTS;
 const ui = fileURLToPath(new URL('../../static/app/', import.meta.url));
 const { build } = createRequire(join(ui, 'package.json'))('vite');
 
@@ -52,7 +54,6 @@ export async function exerciseAiLoop(t, caseName) {
 
   const a = await openPanel('A');
   // With DRIFTSIGNAL_SCREENSHOTS set, each visited state is captured for design review.
-  const shots = process.env.DRIFTSIGNAL_SCREENSHOTS;
   if (shots) await mkdir(shots, { recursive: true });
   const shot = async (tab, name) => {
     if (shots) await tab.screenshot({ path: join(shots, caseName + '-' + name + '.png'), fullPage: true });
