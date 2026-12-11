@@ -148,7 +148,7 @@ export async function exerciseAiLoop(t, caseName) {
   await verify();
   await see(card(a), 'No newer version yet. Publish the change in Confluence, then verify again.');
   assert.equal(await confirm().count(), 0);
-  await button(card(a), 'Edit in Confluence ↗').click();
+  await button(card(a), 'Edit in Confluence').click();
   assert.deepEqual(openedSources, [{ actor: 'A', url: origin + '/wiki/pages/viewpage.action?pageId=52' }]);
 
   // A publication that drops the protected instruction is refused.

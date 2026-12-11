@@ -8,6 +8,8 @@ export function Message({ tone = 'information', title, children, role }) {
 }
 
 const STEPS = ['Detected', 'Proposed', 'Approved', 'Published', 'Verified'];
+// The step in progress names what to do next, so it never reads as done.
+const NEXT = ['Detected', 'Review', 'Approve', 'Publish', 'Verify'];
 
 /**
  * The review loop as five steps. `current` is the index of the step in
@@ -19,7 +21,7 @@ export function Stepper({ current, state }) {
       const done = index < current || (state === 'complete' && index === current);
       const here = index === current && state !== 'complete';
       const tone = here ? (state === 'failed' ? 'failed' : state === 'asking' ? 'asking' : 'current') : done ? 'done' : '';
-      const label = here && state === 'asking' ? 'Evidence' : step;
+      const label = here && state === 'asking' ? 'Evidence' : here && state !== 'failed' ? NEXT[index] : step;
       const mark = done ? '✓' : here && state === 'failed' ? '!' : here && state === 'asking' ? '?' : String(index + 1);
       return <li key={step} className={tone} aria-current={here ? 'step' : undefined}>
         <span className="dot" aria-hidden="true">{mark}</span>
@@ -61,6 +63,9 @@ export const LockIcon = () => <svg width="16" height="16" viewBox="0 0 16 16" fi
 export const PageIcon = () => <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
   strokeWidth="1.5" aria-hidden="true" style={{ color: 'var(--ds-icon, #44546F)', flex: 'none' }}>
   <path d="M4 1.5h5.5L13 5v9.5H4z" /><path d="M9.5 1.5V5H13M6.5 8.5h4M6.5 11h4" /></svg>;
+
+export const ExternalIcon = () => <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor"
+  strokeWidth="1.4" aria-hidden="true"><path d="M7 2h3v3M10 2L5.5 6.5M9 7v2.5H2.5V3H5" /></svg>;
 
 export const RovoIcon = () => <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
   strokeWidth="1.5" aria-hidden="true"><path d="M8 1.5l1.6 4.2 4.4.3-3.4 2.8 1.1 4.3L8 10.8 4.3 13.1l1.1-4.3L2 6l4.4-.3z" /></svg>;

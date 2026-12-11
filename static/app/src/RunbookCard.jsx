@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { invoke, router } from '@forge/bridge';
-import { Line, LockIcon, Message, PageIcon, Replacement, RovoIcon, Stepper } from './parts.jsx';
+import { ExternalIcon, Line, LockIcon, Message, PageIcon, Replacement, RovoIcon, Stepper } from './parts.jsx';
 import { useRovoDraft } from './rovo-draft.js';
 
 const lozenges = {
@@ -118,7 +118,7 @@ export default function RunbookCard({ report, doc, onStatus, onSourceChanged }) 
   const heading = useId();
   const dialogHeading = useId();
   const dialog = useRef(null);
-  const statusLine = useRef(null);
+  const title = useRef(null);
   const locked = useRef(false);
   const mounted = useRef(false);
   const [state, setState] = useState({ loading: true });
@@ -174,7 +174,7 @@ export default function RunbookCard({ report, doc, onStatus, onSourceChanged }) 
       const result = await request(name, viewed, fields);
       if (mounted.current) {
         onSuccess(result);
-        statusLine.current?.focus();
+        title.current?.focus();
       }
     } catch (cause) {
       fail(cause);
@@ -218,16 +218,15 @@ export default function RunbookCard({ report, doc, onStatus, onSourceChanged }) 
   return <article className="card" aria-labelledby={heading} aria-busy={Boolean(state.loading || busy)}>
     <div className="cardHead">
       <PageIcon />
-      <h2 id={heading}>{doc.title || 'Confluence page'}</h2>
-      <span className={'lz ' + tone}>{lozenge}</span>
+      <h2 id={heading} ref={title} tabIndex={-1}>{doc.title || 'Confluence page'}</h2>
+      <span className={'lz ' + tone} aria-live="polite">{lozenge}</span>
       {doc.url && <button type="button" className="link" onClick={() => router.open(doc.url)}
         aria-label={'Open ' + (doc.title || 'the page') + ' in Confluence'}>
-        {viewed.pageVersion ? 'v' + viewed.pageVersion + ' ' : ''}↗</button>}
+        {viewed.pageVersion ? 'v' + viewed.pageVersion + ' ' : ''}<ExternalIcon /></button>}
     </div>
 
     <div className="cardBody">
       {step !== undefined && <Stepper current={step} state={stepState} />}
-      <p ref={statusLine} tabIndex={-1} className="visuallyHidden">{lozenge}</p>
 
       {status === 'checking' && <p className="subtle" role="status" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <span className="spinner" aria-hidden="true" />Checking this runbook…</p>}
@@ -346,7 +345,7 @@ export default function RunbookCard({ report, doc, onStatus, onSourceChanged }) 
       return <div className="actions">
         <button type="button" className="btn primary" disabled={disabled} onClick={verify}>
           {status === 'check_failed' ? 'Check again' : 'Verify publication'}</button>
-        {doc.url && <button type="button" className="btn" onClick={() => router.open(doc.url)}>Edit in Confluence ↗</button>}
+        {doc.url && <button type="button" className="btn" onClick={() => router.open(doc.url)}>Edit in Confluence <ExternalIcon /></button>}
       </div>;
     }
     if (status === 'ready_to_confirm') {
@@ -354,7 +353,7 @@ export default function RunbookCard({ report, doc, onStatus, onSourceChanged }) 
         <button type="button" className="btn primary" disabled={disabled}
           onClick={() => act('confirmReviewPublication', { verificationToken: publication.verificationToken }, result =>
             setState(previous => ({ ...previous, publication: result })))}>Confirm published update</button>
-        {doc.url && <button type="button" className="btn" onClick={() => router.open(doc.url)}>Open in Confluence ↗</button>}
+        {doc.url && <button type="button" className="btn" onClick={() => router.open(doc.url)}>Open in Confluence <ExternalIcon /></button>}
       </div>;
     }
     if (status === 'up_to_date') {

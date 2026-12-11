@@ -41,7 +41,7 @@ export default function RunbookReview({ issueKey }) {
 
   // Move focus to the result once a check ends, so keyboard users land on it.
   useEffect(() => {
-    if (run.phase !== 'idle' && run.phase !== 'checking') heading.current?.focus();
+    if (run.phase !== 'idle') heading.current?.focus();
   }, [run.phase, run.attempt]);
 
   const onStatus = useCallback((pageId, status) => {
@@ -67,7 +67,7 @@ export default function RunbookReview({ issueKey }) {
   if (run.phase === 'checking') {
     return <section className="panel" aria-label="Runbook review" aria-busy="true">
       <div className="panelHead" role="status">
-        <div className="panelTitle"><h1>Checking runbooks for {issueKey}</h1><span className="spinner" aria-hidden="true" /></div>
+        <div className="panelTitle"><h1 ref={heading} tabIndex={-1}>Checking runbooks for {issueKey}</h1><span className="spinner" aria-hidden="true" /></div>
         <ol className="steps">
           <li>Reading the change in Jira</li>
           <li>Searching Confluence with your permissions</li>
@@ -79,7 +79,9 @@ export default function RunbookReview({ issueKey }) {
 
   const { report, eligible = [], selected = [] } = run;
   const showCards = run.phase === 'done' && report && !report.ticketDecision;
-  const remaining = eligible.filter(doc => !selected.some(item => item.pageId === doc.pageId));
+  // A catalogue that led to a selected runbook is evidence, not another runbook to review.
+  const catalogues = new Set(selected.map(doc => doc.via?.pageId).filter(Boolean));
+  const remaining = eligible.filter(doc => !catalogues.has(doc.pageId) && !selected.some(item => item.pageId === doc.pageId));
   const counts = groups.map(group => ({ ...group,
     count: selected.filter(doc => group.statuses.includes(statuses[doc.pageId])).length }))
     .filter(group => group.count > 0);

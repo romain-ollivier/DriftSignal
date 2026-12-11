@@ -12,6 +12,8 @@ h1, h2, h3, p, ul, ol, blockquote { margin: 0; }
 a { color: var(--ds-link, #0C66E4); }
 code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
 :focus-visible { outline: 2px solid var(--ds-border-focused, #388BFF); outline-offset: 2px; }
+/* Headings take focus only to guide screen readers after an action. */
+[tabindex="-1"]:focus { outline: none; }
 
 .panel { display: flex; flex-direction: column; gap: 16px; padding: 4px 2px 16px; max-width: 760px; }
 .panelHead { display: flex; flex-direction: column; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--ds-border, #091E4224); }
