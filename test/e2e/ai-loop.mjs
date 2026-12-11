@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -31,7 +31,7 @@ export async function exerciseAiLoop(t, caseName) {
   const browserErrors = [];
   const openedSources = [];
   async function openPanel(actor) {
-    const context = await browser.newContext();
+    const context = await browser.newContext({ viewport: { width: 580, height: 900 } });
     const tab = await context.newPage();
     tab.setDefaultTimeout(5000);
     tab.on('pageerror', err => browserErrors.push(err.message));
@@ -51,6 +51,12 @@ export async function exerciseAiLoop(t, caseName) {
   }
 
   const a = await openPanel('A');
+  // With DRIFTSIGNAL_SCREENSHOTS set, each visited state is captured for design review.
+  const shots = process.env.DRIFTSIGNAL_SCREENSHOTS;
+  if (shots) await mkdir(shots, { recursive: true });
+  const shot = async (tab, name) => {
+    if (shots) await tab.screenshot({ path: join(shots, caseName + '-' + name + '.png'), fullPage: true });
+  };
   const panel = tab => tab.getByRole('region', { name: 'Runbook review' });
   const button = (scope, name) => scope.getByRole('button', { name, exact: true });
   const see = (scope, value) => scope.getByText(value, { exact: true }).first().waitFor();
@@ -61,6 +67,7 @@ export async function exerciseAiLoop(t, caseName) {
 
   // Nothing runs until the user asks, and no developer tools remain in the panel.
   await button(a, 'Check runbooks').waitFor();
+  await shot(a, '01-start');
   assert.equal(tenant.searches.length, 0);
   assert.equal(await a.getByText('Investigation tools').count(), 0);
   if (viaCatalogue) {
@@ -68,6 +75,7 @@ export async function exerciseAiLoop(t, caseName) {
     tenant.setSecondCatalogue(true);
     await check(a);
     await see(panel(a), 'The service catalogues disagree');
+    await shot(a, '02-catalogues-disagree');
     assert.equal(await card(a).count(), 0);
     tenant.setSecondCatalogue(false);
     await a.reload();
@@ -80,6 +88,7 @@ export async function exerciseAiLoop(t, caseName) {
   await see(card(a), 'DriftSignal won’t guess');
   await card(a).getByText('Which exact published instruction should change', { exact: false }).waitFor();
   assert.equal(await button(card(a), 'Approve change').count(), 0);
+  await shot(a, '03-needs-evidence');
   assert.ok(tenant.searches.includes('type=page AND text ~ "' + alias + '"'));
 
   // An explicit retry asks the model again and gets a supported correction.
@@ -92,11 +101,13 @@ export async function exerciseAiLoop(t, caseName) {
   await see(card(a), 'Why');
   if (viaCatalogue) await see(card(a), 'Catalogue');
   assert.equal(await a.getByRole('spinbutton').count(), 0);
+  await shot(a, '04-needs-update');
 
   // Cancelling the approval records nothing.
   await button(card(a), 'Approve change').click();
   const approve = a.getByRole('dialog', { name: 'Approve this change?' });
   await approve.waitFor();
+  await shot(a, '05-approve-dialog');
   assert.equal(tenant.records.size, 0);
   await button(approve, 'Cancel').click();
   await approve.waitFor({ state: 'hidden' });
@@ -109,6 +120,7 @@ export async function exerciseAiLoop(t, caseName) {
   assert.equal(await card(b).count(), 0);
   assert.equal(await b.getByText(preserved, { exact: true }).count(), 0);
   assert.equal(await b.getByText(title, { exact: true }).count(), 0);
+  await shot(b, '06-restricted-account');
 
   // Rovo drafts the same correction and returns it to the card for approval.
   await button(card(a), 'Draft with Rovo').click();
@@ -121,6 +133,7 @@ export async function exerciseAiLoop(t, caseName) {
   await approve.waitFor({ state: 'hidden' });
   await see(card(a), 'Ready to publish');
   await button(card(a), 'Verify publication').waitFor();
+  await shot(a, '07-ready-to-publish');
   assert.equal(tenant.records.size, 1);
 
   // A new check finds the saved approval.
@@ -142,14 +155,17 @@ export async function exerciseAiLoop(t, caseName) {
   await verify();
   await see(card(a), 'Check failed');
   await see(card(a), 'The published page needs a closer look before it can be confirmed.');
+  await shot(a, '08-check-failed');
   assert.equal(await confirm().count(), 0);
   tenant.publish(after, true);
   await verify();
   await confirm().waitFor();
+  await shot(a, '09-ready-to-confirm');
   assert.equal(tenant.records.size, 1);
   await confirm().click();
   await see(card(a), 'Published update verified.');
   await see(card(a), 'Verified');
+  await shot(a, '10-verified');
   assert.equal(tenant.records.size, 3);
 
   await a.reload();
@@ -166,6 +182,7 @@ export async function exerciseAiLoop(t, caseName) {
     await check(a);
     await see(card(a), 'Up to date');
     await see(card(a), after);
+    await shot(a, '11-up-to-date');
     await button(card(a), 'Confirm up to date').click();
     await see(card(a), 'You confirmed that this version of the runbook already covers the change.');
     assert.equal(tenant.records.size, ++records);
@@ -185,6 +202,7 @@ export async function exerciseAiLoop(t, caseName) {
     const reject = a.getByRole('dialog', { name: 'Reject this proposal?' });
     await button(reject, 'Reject').click();
     await see(second, 'Proposal rejected.');
+    await shot(a, '12-two-runbooks');
     assert.equal(await card(a).getByText('Published update verified.', { exact: true }).count(), 1);
     assert.equal(tenant.records.size, ++records);
     const readsBefore = tenant.searches.length;
@@ -195,12 +213,14 @@ export async function exerciseAiLoop(t, caseName) {
     await check(a);
     await panel(a).getByRole('heading', { name: 'Deployment confirmation needed', exact: true }).waitFor();
     await see(panel(a), planned);
+    await shot(a, '13-deployment-unconfirmed');
     assert.equal(await a.getByRole('button', { name: 'Approve change' }).count(), 0);
     tenant.setDescription(['Service: dispatch', 'Documentation impact: none'], 'Rename the dashboard title');
     await a.reload();
     await check(a);
     await panel(a).getByRole('heading', { name: 'No documentation update indicated', exact: true }).waitFor();
     await see(panel(a), 'Documentation impact: none');
+    await shot(a, '14-no-impact');
     assert.equal(await a.getByRole('button', { name: 'Approve change' }).count(), 0);
     assert.equal(tenant.models.length, modelsBefore);
     assert.equal(tenant.searches.length, readsBefore);

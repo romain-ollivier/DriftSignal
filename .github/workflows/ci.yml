@@ -38,3 +38,14 @@ jobs:
 
       - name: Exercise the AI review loop in Chrome
         run: npm run test:e2e:ai
+        env:
+          DRIFTSIGNAL_SCREENSHOTS: ${{ runner.temp }}/panel-screenshots
+
+      - name: Keep the panel screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: panel-screenshots
+          path: ${{ runner.temp }}/panel-screenshots
+          if-no-files-found: ignore
+          retention-days: 14
