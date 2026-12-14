@@ -210,6 +210,8 @@ export default function RunbookCard({ report, doc, onStatus, onSourceChanged }) 
   }
 
   const [lozenge, tone] = lozenges[status];
+  // Once a publication was checked, the badge names the version that was checked, not the one first reviewed.
+  const shownVersion = publication?.publishedVersion ?? viewed.pageVersion;
   const [step, stepState] = stepFor[status] ?? [];
   const editBytes = editing === null ? 0 : new TextEncoder().encode(editing).length;
   const rovoButton = label => <button type="button" className={'btn discovery' + (label === 'Ask in Rovo' ? '' : ' push')}
@@ -222,7 +224,7 @@ export default function RunbookCard({ report, doc, onStatus, onSourceChanged }) 
       <span className={'lz ' + tone} aria-live="polite">{lozenge}</span>
       {doc.url && <button type="button" className="link" onClick={() => router.open(doc.url)}
         aria-label={'Open ' + (doc.title || 'the page') + ' in Confluence'}>
-        {viewed.pageVersion ? 'v' + viewed.pageVersion + ' ' : ''}<ExternalIcon /></button>}
+        {shownVersion ? 'v' + shownVersion + ' ' : ''}<ExternalIcon /></button>}
     </div>
 
     <div className="cardBody">

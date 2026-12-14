@@ -4,6 +4,10 @@ import { Message } from './parts.jsx';
 
 const formatDate = time => new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
+// Confluence sizes the byline dialog from the first paint, so the dialog keeps the
+// height of its longest state from the start instead of growing after loading.
+const DIALOG_HEIGHT = 260;
+
 /** The byline dialog on a Confluence page: what DriftSignal verified, as far as the reader may know. */
 export default function PageVerification() {
   const [state, setState] = useState({ loading: true });
@@ -15,7 +19,8 @@ export default function PageVerification() {
   }, []);
 
   const { loading, error, view } = state;
-  return <section className="panel" aria-label="Runbook verification" aria-busy={Boolean(loading)}>
+  return <section className="panel" aria-label="Runbook verification" aria-busy={Boolean(loading)}
+    style={{ minHeight: DIALOG_HEIGHT, boxSizing: 'border-box' }}>
     <h1 style={{ fontSize: 16, lineHeight: '20px', fontWeight: 600 }}>Runbook verification</h1>
     {loading && <p className="subtle" role="status" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
       <span className="spinner" aria-hidden="true" />Reading the verification…</p>}
@@ -28,8 +33,8 @@ export default function PageVerification() {
         {'Version ' + view.verifiedVersion + ' was checked against ' + (view.issueKey ?? 'a Jira change') +
           ' on ' + formatDate(view.confirmedAt) + '.'}
       </Message>
-      <p className="subtle">A reviewer approved the wording, then DriftSignal checked that the published page contains it,
-        no longer contains the previous instruction, and keeps its protected instructions.</p>
+      <p className="subtle">The approved wording is on the page, the previous instruction is gone, and protected
+        instructions were kept.</p>
       {view.issueKey && <div><button type="button" className="btn" onClick={() => router.navigate('/browse/' + view.issueKey)}>
         Open {view.issueKey}</button></div>}
     </>}
