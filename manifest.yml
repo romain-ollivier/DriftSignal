@@ -16,7 +16,6 @@ modules:
         function: resolver
       dynamicProperties:
         function: byline-details
-      viewportSize: small
   rovo:agent:
     - key: driftsignal-review
       name: DriftSignal Review
