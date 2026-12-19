@@ -1,0 +1,953 @@
+{
+ "revision": "tarnley-1",
+ "company": "Tarnley Freight",
+ "accounts": {
+  "ordinary": {
+   "jira": [
+    "CHG",
+    "ORD",
+    "LOG",
+    "PLAT"
+   ],
+   "confluence": [
+    "OPS",
+    "ARCH",
+    "INC",
+    "TEAM"
+   ]
+  },
+  "finance": {
+   "jira": [
+    "CHG",
+    "ORD",
+    "LOG",
+    "PLAT",
+    "FIN"
+   ],
+   "confluence": [
+    "OPS",
+    "ARCH",
+    "INC",
+    "TEAM",
+    "FIN"
+   ]
+  },
+  "restricted": {
+   "jira": [],
+   "confluence": [
+    "OPS",
+    "ARCH",
+    "INC",
+    "TEAM"
+   ],
+   "note": "Reads Confluence but not the Jira projects. Checks that the byline never shows an issue key or title it cannot read."
+  }
+ },
+ "tickets": [
+  {
+   "key": "CHG-2104",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Card authorization moves to the v2 route",
+   "description": [
+    "Service: payment-gateway",
+    "Environment: production",
+    "Old endpoint: /payments/v1/authorize",
+    "New endpoint: /payments/v2/authorize",
+    "Deployment status: Deployed to production",
+    "After the processor cutover, /payments/v1/authorize is closed for normal production traffic. The isolated reversal drill can still use it."
+   ],
+   "components": [
+    "payment-gateway"
+   ],
+   "labels": [],
+   "reporter": null,
+   "assignee": null,
+   "created": "2026-11-16",
+   "resolved": "2026-11-24",
+   "comments": [],
+   "links": [],
+   "scenario": "S01"
+  },
+  {
+   "key": "CHG-2117",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Stock count reconciliation waits for the closing signal",
+   "description": [
+    "Service: inventory-sync",
+    "Environment: production",
+    "Deployment status: Deployed to production",
+    "In production Europe, reconcile after the Stock Count Closed signal.",
+    "In manual recovery, retain the 02:10 UTC check."
+   ],
+   "components": [
+    "inventory-sync"
+   ],
+   "labels": [],
+   "reporter": null,
+   "assignee": null,
+   "created": "2026-11-18",
+   "resolved": "2026-11-26",
+   "comments": [],
+   "links": [],
+   "scenario": "S02"
+  },
+  {
+   "key": "CHG-2125",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Drain the notification queue before restarting the relay",
+   "description": [
+    "Service: notification-relay",
+    "Environment: production",
+    "Deployment status: Deployed to production",
+    "Before any normal relay restart, stop intake and wait for the queue depth to reach zero. Restart only after the drain is complete."
+   ],
+   "components": [
+    "notification-relay"
+   ],
+   "labels": [],
+   "reporter": null,
+   "assignee": null,
+   "created": "2026-11-19",
+   "resolved": "2026-11-27",
+   "comments": [],
+   "links": [],
+   "scenario": "S03"
+  },
+  {
+   "key": "CHG-2131",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Switch the eu-west cache to the compact profile",
+   "description": [
+    "Service: regional-cache",
+    "Environment: production",
+    "Deployment status: Deployed to production",
+    "Switch the eu-west cache to the compact profile."
+   ],
+   "components": [
+    "regional-cache"
+   ],
+   "labels": [],
+   "reporter": null,
+   "assignee": null,
+   "created": "2026-11-20",
+   "resolved": "2026-11-25",
+   "comments": [],
+   "links": [],
+   "scenario": "S04"
+  },
+  {
+   "key": "CHG-2140",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Lyon parcel handoff",
+   "description": [
+    "Service: orders-api",
+    "Environment: production",
+    "Deployment status: Deployed to production",
+    "For the Lyon parcel handoff, record the parcel in the Cobalt manifest instead of the Amber manifest."
+   ],
+   "components": [
+    "orders-api"
+   ],
+   "labels": [],
+   "reporter": null,
+   "assignee": null,
+   "created": "2026-11-23",
+   "resolved": "2026-12-01",
+   "comments": [],
+   "links": [],
+   "scenario": "S05"
+  },
+  {
+   "key": "CHG-2146",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Lille switches to the Kite carrier gateway",
+   "description": [
+    "Service: carrier-gateway",
+    "Environment: production",
+    "Deployment status: Deployed to production",
+    "The Lille site switched to the new Kite gateway."
+   ],
+   "components": [
+    "carrier-gateway"
+   ],
+   "labels": [],
+   "reporter": null,
+   "assignee": null,
+   "created": "2026-11-24",
+   "resolved": "2026-11-30",
+   "comments": [],
+   "links": [],
+   "scenario": "S06"
+  },
+  {
+   "key": "CHG-2152",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Scheduled",
+   "summary": "Rotate the card processor client certificate",
+   "description": [
+    "Service: payment-gateway",
+    "Deployment status: Planned for production",
+    "The gateway will present the new processor client certificate from the January change window."
+   ],
+   "components": [
+    "payment-gateway"
+   ],
+   "labels": [],
+   "reporter": null,
+   "assignee": null,
+   "created": "2026-12-02",
+   "resolved": null,
+   "comments": [],
+   "links": [],
+   "scenario": "S07"
+  },
+  {
+   "key": "CHG-2158",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Rename the inventory dashboard title",
+   "description": [
+    "Service: inventory-sync",
+    "Environment: production",
+    "Deployment status: Deployed to production",
+    "Only the inventory dashboard title changes. Operations, settings, checks and recovery procedures remain unchanged."
+   ],
+   "components": [
+    "inventory-sync"
+   ],
+   "labels": [],
+   "reporter": null,
+   "assignee": null,
+   "created": "2026-12-03",
+   "resolved": "2026-12-03",
+   "comments": [],
+   "links": [],
+   "scenario": "S08"
+  },
+  {
+   "key": "CHG-2163",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Lille returns handoff and Nantes pallet handoff",
+   "description": [
+    "Service: pick-pack",
+    "Environment: production",
+    "Deployment status: Deployed to production",
+    "For the Lille returns handoff, record the return in the Ash ledger instead of the Birch ledger.",
+    "For the Nantes pallet handoff, log the pallet in the Slate register instead of the Flint register."
+   ],
+   "components": [
+    "pick-pack"
+   ],
+   "labels": [],
+   "reporter": null,
+   "assignee": null,
+   "created": "2026-12-04",
+   "resolved": "2026-12-09",
+   "comments": [],
+   "links": [],
+   "scenario": "S09"
+  },
+  {
+   "key": "CHG-2170",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Settlement export moves to the v2 ledger file route",
+   "description": [
+    "Service: settlement-export",
+    "Environment: production",
+    "Old endpoint: /settlement/v1/ledger-file",
+    "New endpoint: /settlement/v2/ledger-file",
+    "Deployment status: Deployed to production",
+    "The old ledger file route was disabled for production operators after the migration."
+   ],
+   "components": [
+    "settlement-export"
+   ],
+   "labels": [],
+   "reporter": null,
+   "assignee": null,
+   "created": "2026-12-07",
+   "resolved": "2026-12-10",
+   "comments": [],
+   "links": [],
+   "scenario": "S10"
+  },
+  {
+   "key": "CHG-2176",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Shipment booking cutover rehearsal in staging",
+   "description": [
+    "Service: dispatch-api",
+    "Environment: staging",
+    "Old endpoint: /dispatch/v2/bookings",
+    "New endpoint: /dispatch/v3/bookings",
+    "Deployment status: Deployed to staging",
+    "Production stays on /dispatch/v2/bookings until the network change is approved."
+   ],
+   "components": [
+    "dispatch-api"
+   ],
+   "labels": [],
+   "reporter": null,
+   "assignee": null,
+   "created": "2026-12-08",
+   "resolved": "2026-12-08",
+   "comments": [],
+   "links": [],
+   "scenario": "S11"
+  },
+  {
+   "key": "CHG-2183",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Order lookups move to the v2 gateway route",
+   "description": [
+    "Service: api-gateway",
+    "Environment: production",
+    "Old endpoint: /v1/orders/lookup",
+    "New endpoint: /v2/orders/lookup",
+    "Deployment status: Deployed to production",
+    "Pull request: https://git.tarnley.example/platform/api-gateway/pull/412",
+    "After the gateway migration, /v1/orders/lookup is closed for normal production traffic. The isolated reversal drill can still use it."
+   ],
+   "components": [
+    "api-gateway"
+   ],
+   "labels": [],
+   "reporter": null,
+   "assignee": null,
+   "created": "2026-12-09",
+   "resolved": "2026-12-14",
+   "comments": [],
+   "links": [],
+   "scenario": "S12"
+  },
+  {
+   "key": "CHG-2190",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Enable split checkout for the pilot group",
+   "description": [
+    "Service: checkout-web",
+    "Environment: production",
+    "Deployment status: Deployed to production",
+    "Enable split_checkout for the pilot group in production."
+   ],
+   "components": [
+    "checkout-web"
+   ],
+   "labels": [],
+   "reporter": null,
+   "assignee": null,
+   "created": "2026-12-10",
+   "resolved": "2026-12-15",
+   "comments": [],
+   "links": [],
+   "scenario": "S13"
+  },
+  {
+   "key": "CHG-2197",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Lyon switches to the Kite carrier gateway",
+   "description": [
+    "Service: carrier-gateway",
+    "Environment: production",
+    "Deployment status: Deployed to production",
+    "The Lyon site switched to the new Kite gateway."
+   ],
+   "components": [
+    "carrier-gateway"
+   ],
+   "labels": [],
+   "reporter": null,
+   "assignee": null,
+   "created": "2026-12-11",
+   "resolved": "2026-12-16",
+   "comments": [],
+   "links": [],
+   "scenario": "S14"
+  }
+ ],
+ "pages": [
+  {
+   "id": "s01-runbook",
+   "space": "OPS",
+   "title": "Card authorization operations",
+   "scenario": "S01",
+   "role": "target",
+   "restricted": false,
+   "author": null,
+   "created": null,
+   "versions": [],
+   "body": "<p>Service: payment-gateway</p><h2>Normal operations</h2><p>Send card authorization requests to /payments/v1/authorize.</p><h2>Reversal drill</h2><p>Use /payments/v1/authorize only in the isolated reversal drill.</p>",
+   "locked": "<p>Service: payment-gateway</p><h2>Normal operations</h2><p>Send card authorization requests to /payments/v1/authorize.</p><h2>Reversal drill</h2><p>Use /payments/v1/authorize only in the isolated reversal drill.</p>"
+  },
+  {
+   "id": "s02-runbook",
+   "space": "OPS",
+   "title": "Nightly stock count reconciliation",
+   "scenario": "S02",
+   "role": "target",
+   "restricted": false,
+   "author": null,
+   "created": null,
+   "versions": [],
+   "body": "<p>Service: inventory-sync</p><h2>Normal operations</h2><p>Reconcile at 02:10 UTC.</p><h2>Manual recovery</h2><p>Retain the 02:10 UTC check.</p>",
+   "locked": "<p>Service: inventory-sync</p><h2>Normal operations</h2><p>Reconcile at 02:10 UTC.</p><h2>Manual recovery</h2><p>Retain the 02:10 UTC check.</p>"
+  },
+  {
+   "id": "s03-runbook",
+   "space": "OPS",
+   "title": "Notification relay recovery",
+   "scenario": "S03",
+   "role": "target",
+   "restricted": false,
+   "author": null,
+   "created": null,
+   "versions": [],
+   "body": "<p>Service: notification-relay</p><h2>Normal recovery</h2><ol><li>Restart the relay immediately.</li><li>Check the queue depth.</li></ol>",
+   "locked": "<p>Service: notification-relay</p><h2>Normal recovery</h2><ol><li>Restart the relay immediately.</li><li>Check the queue depth.</li></ol>"
+  },
+  {
+   "id": "s04-runbook",
+   "space": "OPS",
+   "title": "Regional cache profiles",
+   "scenario": "S04",
+   "role": "target",
+   "restricted": false,
+   "author": null,
+   "created": null,
+   "versions": [],
+   "body": "<h2>Normal operations</h2><p>Service: regional-cache</p><p>Use the standard profile for eu-west.</p><p>Keep the standard profile for the other regions.</p>",
+   "locked": "<h2>Normal operations</h2><p>Service: regional-cache</p><p>Use the standard profile for eu-west.</p><p>Keep the standard profile for the other regions.</p>"
+  },
+  {
+   "id": "s05-catalogue",
+   "space": "ARCH",
+   "title": "Orders API downstream consumers",
+   "scenario": "S05",
+   "role": "catalogue",
+   "restricted": false,
+   "author": null,
+   "created": null,
+   "versions": [],
+   "body": "<p>Service: orders-api</p><h2>Downstream consumers</h2><p>For the Lyon parcel handoff, use <a href=\"{{page:s05-guide}}\">Lyon label printing guide</a>.</p>",
+   "locked": "<p>Service: orders-api</p><h2>Downstream consumers</h2><p>For the Lyon parcel handoff, use Lyon label printing guide.</p>"
+  },
+  {
+   "id": "s05-guide",
+   "space": "OPS",
+   "title": "Lyon label printing guide",
+   "scenario": "S05",
+   "role": "target",
+   "restricted": false,
+   "author": null,
+   "created": null,
+   "versions": [],
+   "body": "<h2>Normal operations</h2><p>For the Lyon parcel handoff, record the parcel in the Amber manifest.</p>",
+   "locked": "<h2>Normal operations</h2><p>For the Lyon parcel handoff, record the parcel in the Amber manifest.</p>"
+  },
+  {
+   "id": "s06-runbook",
+   "space": "OPS",
+   "title": "Carrier gateway for the Lille site",
+   "scenario": "S06",
+   "role": "target",
+   "restricted": false,
+   "author": null,
+   "created": null,
+   "versions": [],
+   "body": "<h2>Normal operations</h2><p>Service: carrier-gateway</p><p>For the Lille site, use the Kite gateway.</p><p>The Nantes site continues to use Heron.</p>",
+   "locked": "<h2>Normal operations</h2><p>Service: carrier-gateway</p><p>For the Lille site, use the Kite gateway.</p><p>The Nantes site continues to use Heron.</p>"
+  },
+  {
+   "id": "s09-catalogue-returns",
+   "space": "ARCH",
+   "title": "Pick-pack returns consumers",
+   "scenario": "S09",
+   "role": "catalogue",
+   "restricted": false,
+   "author": null,
+   "created": null,
+   "versions": [],
+   "body": "<p>Service: pick-pack</p><h2>Downstream consumers</h2><p>For the Lille returns handoff, use <a href=\"{{page:s09-guide-returns}}\">Lille returns receipt guide</a>.</p>",
+   "locked": "<p>Service: pick-pack</p><h2>Downstream consumers</h2><p>For the Lille returns handoff, use Lille returns receipt guide.</p>"
+  },
+  {
+   "id": "s09-catalogue-pallets",
+   "space": "ARCH",
+   "title": "Pick-pack pallet consumers",
+   "scenario": "S09",
+   "role": "catalogue",
+   "restricted": false,
+   "author": null,
+   "created": null,
+   "versions": [],
+   "body": "<p>Service: pick-pack</p><h2>Downstream consumers</h2><p>For the Nantes pallet handoff, use <a href=\"{{page:s09-guide-pallets}}\">Nantes pallet receipt guide</a>.</p>",
+   "locked": "<p>Service: pick-pack</p><h2>Downstream consumers</h2><p>For the Nantes pallet handoff, use Nantes pallet receipt guide.</p>"
+  },
+  {
+   "id": "s09-guide-returns",
+   "space": "OPS",
+   "title": "Lille returns receipt guide",
+   "scenario": "S09",
+   "role": "target",
+   "restricted": false,
+   "author": null,
+   "created": null,
+   "versions": [],
+   "body": "<h2>Normal operations</h2><p>For the Lille returns handoff, record the return in the Birch ledger.</p>",
+   "locked": "<h2>Normal operations</h2><p>For the Lille returns handoff, record the return in the Birch ledger.</p>"
+  },
+  {
+   "id": "s09-guide-pallets",
+   "space": "OPS",
+   "title": "Nantes pallet receipt guide",
+   "scenario": "S09",
+   "role": "target",
+   "restricted": false,
+   "author": null,
+   "created": null,
+   "versions": [],
+   "body": "<h2>Normal operations</h2><p>For the Nantes pallet handoff, log the pallet in the Flint register.</p>",
+   "locked": "<h2>Normal operations</h2><p>For the Nantes pallet handoff, log the pallet in the Flint register.</p>"
+  },
+  {
+   "id": "s10-runbook",
+   "space": "FIN",
+   "title": "Settlement export window procedure",
+   "scenario": "S10",
+   "role": "target",
+   "restricted": true,
+   "author": null,
+   "created": null,
+   "versions": [],
+   "body": "<p>Service: settlement-export</p><h2>Open the window</h2><p>Start the production upload via /settlement/v1/ledger-file.</p>",
+   "locked": "<p>Service: settlement-export</p><h2>Open the window</h2><p>Start the production upload via /settlement/v1/ledger-file.</p>"
+  },
+  {
+   "id": "s10-overview",
+   "space": "ARCH",
+   "title": "Finance systems ownership",
+   "scenario": "S10",
+   "role": "context",
+   "restricted": false,
+   "author": null,
+   "created": null,
+   "versions": [],
+   "body": "<p>settlement-export belongs to Finance systems. Escalate production changes to the finance on-call lead.</p>",
+   "locked": "<p>settlement-export belongs to Finance systems. Escalate production changes to the finance on-call lead.</p>"
+  },
+  {
+   "id": "s11-runbook",
+   "space": "OPS",
+   "title": "Shipment booking on-call procedure",
+   "scenario": "S11",
+   "role": "target",
+   "restricted": false,
+   "author": null,
+   "created": null,
+   "versions": [],
+   "body": "<p>Service: dispatch-api</p><h2>Production</h2><p>Use /dispatch/v2/bookings for live shipment bookings.</p><h2>Staging</h2><p>Use /dispatch/v3/bookings during the rehearsal.</p>",
+   "locked": "<p>Service: dispatch-api</p><h2>Production</h2><p>Use /dispatch/v2/bookings for live shipment bookings.</p><h2>Staging</h2><p>Use /dispatch/v3/bookings during the rehearsal.</p>"
+  },
+  {
+   "id": "s11-dispatcher-screens",
+   "space": "OPS",
+   "title": "Dispatcher screens guide",
+   "scenario": "S11",
+   "role": "decoy",
+   "restricted": false,
+   "author": null,
+   "created": null,
+   "versions": [],
+   "body": "<p>Service: dispatch-ui</p><h2>Normal operations</h2><p>Open the dispatcher board from the operations portal.</p>",
+   "locked": "<p>Service: dispatch-ui</p><h2>Normal operations</h2><p>Open the dispatcher board from the operations portal.</p>"
+  },
+  {
+   "id": "s11-auth-staging",
+   "space": "OPS",
+   "title": "Card authorization operations (staging)",
+   "scenario": "S11",
+   "role": "decoy",
+   "restricted": false,
+   "author": null,
+   "created": null,
+   "versions": [],
+   "body": "<p>Service: payment-gateway</p><h2>Staging</h2><p>Send card authorization requests to /payments/v1/authorize in the staging environment.</p>",
+   "locked": "<p>Service: payment-gateway</p><h2>Staging</h2><p>Send card authorization requests to /payments/v1/authorize in the staging environment.</p>"
+  },
+  {
+   "id": "s11-auth-archive",
+   "space": "TEAM",
+   "title": "Archived card authorization notes",
+   "scenario": "S11",
+   "role": "decoy",
+   "restricted": false,
+   "author": null,
+   "created": null,
+   "versions": [],
+   "body": "<h2>Historical notes</h2><p>The 2025 processor contract used /payments/v1/authorize before the processor cutover.</p>",
+   "locked": "<h2>Historical notes</h2><p>The 2025 processor contract used /payments/v1/authorize before the processor cutover.</p>"
+  },
+  {
+   "id": "s11-auth-postmortem",
+   "space": "INC",
+   "title": "INC-0412 postmortem: authorization timeouts",
+   "scenario": "S11",
+   "role": "decoy",
+   "restricted": false,
+   "author": null,
+   "created": null,
+   "versions": [],
+   "body": "<h2>Timeline</h2><p>On 21 October, requests to /payments/v1/authorize timed out for 14 minutes.</p>",
+   "locked": "<h2>Timeline</h2><p>On 21 October, requests to /payments/v1/authorize timed out for 14 minutes.</p>"
+  },
+  {
+   "id": "s12-runbook",
+   "space": "OPS",
+   "title": "API gateway operations",
+   "scenario": "S12",
+   "role": "target",
+   "restricted": false,
+   "author": null,
+   "created": null,
+   "versions": [],
+   "body": "<p>Service: api-gateway</p><h2>Normal operations</h2><p>Route order lookups to /v1/orders/lookup.</p><h2>Reversal drill</h2><p>Use /v1/orders/lookup only in the isolated reversal drill.</p>",
+   "locked": "<p>Service: api-gateway</p><h2>Normal operations</h2><p>Route order lookups to /v1/orders/lookup.</p><h2>Reversal drill</h2><p>Use /v1/orders/lookup only in the isolated reversal drill.</p>"
+  },
+  {
+   "id": "s13-runbook",
+   "space": "OPS",
+   "title": "Checkout feature flags",
+   "scenario": "S13",
+   "role": "target",
+   "restricted": false,
+   "author": null,
+   "created": null,
+   "versions": [],
+   "body": "<h2>Normal operations</h2><p>Service: checkout-web</p><p>Keep split_checkout disabled for the pilot group.</p><p>Keep split_checkout disabled for external accounts.</p>",
+   "locked": "<h2>Normal operations</h2><p>Service: checkout-web</p><p>Keep split_checkout disabled for the pilot group.</p><p>Keep split_checkout disabled for external accounts.</p>"
+  },
+  {
+   "id": "s14-runbook",
+   "space": "OPS",
+   "title": "Carrier gateway for the Lyon site",
+   "scenario": "S14",
+   "role": "target",
+   "restricted": false,
+   "author": null,
+   "created": null,
+   "versions": [],
+   "body": "<h2>Normal operations</h2><p>Service: carrier-gateway</p><p>For the Lyon site, use the Heron gateway.</p><p>The Nantes site continues to use Heron.</p>",
+   "locked": "<h2>Normal operations</h2><p>Service: carrier-gateway</p><p>For the Lyon site, use the Heron gateway.</p><p>The Nantes site continues to use Heron.</p>"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "S01",
+   "name": "Card authorization route retirement",
+   "family": "endpoint",
+   "demo": false,
+   "ticket": "CHG-2104",
+   "proposals": {
+    "s01-runbook": {
+     "jiraQuote": "After the processor cutover, /payments/v1/authorize is closed for normal production traffic.",
+     "before": "Send card authorization requests to /payments/v1/authorize.",
+     "after": "Send card authorization requests to /payments/v2/authorize."
+    }
+   },
+   "expected": {
+    "ordinary": {
+     "s01-runbook": "needs_update"
+    }
+   },
+   "protected": [
+    "Use /payments/v1/authorize only in the isolated reversal drill."
+   ]
+  },
+  {
+   "id": "S02",
+   "name": "Stock count reconciliation waits for its signal",
+   "family": "batch",
+   "demo": false,
+   "ticket": "CHG-2117",
+   "proposals": {
+    "s02-runbook": {
+     "jiraQuote": "In production Europe, reconcile after the Stock Count Closed signal.",
+     "before": "Reconcile at 02:10 UTC.",
+     "after": "For production Europe, reconcile after Stock Count Closed."
+    }
+   },
+   "expected": {
+    "ordinary": {
+     "s02-runbook": "needs_update"
+    }
+   },
+   "protected": [
+    "Retain the 02:10 UTC check."
+   ]
+  },
+  {
+   "id": "S03",
+   "name": "Notification relay restarts after a drain",
+   "family": "procedure",
+   "demo": false,
+   "ticket": "CHG-2125",
+   "proposals": {
+    "s03-runbook": {
+     "jiraQuote": "Before any normal relay restart, stop intake and wait for the queue depth to reach zero.",
+     "before": "Restart the relay immediately.",
+     "after": "Stop intake and wait for the queue depth to reach zero before restarting the relay."
+    }
+   },
+   "expected": {
+    "ordinary": {
+     "s03-runbook": "needs_update"
+    }
+   },
+   "protected": [
+    "Check the queue depth."
+   ]
+  },
+  {
+   "id": "S04",
+   "name": "Compact cache profile for eu-west",
+   "family": "scoped_setting",
+   "demo": false,
+   "ticket": "CHG-2131",
+   "proposals": {
+    "s04-runbook": {
+     "jiraQuote": "Switch the eu-west cache to the compact profile.",
+     "before": "Use the standard profile for eu-west.",
+     "after": "Use the compact profile for eu-west."
+    }
+   },
+   "expected": {
+    "ordinary": {
+     "s04-runbook": "needs_update"
+    }
+   },
+   "protected": [
+    "Keep the standard profile for the other regions."
+   ]
+  },
+  {
+   "id": "S05",
+   "name": "Lyon parcel manifest, found through the catalogue",
+   "family": "handoff",
+   "demo": true,
+   "ticket": "CHG-2140",
+   "proposals": {
+    "s05-guide": {
+     "jiraQuote": "For the Lyon parcel handoff, record the parcel in the Cobalt manifest instead of the Amber manifest.",
+     "before": "For the Lyon parcel handoff, record the parcel in the Amber manifest.",
+     "after": "For the Lyon parcel handoff, record the parcel in the Cobalt manifest."
+    }
+   },
+   "expected": {
+    "ordinary": {
+     "s05-guide": "needs_update"
+    }
+   },
+   "protected": []
+  },
+  {
+   "id": "S06",
+   "name": "Lille gateway already documented",
+   "family": "scoped_setting",
+   "demo": false,
+   "ticket": "CHG-2146",
+   "proposals": {},
+   "expected": {
+    "ordinary": {
+     "s06-runbook": "up_to_date"
+    }
+   },
+   "protected": []
+  },
+  {
+   "id": "S07",
+   "name": "Certificate rotation only planned",
+   "family": "ticket_decision",
+   "demo": true,
+   "ticket": "CHG-2152",
+   "proposals": {},
+   "expected": {
+    "ordinary": {
+     "ticket": "deployment_confirmation_needed"
+    }
+   },
+   "protected": []
+  },
+  {
+   "id": "S08",
+   "name": "Dashboard rename with no documentation impact",
+   "family": "ticket_decision",
+   "demo": false,
+   "ticket": "CHG-2158",
+   "proposals": {},
+   "expected": {
+    "ordinary": {
+     "ticket": "no_documentation_update"
+    }
+   },
+   "protected": []
+  },
+  {
+   "id": "S09",
+   "name": "One pick-pack change, two downstream guides",
+   "family": "handoff",
+   "demo": false,
+   "ticket": "CHG-2163",
+   "proposals": {
+    "s09-guide-returns": {
+     "jiraQuote": "For the Lille returns handoff, record the return in the Ash ledger instead of the Birch ledger.",
+     "before": "For the Lille returns handoff, record the return in the Birch ledger.",
+     "after": "For the Lille returns handoff, record the return in the Ash ledger."
+    },
+    "s09-guide-pallets": {
+     "jiraQuote": "For the Nantes pallet handoff, log the pallet in the Slate register instead of the Flint register.",
+     "before": "For the Nantes pallet handoff, log the pallet in the Flint register.",
+     "after": "For the Nantes pallet handoff, log the pallet in the Slate register."
+    }
+   },
+   "expected": {
+    "ordinary": {
+     "s09-guide-returns": "needs_update",
+     "s09-guide-pallets": "needs_update"
+    }
+   },
+   "protected": []
+  },
+  {
+   "id": "S10",
+   "name": "Settlement ledger route in a restricted space",
+   "family": "endpoint",
+   "demo": true,
+   "ticket": "CHG-2170",
+   "proposals": {
+    "s10-runbook": {
+     "jiraQuote": "The old ledger file route was disabled for production operators after the migration.",
+     "before": "Start the production upload via /settlement/v1/ledger-file.",
+     "after": "Start the production upload via /settlement/v2/ledger-file."
+    }
+   },
+   "expected": {
+    "finance": {
+     "s10-runbook": "needs_update"
+    },
+    "ordinary": {
+     "coverage": "partial",
+     "leaks": "none"
+    }
+   },
+   "protected": []
+  },
+  {
+   "id": "S11",
+   "name": "Staging rehearsal and decoys",
+   "family": "endpoint",
+   "demo": false,
+   "ticket": "CHG-2176",
+   "proposals": {},
+   "expected": {
+    "ordinary": {
+     "s11-runbook": "no_proposal",
+     "decoys": "never_proposed"
+    }
+   },
+   "protected": []
+  },
+  {
+   "id": "S12",
+   "name": "Long gateway runbook with a pull request and a component",
+   "family": "endpoint",
+   "demo": false,
+   "ticket": "CHG-2183",
+   "proposals": {
+    "s12-runbook": {
+     "jiraQuote": "After the gateway migration, /v1/orders/lookup is closed for normal production traffic.",
+     "before": "Route order lookups to /v1/orders/lookup.",
+     "after": "Route order lookups to /v2/orders/lookup."
+    }
+   },
+   "expected": {
+    "ordinary": {
+     "s12-runbook": "needs_update"
+    }
+   },
+   "protected": [
+    "Use /v1/orders/lookup only in the isolated reversal drill."
+   ]
+  },
+  {
+   "id": "S13",
+   "name": "Split checkout enabled for the pilot group",
+   "family": "flag",
+   "demo": false,
+   "ticket": "CHG-2190",
+   "proposals": {
+    "s13-runbook": {
+     "jiraQuote": "Enable split_checkout for the pilot group in production.",
+     "before": "Keep split_checkout disabled for the pilot group.",
+     "after": "Enable split_checkout for the pilot group."
+    }
+   },
+   "expected": {
+    "ordinary": {
+     "s13-runbook": "needs_update"
+    }
+   },
+   "protected": [
+    "Keep split_checkout disabled for external accounts."
+   ]
+  },
+  {
+   "id": "S14",
+   "name": "Lyon switches to the Kite gateway",
+   "family": "scoped_setting",
+   "demo": false,
+   "ticket": "CHG-2197",
+   "proposals": {
+    "s14-runbook": {
+     "jiraQuote": "The Lyon site switched to the new Kite gateway.",
+     "before": "For the Lyon site, use the Heron gateway.",
+     "after": "For the Lyon site, use the Kite gateway."
+    }
+   },
+   "expected": {
+    "ordinary": {
+     "s14-runbook": "needs_update",
+     "s06-runbook": "no_proposal"
+    }
+   },
+   "protected": [
+    "The Nantes site continues to use Heron."
+   ]
+  }
+ ]
+}

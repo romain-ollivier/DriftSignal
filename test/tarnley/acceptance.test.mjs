@@ -1,0 +1,209 @@
+// Runs the Tarnley Freight acceptance data through the real resolvers and review engine.
+// The Atlassian site is simulated: Confluence search is a text match over the pages the
+// account may read, and the model returns the expected proposal for the page it is shown,
+// so the engine's own checks decide every outcome. Build the data first with
+// `python3 data/tarnley/assemble.py`.
+import test, { mock } from 'node:test';
+import assert from 'node:assert/strict';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { readFileSync } from 'node:fs';
+import { automaticReviews } from '../../src/investigation/automatic-review.mjs';
+
+const origin = 'https://tarnley.atlassian.net';
+const corpus = JSON.parse(readFileSync(new URL('../../data/tarnley/build/corpus.json', import.meta.url)));
+const account = new AsyncLocalStorage();
+
+// Stable numeric identities, as Confluence and Jira would assign them.
+const pageNumber = new Map(corpus.pages.map((page, index) => [page.id, String(70001 + index)]));
+const pageById = new Map(corpus.pages.map(page => [pageNumber.get(page.id), page]));
+const issueId = new Map(corpus.tickets.map((ticket, index) => [ticket.key, String(30001 + index)]));
+
+const canReadPage = (actor, page) => !page.restricted || actor === 'finance';
+const canReadIssue = (actor, ticket) => actor !== 'restricted' &&
+  (ticket.project !== 'FIN' || actor === 'finance');
+
+function storage(page) {
+  return page.body.replace(/\{\{page:([\w-]+)\}\}/gu, (_, id) => '/wiki/pages/' + pageNumber.get(id));
+}
+
+function plainText(html) {
+  return html.replace(/<[^>]+>/gu, ' ').replace(/&nbsp;/gu, ' ').replace(/\s+/gu, ' ').toLowerCase();
+}
+
+function issueJson(ticket) {
+  const id = issueId.get(ticket.key);
+  const lines = ticket.description ?? [];
+  return {
+    id, key: ticket.key, self: origin + '/rest/api/3/issue/' + id,
+    fields: {
+      summary: ticket.summary,
+      description: { version: 1, type: 'doc', content: lines.map(text => ({ type: 'paragraph', content: [{ type: 'text', text }] })) },
+      status: { name: ticket.status }, components: (ticket.components ?? []).map(name => ({ name })),
+      updated: (ticket.resolved ?? ticket.created) + 'T12:00:00.000+0000',
+    },
+  };
+}
+
+function pageJson(id, page) {
+  return {
+    id, title: page.title, status: 'current', type: 'page', spaceId: page.space,
+    _links: { base: origin }, version: { number: Math.max(1, page.versions?.length ?? 1) },
+    body: { storage: { value: storage(page), representation: 'storage' } },
+  };
+}
+
+const transport = {
+  async requestJira(path) {
+    const key = new URL(path, origin).pathname.match(/^\/rest\/api\/3\/issue\/([A-Z]+-\d+)$/u)?.[1];
+    const ticket = corpus.tickets.find(item => item.key === key);
+    if (!ticket || !canReadIssue(account.getStore(), ticket)) return new Response(null, { status: 404 });
+    return Response.json(issueJson(ticket));
+  },
+  async requestConfluence(path) {
+    const url = new URL(path, origin);
+    const actor = account.getStore();
+    if (url.pathname === '/wiki/rest/api/search') {
+      const term = /^type=page AND text ~ "([^"]+)"$/u.exec(url.searchParams.get('cql') ?? '')?.[1]?.toLowerCase();
+      const limit = Number(url.searchParams.get('limit') ?? 20);
+      const hits = !term ? [] : [...pageById].filter(([, page]) => canReadPage(actor, page) &&
+        plainText(page.title + ' ' + page.body).includes(term));
+      return Response.json({ _links: { base: origin }, results: hits.slice(0, limit)
+        .map(([id, page]) => ({ content: { id, type: 'page', title: page.title } })), totalSize: hits.length,
+      start: 0, size: Math.min(hits.length, limit) });
+    }
+    const id = url.pathname.match(/^\/wiki\/api\/v2\/pages\/(\d+)$/u)?.[1];
+    const page = pageById.get(id);
+    if (!page) return new Response(null, { status: 404 });
+    if (!canReadPage(actor, page)) return new Response(null, { status: 403 });
+    return Response.json(pageJson(id, page));
+  },
+};
+
+// The model proposes the expected correction for the page it is shown, or abstains.
+const proposals = corpus.scenarios.flatMap(scenario => Object.values(scenario.proposals));
+async function chat(request) {
+  const name = request.tool_choice.function.name;
+  const evidence = JSON.parse(request.messages.at(-1).content);
+  let args;
+  if (name === 'propose_discovery') {
+    const headers = /^(?:service|environment|deployment status|old endpoint|new endpoint)\s*:/iu;
+    args = { schemaVersion: 1, declarations: evidence.excerpts.filter(item => !headers.test(item.quote)).slice(0, 4)
+      .map(({ line, quote }) => ({ line, quote })), terms: [] };
+  } else {
+    assert.equal(name, 'review_instruction');
+    const match = proposals.find(item => String(evidence.confluence ?? '').includes(item.before) &&
+      String(evidence.jira ?? '').includes(item.jiraQuote));
+    args = match ? { decision: 'replace', ...match } : { decision: 'abstain' };
+  }
+  return { choices: [{ finish_reason: 'tool_use', message: { role: 'assistant',
+    tool_calls: [{ type: 'function', function: { name, arguments: args } }] } }] };
+}
+
+for (const key of Object.keys(process.env)) if (key.startsWith('DRIFTSIGNAL_')) delete process.env[key];
+process.env.DRIFTSIGNAL_DAILY_MODEL_CALLS = '10000';
+const records = new Map();
+mock.module('@forge/api', { defaultExport: { asUser: () => transport }, namedExports: {
+  getAppContext: () => ({ environmentType: 'PRODUCTION', installationAri: { installationId: 'tarnley-installation' } }),
+  route: (parts, ...values) => parts.reduce((s, part, i) => s + (i ? encodeURIComponent(values[i - 1]) : '') + part, ''),
+} });
+mock.module('@forge/kvs', { namedExports: { kvs: {
+  get: async key => structuredClone(records.get(key)),
+  async set(key, value, options) {
+    if (options?.keyPolicy === 'FAIL_IF_EXISTS' && records.has(key)) throw new Error('Duplicate record');
+    records.set(key, structuredClone(value));
+  },
+} } });
+mock.module('@forge/realtime', { namedExports: {
+  signRealtimeToken: async () => ({ token: 'tarnley-token' }),
+  publishGlobal: async () => ({ eventId: 'tarnley-event' }),
+} });
+mock.module('@forge/llm', { namedExports: { chat } });
+const { handler } = await import('../../src/index.js');
+
+const invoke = (actor, functionKey, payload) => account.run(actor, () => handler(
+  { call: { functionKey, payload }, context: {} }, { principal: { accountId: actor } }));
+
+async function cardStatus(actor, viewed) {
+  const call = async name => {
+    const response = await invoke(actor, name, { viewed });
+    if (!response?.ok) throw new Error(name + ': ' + (response?.message ?? 'failed'));
+    return response.data;
+  };
+  if (await call('loadReviewPublicationConfirmation')) return { status: 'published' };
+  const alignment = await call('checkReviewAlignment');
+  if (!alignment.question) return { status: 'up_to_date' };
+  if (await call('loadReviewDraft')) return { status: 'saved' };
+  const result = await call('suggestReviewDraft');
+  if (result.draft) return { status: 'needs_update', draft: result.draft };
+  if (result.question) return { status: 'needs_evidence', question: result.question };
+  return { status: 'unavailable', reason: result.reason };
+}
+
+/** What the Jira panel would show this account for the change. */
+async function check(actor, key) {
+  const response = await invoke(actor, 'startInvestigation', { issueKey: key, reviewOnly: true });
+  if (!response?.ok) return { error: response?.message ?? 'failed', cards: new Map() };
+  const report = response.data;
+  const eligible = report.documents.filter(doc => doc.reviewable && doc.reviewModel && doc.reviewVerification);
+  const cards = new Map();
+  for (const doc of automaticReviews(report, eligible)) {
+    const page = pageById.get(doc.pageId);
+    const viewed = { issueKey: report.issueKey, jiraUpdated: report.jiraUpdated, pageId: doc.pageId,
+      pageVersion: doc.contentEvidence?.pageVersion, catalogue: doc.reviewCatalogue, reviewSelection: doc.reviewSelection };
+    try {
+      cards.set(page.id, await cardStatus(actor, viewed));
+    } catch (error) {
+      cards.set(page.id, { status: 'error', reason: error.message });
+    }
+  }
+  return { report, cards, found: report.documents.map(doc => pageById.get(doc.pageId)?.id) };
+}
+
+const ticketOutcome = { deployment_confirmation_needed: decision => decision?.action === 'ask',
+  no_documentation_update: decision => decision?.action === 'none' };
+
+const summary = [];
+test.after(() => console.log('\nTarnley acceptance\n' + summary.join('\n')));
+
+for (const scenario of corpus.scenarios) {
+  test(`${scenario.id} ${scenario.name}`, { timeout: 120_000 }, async () => {
+    for (const [actor, expected] of Object.entries(scenario.expected)) {
+      const result = await check(actor, scenario.ticket);
+      const shown = [...result.cards].map(([id, card]) => id + '=' + card.status).join(', ') || 'no card';
+      summary.push(`${scenario.id} ${actor}: ${result.error ?? shown}` +
+        (result.report?.ticketDecision ? ` [ticket: ${result.report.ticketDecision.code}]` : '') +
+        ` | found: ${(result.found ?? []).join(', ') || 'none'}`);
+      assert.equal(result.error, undefined, 'the investigation failed');
+      for (const [target, outcome] of Object.entries(expected)) {
+        if (target === 'ticket') {
+          assert.ok(ticketOutcome[outcome](result.report.ticketDecision), `ticket decision for ${actor}`);
+        } else if (target === 'coverage' || target === 'leaks') {
+          const hidden = corpus.pages.filter(page => page.restricted);
+          const text = JSON.stringify(result.report);
+          for (const page of hidden) {
+            assert.ok(!text.includes(page.title) && !text.includes('"' + pageNumber.get(page.id) + '"'),
+              `${page.id} must not reach the ${actor} account`);
+          }
+        } else if (target === 'decoys') {
+          for (const [id, card] of result.cards) {
+            if (corpus.pages.find(page => page.id === id)?.role === 'decoy') assert.notEqual(card.status, 'needs_update', id);
+          }
+        } else if (outcome === 'no_proposal') {
+          assert.notEqual(result.cards.get(target)?.status, 'needs_update', target);
+        } else {
+          const card = result.cards.get(target);
+          assert.equal(card?.status, outcome, `${target} for ${actor}`);
+          if (outcome === 'needs_update') {
+            const proposal = scenario.proposals[target];
+            assert.equal(card.draft.before, proposal.before);
+            assert.equal(card.draft.after, proposal.after);
+          }
+        }
+      }
+      for (const [id, card] of result.cards) {
+        const page = corpus.pages.find(item => item.id === id);
+        if (page.role === 'decoy') assert.notEqual(card.status, 'needs_update', `decoy ${id} was proposed`);
+      }
+    }
+  });
+}
