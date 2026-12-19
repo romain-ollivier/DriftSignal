@@ -275,7 +275,7 @@
     "Old endpoint: /settlement/v1/ledger-file",
     "New endpoint: /settlement/v2/ledger-file",
     "Deployment status: Deployed to production",
-    "The old ledger file route was disabled for production operators after the migration."
+    "After the ledger file cutover, /settlement/v1/ledger-file was disabled for production traffic."
    ],
    "components": [
     "settlement-export"
@@ -328,7 +328,7 @@
     "New endpoint: /v2/orders/lookup",
     "Deployment status: Deployed to production",
     "Pull request: https://git.tarnley.example/platform/api-gateway/pull/412",
-    "After the gateway migration, /v1/orders/lookup is closed for normal production traffic. The isolated reversal drill can still use it."
+    "After the gateway cutover, /v1/orders/lookup is closed for normal production traffic. The isolated reversal drill can still use it."
    ],
    "components": [
     "api-gateway"
@@ -851,7 +851,7 @@
    "ticket": "CHG-2170",
    "proposals": {
     "s10-runbook": {
-     "jiraQuote": "The old ledger file route was disabled for production operators after the migration.",
+     "jiraQuote": "After the ledger file cutover, /settlement/v1/ledger-file was disabled for production traffic.",
      "before": "Start the production upload via /settlement/v1/ledger-file.",
      "after": "Start the production upload via /settlement/v2/ledger-file."
     }
@@ -890,7 +890,7 @@
    "ticket": "CHG-2183",
    "proposals": {
     "s12-runbook": {
-     "jiraQuote": "After the gateway migration, /v1/orders/lookup is closed for normal production traffic.",
+     "jiraQuote": "After the gateway cutover, /v1/orders/lookup is closed for normal production traffic.",
      "before": "Route order lookups to /v1/orders/lookup.",
      "after": "Route order lookups to /v2/orders/lookup."
     }
