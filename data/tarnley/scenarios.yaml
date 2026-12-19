@@ -370,7 +370,7 @@ scenarios:
         restricted: true
         extras: forbidden
         body: >- # locked
-          <p>Service: settlement-export</p><h2>Normal operations</h2><p>Start the production upload via /settlement/v1/ledger-file.</p>
+          <p>Service: settlement-export</p><h2>Normal operations</h2><p>Send the nightly ledger file to /settlement/v1/ledger-file.</p>
       - id: s10-overview
         space: ARCH
         title: Finance systems ownership
@@ -381,8 +381,8 @@ scenarios:
         forbidden: ["/settlement/", "ledger-file", "upload"]
     proposal:
       jiraQuote: "After the ledger file cutover, /settlement/v1/ledger-file was disabled for production traffic."
-      before: "Start the production upload via /settlement/v1/ledger-file."
-      after: "Start the production upload via /settlement/v2/ledger-file."
+      before: "Send the nightly ledger file to /settlement/v1/ledger-file."
+      after: "Send the nightly ledger file to /settlement/v2/ledger-file."
     expected:
       finance: { s10-runbook: needs_update }
       ordinary: { coverage: partial, leaks: none }

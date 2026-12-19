@@ -545,8 +545,8 @@
    "author": null,
    "created": null,
    "versions": [],
-   "body": "<p>Service: settlement-export</p><h2>Normal operations</h2><p>Start the production upload via /settlement/v1/ledger-file.</p>",
-   "locked": "<p>Service: settlement-export</p><h2>Normal operations</h2><p>Start the production upload via /settlement/v1/ledger-file.</p>"
+   "body": "<p>Service: settlement-export</p><h2>Normal operations</h2><p>Send the nightly ledger file to /settlement/v1/ledger-file.</p>",
+   "locked": "<p>Service: settlement-export</p><h2>Normal operations</h2><p>Send the nightly ledger file to /settlement/v1/ledger-file.</p>"
   },
   {
    "id": "s10-overview",
@@ -852,8 +852,8 @@
    "proposals": {
     "s10-runbook": {
      "jiraQuote": "After the ledger file cutover, /settlement/v1/ledger-file was disabled for production traffic.",
-     "before": "Start the production upload via /settlement/v1/ledger-file.",
-     "after": "Start the production upload via /settlement/v2/ledger-file."
+     "before": "Send the nightly ledger file to /settlement/v1/ledger-file.",
+     "after": "Send the nightly ledger file to /settlement/v2/ledger-file."
     }
    },
    "expected": {
