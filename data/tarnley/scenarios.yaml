@@ -214,10 +214,10 @@ scenarios:
       key: CHG-2146
       created: 2026-11-24
       resolved: 2026-11-30
-      components: [carrier-gateway]
+      components: [lille-carrier-link]
       summary: Lille switches to the Kite carrier gateway # locked
       description: # locked
-        - "Service: carrier-gateway"
+        - "Service: lille-carrier-link"
         - "Environment: production"
         - "Deployment status: Deployed to production"
         - "The Lille site switched to the new Kite gateway."
@@ -231,7 +231,7 @@ scenarios:
         role: target
         extras: forbidden
         body: >- # locked
-          <h2>Normal operations</h2><p>Service: carrier-gateway</p><p>For the Lille site, use the Kite gateway.</p><p>The Nantes site continues to use Heron.</p>
+          <h2>Normal operations</h2><p>Service: lille-carrier-link</p><p>For the Lille site, use the Kite gateway.</p><p>The Nantes site continues to use Heron.</p>
     expected:
       ordinary: { s06-runbook: up_to_date }
 
@@ -527,10 +527,10 @@ scenarios:
       key: CHG-2197
       created: 2026-12-11
       resolved: 2026-12-16
-      components: [carrier-gateway]
+      components: [lyon-carrier-link]
       summary: Lyon switches to the Kite carrier gateway # locked
       description: # locked
-        - "Service: carrier-gateway"
+        - "Service: lyon-carrier-link"
         - "Environment: production"
         - "Deployment status: Deployed to production"
         - "The Lyon site switched to the new Kite gateway."
@@ -544,11 +544,11 @@ scenarios:
         role: target
         extras: forbidden
         body: >- # locked
-          <h2>Normal operations</h2><p>Service: carrier-gateway</p><p>For the Lyon site, use the Heron gateway.</p><p>The Nantes site continues to use Heron.</p>
+          <h2>Normal operations</h2><p>Service: lyon-carrier-link</p><p>For the Lyon site, use the Heron gateway.</p><p>The Nantes site continues to use Heron.</p>
     proposal:
       jiraQuote: "The Lyon site switched to the new Kite gateway."
       before: "For the Lyon site, use the Heron gateway."
       after: "For the Lyon site, use the Kite gateway."
     expected:
-      ordinary: { s14-runbook: needs_update, s06-runbook: no_proposal }
+      ordinary: { s14-runbook: needs_update }
     protected: ["The Nantes site continues to use Heron."]

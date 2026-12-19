@@ -169,7 +169,8 @@ for (const scenario of corpus.scenarios) {
   test(`${scenario.id} ${scenario.name}`, { timeout: 120_000 }, async () => {
     for (const [actor, expected] of Object.entries(scenario.expected)) {
       const result = await check(actor, scenario.ticket);
-      const shown = [...result.cards].map(([id, card]) => id + '=' + card.status).join(', ') || 'no card';
+      const shown = [...result.cards].map(([id, card]) => id + '=' + card.status +
+        (card.question || card.reason ? ' (' + (card.question ?? card.reason) + ')' : '')).join(', ') || 'no card';
       summary.push(`${scenario.id} ${actor}: ${result.error ?? shown}` +
         (result.report?.ticketDecision ? ` [ticket: ${result.report.ticketDecision.code}]` : '') +
         ` | found: ${(result.found ?? []).join(', ') || 'none'}`);

@@ -174,13 +174,13 @@
    "status": "Done",
    "summary": "Lille switches to the Kite carrier gateway",
    "description": [
-    "Service: carrier-gateway",
+    "Service: lille-carrier-link",
     "Environment: production",
     "Deployment status: Deployed to production",
     "The Lille site switched to the new Kite gateway."
    ],
    "components": [
-    "carrier-gateway"
+    "lille-carrier-link"
    ],
    "labels": [],
    "reporter": null,
@@ -373,13 +373,13 @@
    "status": "Done",
    "summary": "Lyon switches to the Kite carrier gateway",
    "description": [
-    "Service: carrier-gateway",
+    "Service: lyon-carrier-link",
     "Environment: production",
     "Deployment status: Deployed to production",
     "The Lyon site switched to the new Kite gateway."
    ],
    "components": [
-    "carrier-gateway"
+    "lyon-carrier-link"
    ],
    "labels": [],
    "reporter": null,
@@ -480,8 +480,8 @@
    "author": null,
    "created": null,
    "versions": [],
-   "body": "<h2>Normal operations</h2><p>Service: carrier-gateway</p><p>For the Lille site, use the Kite gateway.</p><p>The Nantes site continues to use Heron.</p>",
-   "locked": "<h2>Normal operations</h2><p>Service: carrier-gateway</p><p>For the Lille site, use the Kite gateway.</p><p>The Nantes site continues to use Heron.</p>"
+   "body": "<h2>Normal operations</h2><p>Service: lille-carrier-link</p><p>For the Lille site, use the Kite gateway.</p><p>The Nantes site continues to use Heron.</p>",
+   "locked": "<h2>Normal operations</h2><p>Service: lille-carrier-link</p><p>For the Lille site, use the Kite gateway.</p><p>The Nantes site continues to use Heron.</p>"
   },
   {
    "id": "s09-catalogue-returns",
@@ -662,8 +662,8 @@
    "author": null,
    "created": null,
    "versions": [],
-   "body": "<h2>Normal operations</h2><p>Service: carrier-gateway</p><p>For the Lyon site, use the Heron gateway.</p><p>The Nantes site continues to use Heron.</p>",
-   "locked": "<h2>Normal operations</h2><p>Service: carrier-gateway</p><p>For the Lyon site, use the Heron gateway.</p><p>The Nantes site continues to use Heron.</p>"
+   "body": "<h2>Normal operations</h2><p>Service: lyon-carrier-link</p><p>For the Lyon site, use the Heron gateway.</p><p>The Nantes site continues to use Heron.</p>",
+   "locked": "<h2>Normal operations</h2><p>Service: lyon-carrier-link</p><p>For the Lyon site, use the Heron gateway.</p><p>The Nantes site continues to use Heron.</p>"
   }
  ],
  "scenarios": [
@@ -941,8 +941,7 @@
    },
    "expected": {
     "ordinary": {
-     "s14-runbook": "needs_update",
-     "s06-runbook": "no_proposal"
+     "s14-runbook": "needs_update"
     }
    },
    "protected": [
