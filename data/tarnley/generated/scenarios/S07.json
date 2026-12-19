@@ -1,0 +1,37 @@
+{
+  "scenario": "S07",
+  "ticket": {
+    "reporter": "Nadia Ferreira",
+    "assignee": "Teodor Lindqvist",
+    "labels": [
+      "payments",
+      "certificates",
+      "scheduling"
+    ],
+    "comments": [
+      {
+        "author": "Nadia Ferreira",
+        "created": "2026-12-03T09:52:00Z",
+        "body": "I asked the processor if the first January window works for their certificate desk. Still waiting for a date."
+      },
+      {
+        "author": "Teodor Lindqvist",
+        "created": "2026-12-07T14:24:00Z",
+        "body": "Please get the date in writing before we book on-call cover. Their holiday rota is still being drawn up."
+      },
+      {
+        "author": "Joss Whitfield",
+        "created": "2026-12-15T10:09:00Z",
+        "body": "Leaving this on the forward schedule. The processor has not confirmed the slot."
+      }
+    ],
+    "links": [
+      {
+        "type": "relates to",
+        "key": "ORD-1213",
+        "summary": "Arrange a client identity check with the processor certificate desk"
+      }
+    ]
+  },
+  "pages": {}
+}

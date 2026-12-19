@@ -1,0 +1,89 @@
+{
+  "scenario": "S05",
+  "ticket": {
+    "reporter": "Maren Okafor",
+    "assignee": "Pavel Novotny",
+    "labels": [
+      "commerce",
+      "carrier-contracts",
+      "lyon"
+    ],
+    "comments": [
+      {
+        "author": "Pavel Novotny",
+        "created": "2026-11-24T10:22:00Z",
+        "body": "The sample has two contracts for the same collection date. I used parcels with matching weights so the contract is the only difference."
+      },
+      {
+        "author": "Maren Okafor",
+        "created": "2026-11-25T15:02:00Z",
+        "body": "Can you include a consignment with more than one parcel? The contract applies to the whole consignment."
+      },
+      {
+        "author": "Pavel Novotny",
+        "created": "2026-11-30T11:36:00Z",
+        "body": "Added it to ORD-1203. Both parcel references appear once and the totals agree with the contract sheet."
+      }
+    ],
+    "links": [
+      {
+        "type": "is implemented by",
+        "key": "ORD-1203",
+        "summary": "Group outbound parcels by carrier contract at order intake"
+      }
+    ]
+  },
+  "pages": {
+    "s05-catalogue": {
+      "author": "Maren Okafor",
+      "created": "2026-11-05",
+      "versions": [
+        {
+          "date": "2026-11-05",
+          "author": "Maren Okafor",
+          "message": "List the teams using order data"
+        },
+        {
+          "date": "2026-11-16",
+          "author": "Pavel Novotny",
+          "message": "Add the fields needed for ownership queries"
+        }
+      ],
+      "before": [],
+      "after": [
+        {
+          "heading": "Ownership queries",
+          "html": "<p>Commerce owns the order reference and contract selection. For a disputed allocation, give Pavel Novotny the order reference and the collection date.</p><p>Use the contract code from the booking. The trading name on the invoice can cover several contracts.</p>"
+        }
+      ]
+    },
+    "s05-guide": {
+      "author": "Lena Hoffmann",
+      "created": "2026-11-03",
+      "versions": [
+        {
+          "date": "2026-11-03",
+          "author": "Lena Hoffmann",
+          "message": "Write the bench card for the Lyon team"
+        },
+        {
+          "date": "2026-11-09",
+          "author": "Bruno Castellan",
+          "message": "Add the bench check for withdrawn labels"
+        },
+        {
+          "date": "2026-11-19",
+          "author": "Lena Hoffmann",
+          "message": "Name the contact for duplicate prints"
+        }
+      ],
+      "before": [],
+      "after": [
+        {
+          "heading": "Rollback",
+          "html": "<p>For rollback, keep withdrawn labels apart from the labels waiting at the print bench.</p><p>For rollback, give Lena Hoffmann the bench number and the last legible barcode if two labels have printed for one parcel.</p>"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "scenario": "S10",
+  "ticket": {
+    "reporter": "Clara Benedetti",
+    "assignee": "Rafael Quintero",
+    "labels": [
+      "finance",
+      "accounting",
+      "controls"
+    ],
+    "comments": [
+      {
+        "author": "Rafael Quintero",
+        "created": "2026-12-08T08:23:00Z",
+        "body": "I have the control totals for the comparison. The working papers will stay with Finance."
+      },
+      {
+        "author": "Clara Benedetti",
+        "created": "2026-12-08T12:31:00Z",
+        "body": "Please include the adjustment entries in the comparison. A net figure alone is not enough."
+      },
+      {
+        "author": "Rafael Quintero",
+        "created": "2026-12-09T09:47:00Z",
+        "body": "Checked the adjustments separately. The totals agree. I left the signed copy with the accounting team."
+      }
+    ],
+    "links": [
+      {
+        "type": "is implemented by",
+        "key": "FIN-221",
+        "summary": "Check the accounting handover against the signed control totals"
+      }
+    ]
+  },
+  "pages": {
+    "s10-runbook": {
+      "author": "Rafael Quintero",
+      "created": "2026-11-03",
+      "versions": [
+        {
+          "date": "2026-11-03",
+          "author": "Rafael Quintero",
+          "message": "Add the accounting desk procedure"
+        },
+        {
+          "date": "2026-11-19",
+          "author": "Clara Benedetti",
+          "message": "Check the wording against the finance close sheet"
+        }
+      ],
+      "before": [],
+      "after": []
+    },
+    "s10-overview": {
+      "author": "Clara Benedetti",
+      "created": "2026-11-10",
+      "versions": [
+        {
+          "date": "2026-11-10",
+          "author": "Clara Benedetti",
+          "message": "Publish the Finance systems ownership note"
+        },
+        {
+          "date": "2026-11-27",
+          "author": "Rafael Quintero",
+          "message": "List the information safe to share with the duty desk"
+        }
+      ],
+      "before": [],
+      "after": [
+        {
+          "heading": "Who can answer a query",
+          "html": "<table><tbody><tr><th>Question</th><th>Contact</th></tr><tr><td>Which business date does a total belong to?</td><td>Rafael Quintero</td></tr><tr><td>Who can sign off an exception?</td><td>Clara Benedetti</td></tr></tbody></table>"
+        },
+        {
+          "heading": "Information for the duty desk",
+          "html": "<p>Give the business date and a callback contact. Keep statements, account references and working papers in Finance.</p>"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "scenario": "S03",
+  "ticket": {
+    "reporter": "Kwame Asante",
+    "assignee": "Kwame Asante",
+    "labels": [
+      "notifications",
+      "email",
+      "incident-follow-up"
+    ],
+    "comments": [
+      {
+        "author": "Kwame Asante",
+        "created": "2026-11-20T10:17:00Z",
+        "body": "I used the shipping email sample from INC-0431. The gap was about 4,000 messages. Counting accepted mail alone would have missed it."
+      },
+      {
+        "author": "Samir Haddou",
+        "created": "2026-11-23T13:06:00Z",
+        "body": "Please check for duplicates as well. A matching total could hide a missing parcel notice."
+      },
+      {
+        "author": "Kwame Asante",
+        "created": "2026-11-26T15:43:00Z",
+        "body": "Compared message IDs with the delivery receipts in PLAT-612. No gaps or duplicate IDs in the test run."
+      }
+    ],
+    "links": [
+      {
+        "type": "is implemented by",
+        "key": "PLAT-612",
+        "summary": "Protect pending shipping notices during relay maintenance"
+      }
+    ]
+  },
+  "pages": {
+    "s03-runbook": {
+      "author": "Kwame Asante",
+      "created": "2026-11-04",
+      "versions": [
+        {
+          "date": "2026-11-04",
+          "author": "Kwame Asante",
+          "message": "Write the relay duty card"
+        },
+        {
+          "date": "2026-11-10",
+          "author": "Samir Haddou",
+          "message": "Put the operator steps in a numbered list"
+        }
+      ],
+      "before": [],
+      "after": []
+    }
+  }
+}

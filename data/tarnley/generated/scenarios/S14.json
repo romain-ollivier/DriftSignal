@@ -1,0 +1,51 @@
+{
+  "scenario": "S14",
+  "ticket": {
+    "reporter": "Ines Varga",
+    "assignee": "Lena Hoffmann",
+    "labels": [
+      "transport",
+      "lyon",
+      "carrier"
+    ],
+    "comments": [
+      {
+        "author": "Ines Varga",
+        "created": "2026-12-14T09:42:00Z",
+        "body": "Can we use the same receipt check as Lille? Please keep Nantes off the sign-off sheet until its contract comes up for renewal."
+      },
+      {
+        "author": "Lena Hoffmann",
+        "created": "2026-12-15T14:08:00Z",
+        "body": "Yes. The Lyon desk matched the booking references to the carrier receipts. I attached the signed sheet to LOG-931."
+      }
+    ],
+    "links": [
+      {
+        "type": "is implemented by",
+        "key": "LOG-931",
+        "summary": "Connect the Lyon booking client under the new carrier contract"
+      }
+    ]
+  },
+  "pages": {
+    "s14-runbook": {
+      "author": "Lena Hoffmann",
+      "created": "2026-11-10",
+      "versions": [
+        {
+          "date": "2026-11-10",
+          "author": "Lena Hoffmann",
+          "message": "Write the Lyon carrier desk card"
+        },
+        {
+          "date": "2026-11-23",
+          "author": "Ines Varga",
+          "message": "Distinguish local instructions from the Nantes entry"
+        }
+      ],
+      "before": [],
+      "after": []
+    }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "scenario": "S06",
+  "ticket": {
+    "reporter": "Ines Varga",
+    "assignee": "Lena Hoffmann",
+    "labels": [
+      "transport",
+      "lille",
+      "carrier"
+    ],
+    "comments": [
+      {
+        "author": "Ines Varga",
+        "created": "2026-11-25T11:28:00Z",
+        "body": "Please check the carrier receipt against the booking reference while the site desk is still on the call."
+      },
+      {
+        "author": "Lena Hoffmann",
+        "created": "2026-11-27T15:12:00Z",
+        "body": "The references match. I updated the runbook myself during the cutover and read it back with the Lille desk."
+      }
+    ],
+    "links": [
+      {
+        "type": "is implemented by",
+        "key": "LOG-902",
+        "summary": "Connect the Lille booking client to the contracted carrier"
+      }
+    ]
+  },
+  "pages": {
+    "s06-runbook": {
+      "author": "Lena Hoffmann",
+      "created": "2026-11-06",
+      "versions": [
+        {
+          "date": "2026-11-06",
+          "author": "Lena Hoffmann",
+          "message": "Start the Lille carrier notes"
+        },
+        {
+          "date": "2026-11-17",
+          "author": "Ines Varga",
+          "message": "Distinguish the two sites on the duty card"
+        },
+        {
+          "date": "2026-11-27",
+          "author": "Lena Hoffmann",
+          "message": "Update the Lille entry during the carrier call"
+        }
+      ],
+      "before": [],
+      "after": []
+    }
+  }
+}

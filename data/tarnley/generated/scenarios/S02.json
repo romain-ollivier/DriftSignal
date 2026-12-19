@@ -1,0 +1,65 @@
+{
+  "scenario": "S02",
+  "ticket": {
+    "reporter": "Bruno Castellan",
+    "assignee": "Bruno Castellan",
+    "labels": [
+      "warehouse",
+      "stock-count",
+      "late-files"
+    ],
+    "comments": [
+      {
+        "author": "Bruno Castellan",
+        "created": "2026-11-19T07:46:00Z",
+        "body": "I traced LOG-874 back to a busy shift. The last aisle was still being counted when the comparison ran."
+      },
+      {
+        "author": "Hanna Sorensen",
+        "created": "2026-11-20T11:21:00Z",
+        "body": "Can we cover a late aisle in the test as well as a quiet night? That is the case the desk keeps seeing."
+      },
+      {
+        "author": "Bruno Castellan",
+        "created": "2026-11-25T08:04:00Z",
+        "body": "Ran both samples. The late aisle is in the totals and the quiet night still balances."
+      }
+    ],
+    "links": [
+      {
+        "type": "relates to",
+        "key": "LOG-874",
+        "summary": "Night report shows missing stock while the last aisle is still being counted"
+      }
+    ]
+  },
+  "pages": {
+    "s02-runbook": {
+      "author": "Bruno Castellan",
+      "created": "2026-11-03",
+      "versions": [
+        {
+          "date": "2026-11-03",
+          "author": "Bruno Castellan",
+          "message": "Add the warehouse count sheet"
+        },
+        {
+          "date": "2026-11-12",
+          "author": "Hanna Sorensen",
+          "message": "List the evidence to pass to the warehouse desk"
+        }
+      ],
+      "before": [],
+      "after": [
+        {
+          "heading": "Reading the count sheet",
+          "html": "<p>Use the shift date printed on the sheet. A count that spans midnight still belongs to the shift that opened it.</p><table><tbody><tr><th>What you see</th><th>What to compare</th></tr><tr><td>An aisle is blank</td><td>Check the aisle reference against the shift roster. A blank is not a zero.</td></tr><tr><td>A tote appears twice</td><td>Compare the scanner references and set both rows aside for the floor lead.</td></tr><tr><td>A total looks high</td><td>Check whether the source quantity is in cases or individual units.</td></tr></tbody></table>"
+        },
+        {
+          "heading": "Floor queries",
+          "html": "<p>Send the site, shift date and aisle reference to Bruno Castellan. For a query left open at shift change, include the name of the desk taking it over.</p>"
+        }
+      ]
+    }
+  }
+}

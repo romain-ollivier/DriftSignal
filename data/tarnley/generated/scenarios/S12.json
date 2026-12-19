@@ -1,0 +1,105 @@
+{
+  "scenario": "S12",
+  "ticket": {
+    "reporter": "Samir Haddou",
+    "assignee": "Kwame Asante",
+    "labels": [
+      "platform",
+      "gateway",
+      "order-reads"
+    ],
+    "comments": [
+      {
+        "author": "Samir Haddou",
+        "created": "2026-12-10T09:16:00Z",
+        "body": "Please include a missing order in the comparison. A successful response for an existing order only covers half the client behaviour."
+      },
+      {
+        "author": "Kwame Asante",
+        "created": "2026-12-10T16:41:00Z",
+        "body": "Added that case to PLAT-640. The client can still distinguish a missing order from a failed request."
+      },
+      {
+        "author": "Kwame Asante",
+        "created": "2026-12-11T14:52:00Z",
+        "body": "Compared the edge traces with Commerce. The order references match and the error chart is quiet."
+      }
+    ],
+    "links": [
+      {
+        "type": "is implemented by",
+        "key": "PLAT-640",
+        "summary": "Compare order responses across gateway adapters"
+      }
+    ]
+  },
+  "pages": {
+    "s12-runbook": {
+      "author": "Kwame Asante",
+      "created": "2026-11-02",
+      "versions": [
+        {
+          "date": "2026-11-02",
+          "author": "Kwame Asante",
+          "message": "Write the gateway duty card"
+        },
+        {
+          "date": "2026-11-09",
+          "author": "Samir Haddou",
+          "message": "Add regional comparisons to alert triage"
+        },
+        {
+          "date": "2026-11-18",
+          "author": "Kwame Asante",
+          "message": "Document trace sampling and masking"
+        },
+        {
+          "date": "2026-11-26",
+          "author": "Pavel Novotny",
+          "message": "Add the application timing checks"
+        },
+        {
+          "date": "2026-12-04",
+          "author": "Hanna Sorensen",
+          "message": "Check escalation contacts and shift handover"
+        }
+      ],
+      "before": [
+        {
+          "heading": "First checks",
+          "html": "<p>Use this card when customers report a blank order view or the public gateway raises an alert.</p><ol><li>Ask for the affected region and a request reference. Do not ask for a customer name.</li><li>Open the edge traffic chart for api.tarnley.example.</li><li>Compare the first failed request with the last useful response from the same region.</li><li>Check the change calendar for work that overlaps the first failure.</li></ol><p>If the desk has only a screenshot, use the reference in the footer. Crop out addresses before attaching it.</p>"
+        },
+        {
+          "heading": "Alert triage",
+          "html": "<p>Start with the alert that fired first. Several panels can report the same failed request.</p><table><tbody><tr><th>Alert</th><th>First comparison</th><th>Evidence to keep</th></tr><tr><td>Edge errors</td><td>Compare gateway errors with replies received from the application.</td><td>A request ID from each side of the first spike.</td></tr><tr><td>Slow responses</td><td>Compare time waiting for a worker with time spent waiting for a reply.</td><td>The slowest span from a completed trace.</td></tr><tr><td>Client disconnects</td><td>Check whether the application finished after the caller left.</td><td>The caller type and the final event in the trace.</td></tr></tbody></table>"
+        },
+        {
+          "heading": "Dashboards",
+          "html": "<p>Pin the incident interval before moving between charts. A rolling interval can hide the start of a short burst.</p><ul><li>Split incoming traffic by region and response class.</li><li>Read the request count beside the error percentage. A quiet region can dominate the percentage chart.</li><li>Compare accepted requests with completed requests for the same group of callers.</li></ul><p>In Application timing, use the trace reference to find the matching application span.</p><p>Check the collection stamp before treating an empty graph as zero traffic.</p>"
+        }
+      ],
+      "after": [
+        {
+          "heading": "Trace samples",
+          "html": "<p>Keep a successful request beside the failing one. Use the same caller type and region for both.</p><ol><li>Copy the request ID from the edge event.</li><li>Find its first worker span and note how long the request spent waiting for a worker.</li><li>If the application received the request, compare its finish event with the last edge event.</li><li>If the trace ends at the edge, note the last completed span. Leave the cause open.</li><li>Mask customer references before sharing the pair with the duty desk.</li></ol><p>Never paste cookies, credentials or full headers into an incident.</p>"
+        },
+        {
+          "heading": "Capacity during collection peaks",
+          "html": "<p>Collection desks often refresh several orders together. A burst of reads can keep workers busy even when the number of open sessions is flat.</p><ul><li>Compare the busiest worker pool with its peers before using the regional average.</li><li>Check whether waiting requests clear between collection waves.</li><li>Look for repeated attempts with the same client reference. Count these separately from new work.</li></ul><h3>Evidence for Platform</h3><ul><li>Save the worker occupancy and waiting request charts over the same interval.</li><li>Include the traffic split by caller so Platform can distinguish demand from repeated attempts.</li></ul>"
+        },
+        {
+          "heading": "Duty contacts",
+          "html": "<p>Use the current rota for cover. These contacts own the follow-up work.</p><ul><li>Kwame Asante owns gateway traces and worker capacity.</li><li>Samir Haddou coordinates Platform changes across regions.</li><li>Pavel Novotny checks the order response returned to the gateway.</li><li>Maren Okafor coordinates customer impact with Commerce.</li><li>Hanna Sorensen arranges cover when an incident crosses a shift boundary.</li></ul><p>Name the incident owner in the duty channel so the next desk knows who is taking calls.</p>"
+        },
+        {
+          "heading": "Escalation",
+          "html": "<p>Choose the row that matches the last confirmed observation. Give the next team a specific question.</p><table><tbody><tr><th>Observation</th><th>Call</th><th>Question</th></tr><tr><td>Workers stay busy after demand falls</td><td>Platform on-call</td><td>Which pool still has work waiting?</td></tr><tr><td>The application replies but the order view is blank</td><td>Commerce on-call</td><td>Does the response contain the expected order fields?</td></tr><tr><td>Several regions report customer impact</td><td>Operations duty lead</td><td>Who is coordinating the incident and the next desk update?</td></tr></tbody></table>"
+        },
+        {
+          "heading": "Shift handover",
+          "html": "<p>Leave a short note that another operator can check without access to your saved filters.</p><ul><li>List the affected regions and caller types.</li><li>Give the first known failure and the last confirmed success in the incident timeline.</li><li>Attach the masked trace pair and the chart interval.</li><li>Note which team has the next action and who will call the desk back.</li></ul><h3>Before standing down</h3><ul><li>Check for fresh successful requests from the affected caller group. A quiet graph alone is inconclusive.</li><li>Ask the reporting desk to confirm that the order view is populated again.</li></ul>"
+        }
+      ]
+    }
+  }
+}

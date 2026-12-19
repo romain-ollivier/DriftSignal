@@ -1,0 +1,26 @@
+{
+  "scenario": "S08",
+  "ticket": {
+    "reporter": "Hanna Sorensen",
+    "assignee": "Bruno Castellan",
+    "labels": [
+      "warehouse",
+      "housekeeping"
+    ],
+    "comments": [
+      {
+        "author": "Hanna Sorensen",
+        "created": "2026-12-03T13:19:00Z",
+        "body": "This came up at the monthly ops review. The desk can now tell the two saved views apart in the tab list."
+      }
+    ],
+    "links": [
+      {
+        "type": "is implemented by",
+        "key": "LOG-909",
+        "summary": "Make the stock count tab distinguishable from the picking tab"
+      }
+    ]
+  },
+  "pages": {}
+}

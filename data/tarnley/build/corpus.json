@@ -61,13 +61,44 @@
    "components": [
     "payment-gateway"
    ],
-   "labels": [],
-   "reporter": null,
-   "assignee": null,
+   "labels": [
+    "payments",
+    "processor",
+    "cutover"
+   ],
+   "reporter": "Teodor Lindqvist",
+   "assignee": "Nadia Ferreira",
    "created": "2026-11-16",
    "resolved": "2026-11-24",
-   "comments": [],
-   "links": [],
+   "comments": [
+    {
+     "author": "Nadia Ferreira",
+     "created": "2026-11-17T09:14:00Z",
+     "body": "The processor has our window. I have the error chart open with issuer declines filtered out."
+    },
+    {
+     "author": "Joss Whitfield",
+     "created": "2026-11-18T14:32:00Z",
+     "body": "Approved for the agreed window. Please leave the comparison on the change for handover."
+    },
+    {
+     "author": "Nadia Ferreira",
+     "created": "2026-11-23T16:08:00Z",
+     "body": "Error rate is back to normal. I attached the before and after charts to ORD-1187."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "ORD-1187",
+     "summary": "Wire card checks into the new processor client"
+    },
+    {
+     "type": "relates to",
+     "key": "ORD-1182",
+     "summary": "Separate processor timeouts from issuer declines in payment charts"
+    }
+   ],
    "scenario": "S01"
   },
   {
@@ -86,13 +117,39 @@
    "components": [
     "inventory-sync"
    ],
-   "labels": [],
-   "reporter": null,
-   "assignee": null,
+   "labels": [
+    "warehouse",
+    "stock-count",
+    "late-files"
+   ],
+   "reporter": "Bruno Castellan",
+   "assignee": "Bruno Castellan",
    "created": "2026-11-18",
    "resolved": "2026-11-26",
-   "comments": [],
-   "links": [],
+   "comments": [
+    {
+     "author": "Bruno Castellan",
+     "created": "2026-11-19T07:46:00Z",
+     "body": "I traced LOG-874 back to a busy shift. The last aisle was still being counted when the comparison ran."
+    },
+    {
+     "author": "Hanna Sorensen",
+     "created": "2026-11-20T11:21:00Z",
+     "body": "Can we cover a late aisle in the test as well as a quiet night? That is the case the desk keeps seeing."
+    },
+    {
+     "author": "Bruno Castellan",
+     "created": "2026-11-25T08:04:00Z",
+     "body": "Ran both samples. The late aisle is in the totals and the quiet night still balances."
+    }
+   ],
+   "links": [
+    {
+     "type": "relates to",
+     "key": "LOG-874",
+     "summary": "Night report shows missing stock while the last aisle is still being counted"
+    }
+   ],
    "scenario": "S02"
   },
   {
@@ -110,13 +167,39 @@
    "components": [
     "notification-relay"
    ],
-   "labels": [],
-   "reporter": null,
-   "assignee": null,
+   "labels": [
+    "notifications",
+    "email",
+    "incident-follow-up"
+   ],
+   "reporter": "Kwame Asante",
+   "assignee": "Kwame Asante",
    "created": "2026-11-19",
    "resolved": "2026-11-27",
-   "comments": [],
-   "links": [],
+   "comments": [
+    {
+     "author": "Kwame Asante",
+     "created": "2026-11-20T10:17:00Z",
+     "body": "I used the shipping email sample from INC-0431. The gap was about 4,000 messages. Counting accepted mail alone would have missed it."
+    },
+    {
+     "author": "Samir Haddou",
+     "created": "2026-11-23T13:06:00Z",
+     "body": "Please check for duplicates as well. A matching total could hide a missing parcel notice."
+    },
+    {
+     "author": "Kwame Asante",
+     "created": "2026-11-26T15:43:00Z",
+     "body": "Compared message IDs with the delivery receipts in PLAT-612. No gaps or duplicate IDs in the test run."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "PLAT-612",
+     "summary": "Protect pending shipping notices during relay maintenance"
+    }
+   ],
    "scenario": "S03"
   },
   {
@@ -134,13 +217,39 @@
    "components": [
     "regional-cache"
    ],
-   "labels": [],
-   "reporter": null,
-   "assignee": null,
+   "labels": [
+    "cache",
+    "memory",
+    "evening-peak"
+   ],
+   "reporter": "Samir Haddou",
+   "assignee": "Odile Marchetti",
    "created": "2026-11-20",
    "resolved": "2026-11-25",
-   "comments": [],
-   "links": [],
+   "comments": [
+    {
+     "author": "Odile Marchetti",
+     "created": "2026-11-23T09:38:00Z",
+     "body": "The memory chart peaks with the evening orders. I saved the hit rate for the same interval so we can compare like for like."
+    },
+    {
+     "author": "Samir Haddou",
+     "created": "2026-11-23T11:07:00Z",
+     "body": "Keep the quiet nodes out of the average. They hid the pressure on the busy ones last time."
+    },
+    {
+     "author": "Odile Marchetti",
+     "created": "2026-11-24T20:16:00Z",
+     "body": "Added the before and after hit rates by node to PLAT-598. The busy nodes have more free memory and the hit rate held steady."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "PLAT-598",
+     "summary": "Reduce memory pressure on the busiest western cache nodes"
+    }
+   ],
    "scenario": "S04"
   },
   {
@@ -158,13 +267,39 @@
    "components": [
     "orders-api"
    ],
-   "labels": [],
-   "reporter": null,
-   "assignee": null,
+   "labels": [
+    "commerce",
+    "carrier-contracts",
+    "lyon"
+   ],
+   "reporter": "Maren Okafor",
+   "assignee": "Pavel Novotny",
    "created": "2026-11-23",
    "resolved": "2026-12-01",
-   "comments": [],
-   "links": [],
+   "comments": [
+    {
+     "author": "Pavel Novotny",
+     "created": "2026-11-24T10:22:00Z",
+     "body": "The sample has two contracts for the same collection date. I used parcels with matching weights so the contract is the only difference."
+    },
+    {
+     "author": "Maren Okafor",
+     "created": "2026-11-25T15:02:00Z",
+     "body": "Can you include a consignment with more than one parcel? The contract applies to the whole consignment."
+    },
+    {
+     "author": "Pavel Novotny",
+     "created": "2026-11-30T11:36:00Z",
+     "body": "Added it to ORD-1203. Both parcel references appear once and the totals agree with the contract sheet."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "ORD-1203",
+     "summary": "Group outbound parcels by carrier contract at order intake"
+    }
+   ],
    "scenario": "S05"
   },
   {
@@ -182,13 +317,34 @@
    "components": [
     "lille-carrier-link"
    ],
-   "labels": [],
-   "reporter": null,
-   "assignee": null,
+   "labels": [
+    "transport",
+    "lille",
+    "carrier"
+   ],
+   "reporter": "Ines Varga",
+   "assignee": "Lena Hoffmann",
    "created": "2026-11-24",
    "resolved": "2026-11-30",
-   "comments": [],
-   "links": [],
+   "comments": [
+    {
+     "author": "Ines Varga",
+     "created": "2026-11-25T11:28:00Z",
+     "body": "Please check the carrier receipt against the booking reference while the site desk is still on the call."
+    },
+    {
+     "author": "Lena Hoffmann",
+     "created": "2026-11-27T15:12:00Z",
+     "body": "The references match. I updated the runbook myself during the cutover and read it back with the Lille desk."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "LOG-902",
+     "summary": "Connect the Lille booking client to the contracted carrier"
+    }
+   ],
    "scenario": "S06"
   },
   {
@@ -205,13 +361,39 @@
    "components": [
     "payment-gateway"
    ],
-   "labels": [],
-   "reporter": null,
-   "assignee": null,
+   "labels": [
+    "payments",
+    "certificates",
+    "scheduling"
+   ],
+   "reporter": "Nadia Ferreira",
+   "assignee": "Teodor Lindqvist",
    "created": "2026-12-02",
    "resolved": null,
-   "comments": [],
-   "links": [],
+   "comments": [
+    {
+     "author": "Nadia Ferreira",
+     "created": "2026-12-03T09:52:00Z",
+     "body": "I asked the processor if the first January window works for their certificate desk. Still waiting for a date."
+    },
+    {
+     "author": "Teodor Lindqvist",
+     "created": "2026-12-07T14:24:00Z",
+     "body": "Please get the date in writing before we book on-call cover. Their holiday rota is still being drawn up."
+    },
+    {
+     "author": "Joss Whitfield",
+     "created": "2026-12-15T10:09:00Z",
+     "body": "Leaving this on the forward schedule. The processor has not confirmed the slot."
+    }
+   ],
+   "links": [
+    {
+     "type": "relates to",
+     "key": "ORD-1213",
+     "summary": "Arrange a client identity check with the processor certificate desk"
+    }
+   ],
    "scenario": "S07"
   },
   {
@@ -229,13 +411,28 @@
    "components": [
     "inventory-sync"
    ],
-   "labels": [],
-   "reporter": null,
-   "assignee": null,
+   "labels": [
+    "warehouse",
+    "housekeeping"
+   ],
+   "reporter": "Hanna Sorensen",
+   "assignee": "Bruno Castellan",
    "created": "2026-12-03",
    "resolved": "2026-12-03",
-   "comments": [],
-   "links": [],
+   "comments": [
+    {
+     "author": "Hanna Sorensen",
+     "created": "2026-12-03T13:19:00Z",
+     "body": "This came up at the monthly ops review. The desk can now tell the two saved views apart in the tab list."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "LOG-909",
+     "summary": "Make the stock count tab distinguishable from the picking tab"
+    }
+   ],
    "scenario": "S08"
   },
   {
@@ -254,13 +451,38 @@
    "components": [
     "pick-pack"
    ],
-   "labels": [],
-   "reporter": null,
-   "assignee": null,
+   "labels": [
+    "warehouse",
+    "site-acceptance"
+   ],
+   "reporter": "Ines Varga",
+   "assignee": "Bruno Castellan",
    "created": "2026-12-04",
    "resolved": "2026-12-09",
-   "comments": [],
-   "links": [],
+   "comments": [
+    {
+     "author": "Bruno Castellan",
+     "created": "2026-12-07T08:41:00Z",
+     "body": "I split the samples by site. The Lille desk needs the return slip for LOG-915. Nantes has the pallet tags for LOG-916."
+    },
+    {
+     "author": "Bruno Castellan",
+     "created": "2026-12-08T15:27:00Z",
+     "body": "Both desks have checked their samples. I kept the sign-offs separate so each shift can find its own figures."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "LOG-915",
+     "summary": "Match Lille return slips to the warehouse intake sheet"
+    },
+    {
+     "type": "is implemented by",
+     "key": "LOG-916",
+     "summary": "Match Nantes pallet tags to the receiving sheet"
+    }
+   ],
    "scenario": "S09"
   },
   {
@@ -280,13 +502,39 @@
    "components": [
     "settlement-export"
    ],
-   "labels": [],
-   "reporter": null,
-   "assignee": null,
+   "labels": [
+    "finance",
+    "accounting",
+    "controls"
+   ],
+   "reporter": "Clara Benedetti",
+   "assignee": "Rafael Quintero",
    "created": "2026-12-07",
    "resolved": "2026-12-10",
-   "comments": [],
-   "links": [],
+   "comments": [
+    {
+     "author": "Rafael Quintero",
+     "created": "2026-12-08T08:23:00Z",
+     "body": "I have the control totals for the comparison. The working papers will stay with Finance."
+    },
+    {
+     "author": "Clara Benedetti",
+     "created": "2026-12-08T12:31:00Z",
+     "body": "Please include the adjustment entries in the comparison. A net figure alone is not enough."
+    },
+    {
+     "author": "Rafael Quintero",
+     "created": "2026-12-09T09:47:00Z",
+     "body": "Checked the adjustments separately. The totals agree. I left the signed copy with the accounting team."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "FIN-221",
+     "summary": "Check the accounting handover against the signed control totals"
+    }
+   ],
    "scenario": "S10"
   },
   {
@@ -306,13 +554,34 @@
    "components": [
     "dispatch-api"
    ],
-   "labels": [],
-   "reporter": null,
-   "assignee": null,
+   "labels": [
+    "transport",
+    "rehearsal",
+    "carrier-tests"
+   ],
+   "reporter": "Ines Varga",
+   "assignee": "Lena Hoffmann",
    "created": "2026-12-08",
    "resolved": "2026-12-08",
-   "comments": [],
-   "links": [],
+   "comments": [
+    {
+     "author": "Lena Hoffmann",
+     "created": "2026-12-08T10:34:00Z",
+     "body": "The test carrier returned a booking reference for each sample. I put the receipts on LOG-923."
+    },
+    {
+     "author": "Joss Whitfield",
+     "created": "2026-12-08T15:18:00Z",
+     "body": "Keep the live work on the February planning list. The network team still needs to sign off."
+    }
+   ],
+   "links": [
+    {
+     "type": "relates to",
+     "key": "LOG-923",
+     "summary": "Collect carrier acknowledgements for the booking rehearsal"
+    }
+   ],
    "scenario": "S11"
   },
   {
@@ -333,13 +602,39 @@
    "components": [
     "api-gateway"
    ],
-   "labels": [],
-   "reporter": null,
-   "assignee": null,
+   "labels": [
+    "platform",
+    "gateway",
+    "order-reads"
+   ],
+   "reporter": "Samir Haddou",
+   "assignee": "Kwame Asante",
    "created": "2026-12-09",
    "resolved": "2026-12-14",
-   "comments": [],
-   "links": [],
+   "comments": [
+    {
+     "author": "Samir Haddou",
+     "created": "2026-12-10T09:16:00Z",
+     "body": "Please include a missing order in the comparison. A successful response for an existing order only covers half the client behaviour."
+    },
+    {
+     "author": "Kwame Asante",
+     "created": "2026-12-10T16:41:00Z",
+     "body": "Added that case to PLAT-640. The client can still distinguish a missing order from a failed request."
+    },
+    {
+     "author": "Kwame Asante",
+     "created": "2026-12-11T14:52:00Z",
+     "body": "Compared the edge traces with Commerce. The order references match and the error chart is quiet."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "PLAT-640",
+     "summary": "Compare order responses across gateway adapters"
+    }
+   ],
    "scenario": "S12"
   },
   {
@@ -357,13 +652,39 @@
    "components": [
     "checkout-web"
    ],
-   "labels": [],
-   "reporter": null,
-   "assignee": null,
+   "labels": [
+    "commerce",
+    "checkout",
+    "pilot"
+   ],
+   "reporter": "Maren Okafor",
+   "assignee": "Aiko Brandt",
    "created": "2026-12-10",
    "resolved": "2026-12-15",
-   "comments": [],
-   "links": [],
+   "comments": [
+    {
+     "author": "Aiko Brandt",
+     "created": "2026-12-11T10:06:00Z",
+     "body": "I tested a pilot account and an external account in separate browser sessions. The external session still shows a single form."
+    },
+    {
+     "author": "Maren Okafor",
+     "created": "2026-12-11T11:45:00Z",
+     "body": "Please keep the conversion figures for those groups separate. We need the comparison before we discuss a wider release."
+    },
+    {
+     "author": "Aiko Brandt",
+     "created": "2026-12-14T15:23:00Z",
+     "body": "Done. I also checked the back button from the address step. The basket contents survived the round trip."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "ORD-1219",
+     "summary": "Keep the basket intact between address entry and payment"
+    }
+   ],
    "scenario": "S13"
   },
   {
@@ -381,13 +702,34 @@
    "components": [
     "lyon-carrier-link"
    ],
-   "labels": [],
-   "reporter": null,
-   "assignee": null,
+   "labels": [
+    "transport",
+    "lyon",
+    "carrier"
+   ],
+   "reporter": "Ines Varga",
+   "assignee": "Lena Hoffmann",
    "created": "2026-12-11",
    "resolved": "2026-12-16",
-   "comments": [],
-   "links": [],
+   "comments": [
+    {
+     "author": "Ines Varga",
+     "created": "2026-12-14T09:42:00Z",
+     "body": "Can we use the same receipt check as Lille? Please keep Nantes off the sign-off sheet until its contract comes up for renewal."
+    },
+    {
+     "author": "Lena Hoffmann",
+     "created": "2026-12-15T14:08:00Z",
+     "body": "Yes. The Lyon desk matched the booking references to the carrier receipts. I attached the signed sheet to LOG-931."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "LOG-931",
+     "summary": "Connect the Lyon booking client under the new carrier contract"
+    }
+   ],
    "scenario": "S14"
   }
  ],
@@ -399,10 +741,26 @@
    "scenario": "S01",
    "role": "target",
    "restricted": false,
-   "author": null,
-   "created": null,
-   "versions": [],
-   "body": "<p>Service: payment-gateway</p><h2>Normal operations</h2><p>Send card authorization requests to /payments/v1/authorize.</p><h2>Reversal drill</h2><p>Use /payments/v1/authorize only in the isolated reversal drill.</p>",
+   "author": "Nadia Ferreira",
+   "created": "2026-11-02",
+   "versions": [
+    {
+     "date": "2026-11-02",
+     "author": "Nadia Ferreira",
+     "message": "Start the card desk notes"
+    },
+    {
+     "date": "2026-11-06",
+     "author": "Teodor Lindqvist",
+     "message": "Separate issuer replies from transport errors"
+    },
+    {
+     "date": "2026-11-12",
+     "author": "Nadia Ferreira",
+     "message": "Add the processor desk handover fields"
+    }
+   ],
+   "body": "<p>Service: payment-gateway</p><h2>Normal operations</h2><p>Send card authorization requests to /payments/v1/authorize.</p><h2>Reversal drill</h2><p>Use /payments/v1/authorize only in the isolated reversal drill.</p><h2>Reading the error chart</h2><p>Open Card traffic and group replies by issuer. Compare request volume with the same trading period on the previous working day.</p><table><tbody><tr><th>Symptom</th><th>First check</th></tr><tr><td>Declines concentrated at one issuer</td><td>Check the reply codes for that issuer before paging the gateway team.</td></tr><tr><td>No reply from the processor</td><td>Compare connection errors with the wait for the first byte.</td></tr><tr><td>Missing points on the chart</td><td>Check the last collection stamp against the gateway counters.</td></tr></tbody></table><h2>Processor desk handover</h2><ul><li>Give Nadia Ferreira the affected period and a masked transaction reference.</li><li>Include the processor case number if the desk has already taken the call.</li><li>Keep card details and request bodies out of the ticket.</li></ul>",
    "locked": "<p>Service: payment-gateway</p><h2>Normal operations</h2><p>Send card authorization requests to /payments/v1/authorize.</p><h2>Reversal drill</h2><p>Use /payments/v1/authorize only in the isolated reversal drill.</p>"
   },
   {
@@ -412,10 +770,21 @@
    "scenario": "S02",
    "role": "target",
    "restricted": false,
-   "author": null,
-   "created": null,
-   "versions": [],
-   "body": "<p>Service: inventory-sync</p><h2>Normal operations</h2><p>Reconcile at 02:10 UTC.</p><h2>Manual recovery</h2><p>Retain the 02:10 UTC check.</p>",
+   "author": "Bruno Castellan",
+   "created": "2026-11-03",
+   "versions": [
+    {
+     "date": "2026-11-03",
+     "author": "Bruno Castellan",
+     "message": "Add the warehouse count sheet"
+    },
+    {
+     "date": "2026-11-12",
+     "author": "Hanna Sorensen",
+     "message": "List the evidence to pass to the warehouse desk"
+    }
+   ],
+   "body": "<p>Service: inventory-sync</p><h2>Normal operations</h2><p>Reconcile at 02:10 UTC.</p><h2>Manual recovery</h2><p>Retain the 02:10 UTC check.</p><h2>Reading the count sheet</h2><p>Use the shift date printed on the sheet. A count that spans midnight still belongs to the shift that opened it.</p><table><tbody><tr><th>What you see</th><th>What to compare</th></tr><tr><td>An aisle is blank</td><td>Check the aisle reference against the shift roster. A blank is not a zero.</td></tr><tr><td>A tote appears twice</td><td>Compare the scanner references and set both rows aside for the floor lead.</td></tr><tr><td>A total looks high</td><td>Check whether the source quantity is in cases or individual units.</td></tr></tbody></table><h2>Floor queries</h2><p>Send the site, shift date and aisle reference to Bruno Castellan. For a query left open at shift change, include the name of the desk taking it over.</p>",
    "locked": "<p>Service: inventory-sync</p><h2>Normal operations</h2><p>Reconcile at 02:10 UTC.</p><h2>Manual recovery</h2><p>Retain the 02:10 UTC check.</p>"
   },
   {
@@ -425,9 +794,20 @@
    "scenario": "S03",
    "role": "target",
    "restricted": false,
-   "author": null,
-   "created": null,
-   "versions": [],
+   "author": "Kwame Asante",
+   "created": "2026-11-04",
+   "versions": [
+    {
+     "date": "2026-11-04",
+     "author": "Kwame Asante",
+     "message": "Write the relay duty card"
+    },
+    {
+     "date": "2026-11-10",
+     "author": "Samir Haddou",
+     "message": "Put the operator steps in a numbered list"
+    }
+   ],
    "body": "<p>Service: notification-relay</p><h2>Normal recovery</h2><ol><li>Restart the relay immediately.</li><li>Check the queue depth.</li></ol>",
    "locked": "<p>Service: notification-relay</p><h2>Normal recovery</h2><ol><li>Restart the relay immediately.</li><li>Check the queue depth.</li></ol>"
   },
@@ -438,9 +818,20 @@
    "scenario": "S04",
    "role": "target",
    "restricted": false,
-   "author": null,
-   "created": null,
-   "versions": [],
+   "author": "Odile Marchetti",
+   "created": "2026-11-05",
+   "versions": [
+    {
+     "date": "2026-11-05",
+     "author": "Odile Marchetti",
+     "message": "Document the regional cache defaults"
+    },
+    {
+     "date": "2026-11-13",
+     "author": "Kwame Asante",
+     "message": "Make the region labels explicit"
+    }
+   ],
    "body": "<h2>Normal operations</h2><p>Service: regional-cache</p><p>Use the standard profile for eu-west.</p><p>Keep the standard profile for the other regions.</p>",
    "locked": "<h2>Normal operations</h2><p>Service: regional-cache</p><p>Use the standard profile for eu-west.</p><p>Keep the standard profile for the other regions.</p>"
   },
@@ -451,10 +842,21 @@
    "scenario": "S05",
    "role": "catalogue",
    "restricted": false,
-   "author": null,
-   "created": null,
-   "versions": [],
-   "body": "<p>Service: orders-api</p><h2>Downstream consumers</h2><p>For the Lyon parcel handoff, use <a href=\"{{page:s05-guide}}\">Lyon label printing guide</a>.</p>",
+   "author": "Maren Okafor",
+   "created": "2026-11-05",
+   "versions": [
+    {
+     "date": "2026-11-05",
+     "author": "Maren Okafor",
+     "message": "List the teams using order data"
+    },
+    {
+     "date": "2026-11-16",
+     "author": "Pavel Novotny",
+     "message": "Add the fields needed for ownership queries"
+    }
+   ],
+   "body": "<p>Service: orders-api</p><h2>Downstream consumers</h2><p>For the Lyon parcel handoff, use <a href=\"{{page:s05-guide}}\">Lyon label printing guide</a>.</p><h2>Ownership queries</h2><p>Commerce owns the order reference and contract selection. For a disputed allocation, give Pavel Novotny the order reference and the collection date.</p><p>Use the contract code from the booking. The trading name on the invoice can cover several contracts.</p>",
    "locked": "<p>Service: orders-api</p><h2>Downstream consumers</h2><p>For the Lyon parcel handoff, use Lyon label printing guide.</p>"
   },
   {
@@ -464,10 +866,26 @@
    "scenario": "S05",
    "role": "target",
    "restricted": false,
-   "author": null,
-   "created": null,
-   "versions": [],
-   "body": "<h2>Normal operations</h2><p>For the Lyon parcel handoff, record the parcel in the Amber manifest.</p>",
+   "author": "Lena Hoffmann",
+   "created": "2026-11-03",
+   "versions": [
+    {
+     "date": "2026-11-03",
+     "author": "Lena Hoffmann",
+     "message": "Write the bench card for the Lyon team"
+    },
+    {
+     "date": "2026-11-09",
+     "author": "Bruno Castellan",
+     "message": "Add the bench check for withdrawn labels"
+    },
+    {
+     "date": "2026-11-19",
+     "author": "Lena Hoffmann",
+     "message": "Name the contact for duplicate prints"
+    }
+   ],
+   "body": "<h2>Normal operations</h2><p>For the Lyon parcel handoff, record the parcel in the Amber manifest.</p><h2>Rollback</h2><p>For rollback, keep withdrawn labels apart from the labels waiting at the print bench.</p><p>For rollback, give Lena Hoffmann the bench number and the last legible barcode if two labels have printed for one parcel.</p>",
    "locked": "<h2>Normal operations</h2><p>For the Lyon parcel handoff, record the parcel in the Amber manifest.</p>"
   },
   {
@@ -477,9 +895,25 @@
    "scenario": "S06",
    "role": "target",
    "restricted": false,
-   "author": null,
-   "created": null,
-   "versions": [],
+   "author": "Lena Hoffmann",
+   "created": "2026-11-06",
+   "versions": [
+    {
+     "date": "2026-11-06",
+     "author": "Lena Hoffmann",
+     "message": "Start the Lille carrier notes"
+    },
+    {
+     "date": "2026-11-17",
+     "author": "Ines Varga",
+     "message": "Distinguish the two sites on the duty card"
+    },
+    {
+     "date": "2026-11-27",
+     "author": "Lena Hoffmann",
+     "message": "Update the Lille entry during the carrier call"
+    }
+   ],
    "body": "<h2>Normal operations</h2><p>Service: lille-carrier-link</p><p>For the Lille site, use the Kite gateway.</p><p>The Nantes site continues to use Heron.</p>",
    "locked": "<h2>Normal operations</h2><p>Service: lille-carrier-link</p><p>For the Lille site, use the Kite gateway.</p><p>The Nantes site continues to use Heron.</p>"
   },
@@ -490,9 +924,20 @@
    "scenario": "S09",
    "role": "catalogue",
    "restricted": false,
-   "author": null,
-   "created": null,
-   "versions": [],
+   "author": "Bruno Castellan",
+   "created": "2026-11-12",
+   "versions": [
+    {
+     "date": "2026-11-12",
+     "author": "Bruno Castellan",
+     "message": "List readers of the returns feed"
+    },
+    {
+     "date": "2026-11-24",
+     "author": "Ines Varga",
+     "message": "Check the site reference with the returns desk"
+    }
+   ],
    "body": "<p>Service: pick-pack</p><h2>Downstream consumers</h2><p>For the Lille returns handoff, use <a href=\"{{page:s09-guide-returns}}\">Lille returns receipt guide</a>.</p>",
    "locked": "<p>Service: pick-pack</p><h2>Downstream consumers</h2><p>For the Lille returns handoff, use Lille returns receipt guide.</p>"
   },
@@ -503,9 +948,20 @@
    "scenario": "S09",
    "role": "catalogue",
    "restricted": false,
-   "author": null,
-   "created": null,
-   "versions": [],
+   "author": "Bruno Castellan",
+   "created": "2026-11-13",
+   "versions": [
+    {
+     "date": "2026-11-13",
+     "author": "Bruno Castellan",
+     "message": "Add the pallet feed to the warehouse index"
+    },
+    {
+     "date": "2026-11-25",
+     "author": "Lena Hoffmann",
+     "message": "Point the entry at the receiving desk copy"
+    }
+   ],
    "body": "<p>Service: pick-pack</p><h2>Downstream consumers</h2><p>For the Nantes pallet handoff, use <a href=\"{{page:s09-guide-pallets}}\">Nantes pallet receipt guide</a>.</p>",
    "locked": "<p>Service: pick-pack</p><h2>Downstream consumers</h2><p>For the Nantes pallet handoff, use Nantes pallet receipt guide.</p>"
   },
@@ -516,9 +972,20 @@
    "scenario": "S09",
    "role": "target",
    "restricted": false,
-   "author": null,
-   "created": null,
-   "versions": [],
+   "author": "Bruno Castellan",
+   "created": "2026-11-04",
+   "versions": [
+    {
+     "date": "2026-11-04",
+     "author": "Bruno Castellan",
+     "message": "Write the Lille returns desk card"
+    },
+    {
+     "date": "2026-11-20",
+     "author": "Ines Varga",
+     "message": "Use the wording printed on the return slip"
+    }
+   ],
    "body": "<h2>Normal operations</h2><p>For the Lille returns handoff, record the return in the Birch ledger.</p>",
    "locked": "<h2>Normal operations</h2><p>For the Lille returns handoff, record the return in the Birch ledger.</p>"
   },
@@ -529,9 +996,20 @@
    "scenario": "S09",
    "role": "target",
    "restricted": false,
-   "author": null,
-   "created": null,
-   "versions": [],
+   "author": "Lena Hoffmann",
+   "created": "2026-11-09",
+   "versions": [
+    {
+     "date": "2026-11-09",
+     "author": "Lena Hoffmann",
+     "message": "Add the Nantes receiving instructions"
+    },
+    {
+     "date": "2026-11-26",
+     "author": "Lena Hoffmann",
+     "message": "Align the heading with the shift folder"
+    }
+   ],
    "body": "<h2>Normal operations</h2><p>For the Nantes pallet handoff, log the pallet in the Flint register.</p>",
    "locked": "<h2>Normal operations</h2><p>For the Nantes pallet handoff, log the pallet in the Flint register.</p>"
   },
@@ -542,9 +1020,20 @@
    "scenario": "S10",
    "role": "target",
    "restricted": true,
-   "author": null,
-   "created": null,
-   "versions": [],
+   "author": "Rafael Quintero",
+   "created": "2026-11-03",
+   "versions": [
+    {
+     "date": "2026-11-03",
+     "author": "Rafael Quintero",
+     "message": "Add the accounting desk procedure"
+    },
+    {
+     "date": "2026-11-19",
+     "author": "Clara Benedetti",
+     "message": "Check the wording against the finance close sheet"
+    }
+   ],
    "body": "<p>Service: settlement-export</p><h2>Normal operations</h2><p>Send the nightly ledger file to /settlement/v1/ledger-file.</p>",
    "locked": "<p>Service: settlement-export</p><h2>Normal operations</h2><p>Send the nightly ledger file to /settlement/v1/ledger-file.</p>"
   },
@@ -555,10 +1044,21 @@
    "scenario": "S10",
    "role": "context",
    "restricted": false,
-   "author": null,
-   "created": null,
-   "versions": [],
-   "body": "<p>settlement-export belongs to Finance systems. Escalate production changes to the finance on-call lead.</p>",
+   "author": "Clara Benedetti",
+   "created": "2026-11-10",
+   "versions": [
+    {
+     "date": "2026-11-10",
+     "author": "Clara Benedetti",
+     "message": "Publish the Finance systems ownership note"
+    },
+    {
+     "date": "2026-11-27",
+     "author": "Rafael Quintero",
+     "message": "List the information safe to share with the duty desk"
+    }
+   ],
+   "body": "<p>settlement-export belongs to Finance systems. Escalate production changes to the finance on-call lead.</p><h2>Who can answer a query</h2><table><tbody><tr><th>Question</th><th>Contact</th></tr><tr><td>Which business date does a total belong to?</td><td>Rafael Quintero</td></tr><tr><td>Who can sign off an exception?</td><td>Clara Benedetti</td></tr></tbody></table><h2>Information for the duty desk</h2><p>Give the business date and a callback contact. Keep statements, account references and working papers in Finance.</p>",
    "locked": "<p>settlement-export belongs to Finance systems. Escalate production changes to the finance on-call lead.</p>"
   },
   {
@@ -568,9 +1068,20 @@
    "scenario": "S11",
    "role": "target",
    "restricted": false,
-   "author": null,
-   "created": null,
-   "versions": [],
+   "author": "Lena Hoffmann",
+   "created": "2026-11-09",
+   "versions": [
+    {
+     "date": "2026-11-09",
+     "author": "Lena Hoffmann",
+     "message": "Write the booking duty notes"
+    },
+    {
+     "date": "2026-12-07",
+     "author": "Ines Varga",
+     "message": "Separate the rehearsal steps from the live desk instructions"
+    }
+   ],
    "body": "<p>Service: dispatch-api</p><h2>Production</h2><p>Use /dispatch/v2/bookings for live shipment bookings.</p><h2>Staging</h2><p>Use /dispatch/v3/bookings during the rehearsal.</p>",
    "locked": "<p>Service: dispatch-api</p><h2>Production</h2><p>Use /dispatch/v2/bookings for live shipment bookings.</p><h2>Staging</h2><p>Use /dispatch/v3/bookings during the rehearsal.</p>"
   },
@@ -581,10 +1092,21 @@
    "scenario": "S11",
    "role": "decoy",
    "restricted": false,
-   "author": null,
-   "created": null,
-   "versions": [],
-   "body": "<p>Service: dispatch-ui</p><h2>Normal operations</h2><p>Open the dispatcher board from the operations portal.</p>",
+   "author": "Lena Hoffmann",
+   "created": "2026-11-05",
+   "versions": [
+    {
+     "date": "2026-11-05",
+     "author": "Lena Hoffmann",
+     "message": "Add the dispatcher board entry point"
+    },
+    {
+     "date": "2026-11-23",
+     "author": "Ines Varga",
+     "message": "Add checks for missing rows"
+    }
+   ],
+   "body": "<p>Service: dispatch-ui</p><h2>Normal operations</h2><p>Open the dispatcher board from the operations portal.</p><h2>Missing rows</h2><ol><li>Read the site chip above the board. It can retain the site from the previous shift.</li><li>Clear the driver filter and compare the visible row count with the shift sheet.</li><li>If the row is still missing, give Lena Hoffmann the board date and vehicle reference.</li></ol><h2>Shared screens</h2><p>Close the detail drawer before sharing the board. It includes delivery addresses.</p>",
    "locked": "<p>Service: dispatch-ui</p><h2>Normal operations</h2><p>Open the dispatcher board from the operations portal.</p>"
   },
   {
@@ -594,9 +1116,20 @@
    "scenario": "S11",
    "role": "decoy",
    "restricted": false,
-   "author": null,
-   "created": null,
-   "versions": [],
+   "author": "Nadia Ferreira",
+   "created": "2026-11-03",
+   "versions": [
+    {
+     "date": "2026-11-03",
+     "author": "Nadia Ferreira",
+     "message": "Add card test desk instructions"
+    },
+    {
+     "date": "2026-11-12",
+     "author": "Teodor Lindqvist",
+     "message": "Clarify the scope of the test desk copy"
+    }
+   ],
    "body": "<p>Service: payment-gateway</p><h2>Staging</h2><p>Send card authorization requests to /payments/v1/authorize in the staging environment.</p>",
    "locked": "<p>Service: payment-gateway</p><h2>Staging</h2><p>Send card authorization requests to /payments/v1/authorize in the staging environment.</p>"
   },
@@ -607,9 +1140,20 @@
    "scenario": "S11",
    "role": "decoy",
    "restricted": false,
-   "author": null,
-   "created": null,
-   "versions": [],
+   "author": "Teodor Lindqvist",
+   "created": "2026-11-02",
+   "versions": [
+    {
+     "date": "2026-11-02",
+     "author": "Teodor Lindqvist",
+     "message": "File the previous processor agreement notes"
+    },
+    {
+     "date": "2026-11-25",
+     "author": "Nadia Ferreira",
+     "message": "Mark the desk copy as historical"
+    }
+   ],
    "body": "<h2>Historical notes</h2><p>The 2025 processor contract used /payments/v1/authorize before the processor cutover.</p>",
    "locked": "<h2>Historical notes</h2><p>The 2025 processor contract used /payments/v1/authorize before the processor cutover.</p>"
   },
@@ -620,10 +1164,21 @@
    "scenario": "S11",
    "role": "decoy",
    "restricted": false,
-   "author": null,
-   "created": null,
-   "versions": [],
-   "body": "<h2>Timeline</h2><p>On 21 October, requests to /payments/v1/authorize timed out for 14 minutes.</p>",
+   "author": "Nadia Ferreira",
+   "created": "2026-11-02",
+   "versions": [
+    {
+     "date": "2026-11-02",
+     "author": "Nadia Ferreira",
+     "message": "Write up INC-0412 from the incident notes"
+    },
+    {
+     "date": "2026-11-05",
+     "author": "Teodor Lindqvist",
+     "message": "Add the chart review and action owners"
+    }
+   ],
+   "body": "<h2>Summary</h2><p>Some card checks timed out while the processor was accepting connections. The desk initially treated the failures as refusals by the issuing banks.</p><h2>Impact</h2><p>Customers reached the payment step but did not get a decision on screen. Support could not tell them whether the processor had replied.</p><h2>Timeline</h2><p>On 21 October, requests to /payments/v1/authorize timed out for 14 minutes.</p><h2>Root cause</h2><p>The processor took too long to return a decision on the affected requests. The desk chart grouped missing replies with declines, which delayed the call to the processor.</p><p>The trace samples show where the wait occurred. They do not explain why the processor was slow.</p><h2>Actions</h2><ul><li>Nadia Ferreira will split the chart by reply type in ORD-1182.</li><li>Teodor Lindqvist will check the revised chart against the incident sample before closing ORD-1182.</li></ul>",
    "locked": "<h2>Timeline</h2><p>On 21 October, requests to /payments/v1/authorize timed out for 14 minutes.</p>"
   },
   {
@@ -633,10 +1188,36 @@
    "scenario": "S12",
    "role": "target",
    "restricted": false,
-   "author": null,
-   "created": null,
-   "versions": [],
-   "body": "<p>Service: api-gateway</p><h2>Normal operations</h2><p>Route order lookups to /v1/orders/lookup.</p><h2>Reversal drill</h2><p>Use /v1/orders/lookup only in the isolated reversal drill.</p>",
+   "author": "Kwame Asante",
+   "created": "2026-11-02",
+   "versions": [
+    {
+     "date": "2026-11-02",
+     "author": "Kwame Asante",
+     "message": "Write the gateway duty card"
+    },
+    {
+     "date": "2026-11-09",
+     "author": "Samir Haddou",
+     "message": "Add regional comparisons to alert triage"
+    },
+    {
+     "date": "2026-11-18",
+     "author": "Kwame Asante",
+     "message": "Document trace sampling and masking"
+    },
+    {
+     "date": "2026-11-26",
+     "author": "Pavel Novotny",
+     "message": "Add the application timing checks"
+    },
+    {
+     "date": "2026-12-04",
+     "author": "Hanna Sorensen",
+     "message": "Check escalation contacts and shift handover"
+    }
+   ],
+   "body": "<h2>First checks</h2><p>Use this card when customers report a blank order view or the public gateway raises an alert.</p><ol><li>Ask for the affected region and a request reference. Do not ask for a customer name.</li><li>Open the edge traffic chart for api.tarnley.example.</li><li>Compare the first failed request with the last useful response from the same region.</li><li>Check the change calendar for work that overlaps the first failure.</li></ol><p>If the desk has only a screenshot, use the reference in the footer. Crop out addresses before attaching it.</p><h2>Alert triage</h2><p>Start with the alert that fired first. Several panels can report the same failed request.</p><table><tbody><tr><th>Alert</th><th>First comparison</th><th>Evidence to keep</th></tr><tr><td>Edge errors</td><td>Compare gateway errors with replies received from the application.</td><td>A request ID from each side of the first spike.</td></tr><tr><td>Slow responses</td><td>Compare time waiting for a worker with time spent waiting for a reply.</td><td>The slowest span from a completed trace.</td></tr><tr><td>Client disconnects</td><td>Check whether the application finished after the caller left.</td><td>The caller type and the final event in the trace.</td></tr></tbody></table><h2>Dashboards</h2><p>Pin the incident interval before moving between charts. A rolling interval can hide the start of a short burst.</p><ul><li>Split incoming traffic by region and response class.</li><li>Read the request count beside the error percentage. A quiet region can dominate the percentage chart.</li><li>Compare accepted requests with completed requests for the same group of callers.</li></ul><p>In Application timing, use the trace reference to find the matching application span.</p><p>Check the collection stamp before treating an empty graph as zero traffic.</p><p>Service: api-gateway</p><h2>Normal operations</h2><p>Route order lookups to /v1/orders/lookup.</p><h2>Reversal drill</h2><p>Use /v1/orders/lookup only in the isolated reversal drill.</p><h2>Trace samples</h2><p>Keep a successful request beside the failing one. Use the same caller type and region for both.</p><ol><li>Copy the request ID from the edge event.</li><li>Find its first worker span and note how long the request spent waiting for a worker.</li><li>If the application received the request, compare its finish event with the last edge event.</li><li>If the trace ends at the edge, note the last completed span. Leave the cause open.</li><li>Mask customer references before sharing the pair with the duty desk.</li></ol><p>Never paste cookies, credentials or full headers into an incident.</p><h2>Capacity during collection peaks</h2><p>Collection desks often refresh several orders together. A burst of reads can keep workers busy even when the number of open sessions is flat.</p><ul><li>Compare the busiest worker pool with its peers before using the regional average.</li><li>Check whether waiting requests clear between collection waves.</li><li>Look for repeated attempts with the same client reference. Count these separately from new work.</li></ul><h3>Evidence for Platform</h3><ul><li>Save the worker occupancy and waiting request charts over the same interval.</li><li>Include the traffic split by caller so Platform can distinguish demand from repeated attempts.</li></ul><h2>Duty contacts</h2><p>Use the current rota for cover. These contacts own the follow-up work.</p><ul><li>Kwame Asante owns gateway traces and worker capacity.</li><li>Samir Haddou coordinates Platform changes across regions.</li><li>Pavel Novotny checks the order response returned to the gateway.</li><li>Maren Okafor coordinates customer impact with Commerce.</li><li>Hanna Sorensen arranges cover when an incident crosses a shift boundary.</li></ul><p>Name the incident owner in the duty channel so the next desk knows who is taking calls.</p><h2>Escalation</h2><p>Choose the row that matches the last confirmed observation. Give the next team a specific question.</p><table><tbody><tr><th>Observation</th><th>Call</th><th>Question</th></tr><tr><td>Workers stay busy after demand falls</td><td>Platform on-call</td><td>Which pool still has work waiting?</td></tr><tr><td>The application replies but the order view is blank</td><td>Commerce on-call</td><td>Does the response contain the expected order fields?</td></tr><tr><td>Several regions report customer impact</td><td>Operations duty lead</td><td>Who is coordinating the incident and the next desk update?</td></tr></tbody></table><h2>Shift handover</h2><p>Leave a short note that another operator can check without access to your saved filters.</p><ul><li>List the affected regions and caller types.</li><li>Give the first known failure and the last confirmed success in the incident timeline.</li><li>Attach the masked trace pair and the chart interval.</li><li>Note which team has the next action and who will call the desk back.</li></ul><h3>Before standing down</h3><ul><li>Check for fresh successful requests from the affected caller group. A quiet graph alone is inconclusive.</li><li>Ask the reporting desk to confirm that the order view is populated again.</li></ul>",
    "locked": "<p>Service: api-gateway</p><h2>Normal operations</h2><p>Route order lookups to /v1/orders/lookup.</p><h2>Reversal drill</h2><p>Use /v1/orders/lookup only in the isolated reversal drill.</p>"
   },
   {
@@ -646,9 +1227,25 @@
    "scenario": "S13",
    "role": "target",
    "restricted": false,
-   "author": null,
-   "created": null,
-   "versions": [],
+   "author": "Aiko Brandt",
+   "created": "2026-11-16",
+   "versions": [
+    {
+     "date": "2026-11-16",
+     "author": "Aiko Brandt",
+     "message": "Write the checkout duty notes"
+    },
+    {
+     "date": "2026-11-26",
+     "author": "Maren Okafor",
+     "message": "Separate the audience entries for support"
+    },
+    {
+     "date": "2026-12-03",
+     "author": "Aiko Brandt",
+     "message": "Check the audience names against the test accounts"
+    }
+   ],
    "body": "<h2>Normal operations</h2><p>Service: checkout-web</p><p>Keep split_checkout disabled for the pilot group.</p><p>Keep split_checkout disabled for external accounts.</p>",
    "locked": "<h2>Normal operations</h2><p>Service: checkout-web</p><p>Keep split_checkout disabled for the pilot group.</p><p>Keep split_checkout disabled for external accounts.</p>"
   },
@@ -659,9 +1256,20 @@
    "scenario": "S14",
    "role": "target",
    "restricted": false,
-   "author": null,
-   "created": null,
-   "versions": [],
+   "author": "Lena Hoffmann",
+   "created": "2026-11-10",
+   "versions": [
+    {
+     "date": "2026-11-10",
+     "author": "Lena Hoffmann",
+     "message": "Write the Lyon carrier desk card"
+    },
+    {
+     "date": "2026-11-23",
+     "author": "Ines Varga",
+     "message": "Distinguish local instructions from the Nantes entry"
+    }
+   ],
    "body": "<h2>Normal operations</h2><p>Service: lyon-carrier-link</p><p>For the Lyon site, use the Heron gateway.</p><p>The Nantes site continues to use Heron.</p>",
    "locked": "<h2>Normal operations</h2><p>Service: lyon-carrier-link</p><p>For the Lyon site, use the Heron gateway.</p><p>The Nantes site continues to use Heron.</p>"
   }
