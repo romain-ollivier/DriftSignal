@@ -3,7 +3,7 @@
 DriftSignal is a single Forge app with three entry points:
 
 - a Jira issue panel (React Custom UI);
-- a Confluence global page that points users back to Jira;
+- a Confluence byline item that shows readers whether the page was verified;
 - a Rovo agent with two actions.
 
 All backend code runs in one Node.js 22 Forge function. Each Jira or Confluence read uses `api.asUser()`, so the app never sees more than the person using it.
@@ -117,16 +117,17 @@ The agent never writes to Jira or Confluence.
 | `review:v1:` | Saved draft for one actor and source version | 24 hours |
 | `review:alignment:v1:` | Keep confirmation | Kept |
 | `review:resolution:v1:`, `review:publication-index:v1:` | Verified publication records | Kept |
+| `review:page:v1:<pageId>` | Latest verified version of a page, its Jira issue and date, shown in the Confluence byline | Kept, replaced by newer versions |
 | `driftsignal:model-cache:v1:` | Cached model response per user and request | 7 days |
 | `driftsignal:model-calls:` | Daily call counter | 2 days |
 
-Record keys are digests of the installation, actor and source, so one user's records are invisible to another.
+Review record keys are digests of the installation, actor and source, so one user's records are invisible to another. The page record is the exception by design: any reader of the page sees that it was verified, and sees the Jira issue key only if they can open that issue.
 
 ## 6. Custom UI
 
-`static/app/src` is a React app built with Vite.
+`static/app/src` is a React app built with Vite. It uses Atlassian design tokens, so it follows the Jira theme, light or dark, and the panel resizes to its content.
 
-- `ChangeReview.jsx` drives the main flow.
-- `GuideReviewCard.jsx` shows one guide with its decision, evidence and actions.
-- `DocumentationImpact.jsx` renders the impact summary.
-- `InvestigationPanel.jsx` keeps the full investigation report and the Rovo controls under *Investigation tools*.
+- `RunbookReview.jsx` starts the check on request, then shows the summary of runbook statuses and one card per runbook.
+- `RunbookCard.jsx` runs the review of one runbook. It shows the loop progress (Detected, Proposed, Approved, Published, Verified), the word-level diff, the protected instructions, the evidence and the one action that comes next.
+- `rovo-draft.js` opens the DriftSignal Review agent and receives its draft through the realtime channel.
+- `word-diff.mjs` marks the words that change between the current and the proposed instruction.

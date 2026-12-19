@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { createTenant, origin } from './tenant.mjs';
 
+// Read before the tenant clears DriftSignal variables.
+const shots = process.env.DRIFTSIGNAL_SCREENSHOTS;
 const ui = fileURLToPath(new URL('../../static/app/', import.meta.url));
 const { build } = createRequire(join(ui, 'package.json'))('vite');
 
@@ -31,7 +33,7 @@ export async function exerciseAiLoop(t, caseName) {
   const browserErrors = [];
   const openedSources = [];
   async function openPanel(actor) {
-    const context = await browser.newContext();
+    const context = await browser.newContext({ viewport: { width: 580, height: 900 } });
     const tab = await context.newPage();
     tab.setDefaultTimeout(5000);
     tab.on('pageerror', err => browserErrors.push(err.message));
@@ -51,176 +53,182 @@ export async function exerciseAiLoop(t, caseName) {
   }
 
   const a = await openPanel('A');
-  const button = (tab, name) => tab.getByRole('button', { name, exact: true });
-  const tools = tab => tab.locator('.reviewTools');
-  async function start(tab) {
-    if ((await tools(tab).getAttribute('open')) === null) await tools(tab).getByText('Investigation tools', { exact: true }).click();
-    await button(tab, 'Start investigation →').click();
+  // With DRIFTSIGNAL_SCREENSHOTS set, each visited state is captured for design review.
+  if (shots) await mkdir(shots, { recursive: true });
+  const shot = async (tab, name) => {
+    if (shots) await tab.screenshot({ path: join(shots, caseName + '-' + name + '.png'), fullPage: true });
+  };
+  const panel = tab => tab.getByRole('region', { name: 'Runbook review' });
+  const button = (scope, name) => scope.getByRole('button', { name, exact: true });
+  const see = (scope, value) => scope.getByText(value, { exact: true }).first().waitFor();
+  const card = (tab, name = title) => panel(tab).getByRole('article', { name, exact: true });
+  async function check(tab) {
+    await tab.getByRole('button', { name: /^(Check runbooks|Run again)$/ }).first().click();
   }
-  const text = (tab, value) => tab.getByText(value, { exact: true }).filter({ visible: true }).first().waitFor();
-  const doc = tab => tab.locator('.investigationDoc').filter({ has: tab.getByText(title, { exact: true }) });
-  const impact = tab => tab.getByRole('region', { name: 'Documentation impact' });
-  const inspect = tab => doc(tab).getByRole('button', { name: 'Inspect passages' }).click();
+
+  // Nothing runs until the user asks, and no developer tools remain in the panel.
+  await button(a, 'Check runbooks').waitFor();
+  await shot(a, '01-start');
+  assert.equal(tenant.searches.length, 0);
+  assert.equal(await a.getByText('Investigation tools').count(), 0);
   if (viaCatalogue) {
     // A second readable catalogue copy that links another guide must surface the conflict.
     tenant.setSecondCatalogue(true);
-    await start(a);
-    await a.getByText('The catalogue links leave the applicable guide unclear.', { exact: false }).waitFor();
-    assert.equal(await doc(a).count(), 0);
+    await check(a);
+    await see(panel(a), 'The service catalogues disagree');
+    await shot(a, '02-catalogues-disagree');
+    assert.equal(await card(a).count(), 0);
     tenant.setSecondCatalogue(false);
+    await a.reload();
   }
-  await a.reload();
-  const review = a.getByRole('region', { name: 'Documentation review' });
-  const accept = () => review.getByRole('button', { name: 'Accept change', exact: true });
-  await accept().waitFor();
-  assert.equal(await tools(a).getAttribute('open'), null);
-  for (const wording of [scenario.before, after]) await review.getByText(wording, { exact: true }).waitFor();
-  assert.equal(await review.getByText(preserved, { exact: true }).isVisible(), false);
-  assert.equal(await review.getByRole('spinbutton').isVisible(), false);
-  const legacyControls = a.getByRole('button', { name: /Scan documentation|Run B0|Run B1/ });
-  assert.equal(await legacyControls.count(), 0);
-  await accept().click();
-  const dialog = a.getByRole('dialog', { name: 'Confirm documentation update' });
-  await dialog.waitFor();
-  assert.equal(tenant.records.size, 0);
-  await dialog.getByRole('button', { name: 'Back', exact: true }).click();
-  await dialog.waitFor({ state: 'hidden' });
-  assert.equal(tenant.records.size, 0);
-  await start(a);
-  await inspect(a);
+
+  // The model first abstains: the card asks a question instead of guessing.
+  tenant.setDecision('abstain');
+  await check(a);
+  await see(card(a), 'Needs evidence');
+  await see(card(a), 'DriftSignal won’t guess');
+  await card(a).getByText('Which exact published instruction should change', { exact: false }).waitFor();
+  assert.equal(await button(card(a), 'Approve change').count(), 0);
+  await shot(a, '03-needs-evidence');
   assert.ok(tenant.searches.includes('type=page AND text ~ "' + alias + '"'));
-  await a.getByText('Search and reads use your Atlassian permissions.', { exact: false }).waitFor();
+  assert.equal((await tenant.byline('A', '52')).title, 'DriftSignal');
+
+  // An explicit retry asks the model again and gets a supported correction.
+  tenant.setDecision('replace');
+  await button(card(a), 'Suggest again').click();
+  await button(card(a), 'Approve change').waitFor();
+  await see(card(a), 'Needs update');
+  for (const wording of [scenario.before, after, preserved]) await see(card(a), wording);
+  await see(card(a), 'Protected');
+  await see(card(a), 'Why');
+  if (viaCatalogue) await see(card(a), 'Catalogue');
+  assert.equal(await a.getByRole('spinbutton').count(), 0);
+  await shot(a, '04-needs-update');
+
+  // Cancelling the approval records nothing.
+  await button(card(a), 'Approve change').click();
+  const approve = a.getByRole('dialog', { name: 'Approve this change?' });
+  await approve.waitFor();
+  await shot(a, '05-approve-dialog');
+  assert.equal(tenant.records.size, 0);
+  await button(approve, 'Cancel').click();
+  await approve.waitFor({ state: 'hidden' });
+  assert.equal(tenant.records.size, 0);
 
   // The same Jira change under B's permissions cannot disclose the unread guide.
   const b = await openPanel('B');
-  await start(b);
-  await b.getByText('Search and reads use your Atlassian permissions.', { exact: false }).waitFor();
-  assert.equal(await doc(b).count(), 0);
-  await impact(b).getByText('Request evidence', { exact: true }).waitFor();
+  await check(b);
+  await button(b, 'Run again').waitFor();
+  assert.equal(await card(b).count(), 0);
   assert.equal(await b.getByText(preserved, { exact: true }).count(), 0);
+  assert.equal(await b.getByText(title, { exact: true }).count(), 0);
+  await shot(b, '06-restricted-account');
 
-  const suggest = () => button(a, 'Suggest a correction with AI').click();
-  const save = () => button(a, 'Confirm and save this draft');
-  tenant.setDecision('abstain');
-  await suggest();
-  await a.getByText('Which exact published instruction should change', { exact: false }).waitFor();
-  assert.equal(await save().count(), 0);
-  await impact(a).getByText('Request evidence', { exact: true }).waitFor();
-  tenant.setDecision('replace');
-
-  // Exercise the alternative agent channel up to review and cancellation.
-  await button(a, 'Review with Rovo').click();
-  await save().waitFor();
-  await button(a, 'Cancel Rovo review').click();
+  // Rovo drafts the same correction and returns it to the card for approval.
+  await button(card(a), 'Draft with Rovo').click();
+  await see(card(a), 'Rovo drafted this change. Review it before you approve.');
+  await button(card(a), 'Approve change').waitFor();
   assert.equal(tenant.records.size, 0);
 
-  await suggest();
-  await save().waitFor();
-  const card = impact(a);
-  await card.getByText('Correct instruction', { exact: true }).waitFor();
-  for (const quote of [scenario.before, after, preserved]) {
-    await card.getByText(quote, { exact: true }).waitFor();
-  }
-  assert.match(await card.innerText(), /v1/);
-  if (viaCatalogue) assert.match(await card.innerText(), /Catalogue evidence/);
-  assert.equal(tenant.records.size, 0);
-  await tools(a).getByText('Investigation tools', { exact: true }).click();
-  await accept().click();
-  await dialog.getByRole('button', { name: 'Confirm and save', exact: true }).click();
-  await review.getByRole('heading', { name: 'Update approved' }).waitFor();
-  await review.getByRole('button', { name: 'Verify publication', exact: true }).waitFor();
-  assert.equal(await review.getByRole('spinbutton').count(), 0);
+  await button(card(a), 'Approve change').click();
+  await button(approve, 'Approve').click();
+  await approve.waitFor({ state: 'hidden' });
+  await see(card(a), 'Ready to publish');
+  await button(card(a), 'Verify publication').waitFor();
+  await shot(a, '07-ready-to-publish');
   assert.equal(tenant.records.size, 1);
 
+  // A new check finds the saved approval.
   await a.reload();
-  await review.getByRole('heading', { name: 'Update approved' }).waitFor();
-  await start(a);
-  await inspect(a);
-  await button(a, 'Load saved draft').click();
-  await text(a, 'Saved draft loaded.');
-  await card.getByText('Approved wording', { exact: true }).waitFor();
-  await card.getByText(preserved, { exact: true }).waitFor();
-  const reviewedText = await doc(a).locator('blockquote').filter({ hasText: after }).last().innerText();
-  assert.equal(reviewedText, after);
-  const verify = () => button(a, 'Verify published page').click();
-  const confirm = () => button(a, 'Confirm verified correction');
+  await check(a);
+  await see(card(a), 'Ready to publish');
+  await see(card(a), after);
+  await see(card(a), preserved);
+  const verify = () => button(card(a), 'Verify publication').or(button(card(a), 'Check again')).first().click();
+  const confirm = () => button(card(a), 'Confirm published update');
   await verify();
-  await text(a, 'Publish a newer version in Confluence, then check again.');
+  await see(card(a), 'No newer version yet. Publish the change in Confluence, then verify again.');
   assert.equal(await confirm().count(), 0);
-  await doc(a).getByRole('button', { name: 'Open in Confluence ↗' }).click();
+  await button(card(a), 'Edit in Confluence').click();
   assert.deepEqual(openedSources, [{ actor: 'A', url: origin + '/wiki/pages/viewpage.action?pageId=52' }]);
-  tenant.publish(reviewedText, false);
+
+  // A publication that drops the protected instruction is refused.
+  tenant.publish(after, false);
   await verify();
-  await text(a, 'The publication needs further review.');
+  await see(card(a), 'Check failed');
+  await see(card(a), 'The published page needs a closer look before it can be confirmed.');
+  await shot(a, '08-check-failed');
   assert.equal(await confirm().count(), 0);
-  tenant.publish(reviewedText, true);
+  tenant.publish(after, true);
   await verify();
   await confirm().waitFor();
-  await text(a, preserved);
+  await shot(a, '09-ready-to-confirm');
   assert.equal(tenant.records.size, 1);
   await confirm().click();
-  await text(a, 'Your account confirmed the published correction.');
-  await card.getByText('Keep verified correction', { exact: true }).waitFor();
+  await see(card(a), 'Published update verified.');
+  await see(card(a), 'Verified');
+  // Confluence readers see the verification in the page byline.
+  assert.equal((await tenant.byline('A', '52')).title, 'Verified · ' + scenario.key);
+  await shot(a, '10-verified');
   assert.equal(tenant.records.size, 3);
 
   await a.reload();
-  await review.getByText('Published update verified.', { exact: true }).waitFor();
-  await review.getByText('Reviewed v1 · Published v3', { exact: true }).waitFor();
-  await start(a);
-  await inspect(a);
-  await doc(a).getByText('Recover a previously approved draft', { exact: true }).click();
-  await tools(a).getByRole('spinbutton').fill('1');
-  await verify();
-  await text(a, 'Your account confirmed the published correction.');
-  assert.equal(await confirm().count(), 0);
+  await check(a);
+  await see(card(a), 'Published update verified.');
+  assert.match(await card(a).innerText(), /Verified on version 3, approved on version 1/);
   assert.ok(tenant.models.includes('propose_discovery') && tenant.models.includes('review_instruction'));
+  let records = 3;
   if (viaCatalogue) {
-    const alignment = () => button(a, 'Check current alignment').click();
-    await alignment();
-    await card.getByText('Keep instruction', { exact: true }).waitFor();
-    await card.getByText(after, { exact: true }).waitFor();
-    await card.getByText(preserved, { exact: true }).waitFor();
-    assert.equal(await save().count(), 0);
-    assert.equal(tenant.records.size, 3);
-    await tools(a).getByRole('button', { name: 'Confirm keep instruction', exact: true }).click();
-    await text(a, 'Your account confirmed the current instruction for this version.');
-    assert.equal(tenant.records.size, 4);
+    // Without the publication index, the next check finds the instruction already up to date.
+    for (const key of [...tenant.records.keys()]) if (key.startsWith('review:publication-index:')) tenant.records.delete(key);
+    records = tenant.records.size;
     await a.reload();
-    await start(a);
-    await inspect(a);
-    await alignment();
-    await text(a, 'Your account confirmed the current instruction for this version.');
-    assert.equal(await button(a, 'Confirm keep instruction').count(), 0);
-    assert.equal(tenant.records.size, 4);
+    await check(a);
+    await see(card(a), 'Up to date');
+    await see(card(a), after);
+    await shot(a, '11-up-to-date');
+    await button(card(a), 'Confirm up to date').click();
+    await see(card(a), 'You confirmed that this version of the runbook already covers the change.');
+    assert.equal(tenant.records.size, ++records);
+    await a.reload();
+    await check(a);
+    await see(card(a), 'You confirmed that this version of the runbook already covers the change.');
+    assert.equal(await button(card(a), 'Confirm up to date').count(), 0);
+    assert.equal(tenant.records.size, records);
   }
   if (caseName === 'dispatch') {
     tenant.enableSecondGuide();
     await a.reload();
-    const first = review.getByRole('article', { name: title, exact: true });
-    const second = review.getByRole('article', { name: 'Second dispatch guide', exact: true });
-    await first.getByText('Published update verified.', { exact: true }).waitFor();
-    await second.getByRole('button', { name: 'Reject change', exact: true }).click();
-    const reject = a.getByRole('dialog', { name: 'Reject proposed update' });
-    await reject.getByRole('button', { name: 'Confirm rejection', exact: true }).click();
-    await second.getByText('Proposal rejected.', { exact: true }).waitFor();
-    assert.equal(await first.getByText('Published update verified.', { exact: true }).count(), 1);
-    assert.equal(tenant.records.size, 4);
+    await check(a);
+    const second = card(a, 'Second dispatch guide');
+    await see(card(a), 'Published update verified.');
+    await button(second, 'Reject').click();
+    const reject = a.getByRole('dialog', { name: 'Reject this proposal?' });
+    await button(reject, 'Reject').click();
+    await see(second, 'Proposal rejected.');
+    await shot(a, '12-two-runbooks');
+    assert.equal(await card(a).getByText('Published update verified.', { exact: true }).count(), 1);
+    assert.equal(tenant.records.size, ++records);
     const readsBefore = tenant.searches.length;
     const modelsBefore = tenant.models.length;
     const planned = 'Operations in Lyon will use the new route.';
     tenant.setDescription(['Service: dispatch', 'Deployment status: Planned for production', planned]);
     await a.reload();
-    await review.getByRole('heading', { name: 'Deployment confirmation needed', exact: true }).waitFor();
-    await review.getByText(planned, { exact: true }).waitFor();
-    assert.equal(await accept().count(), 0);
+    await check(a);
+    await panel(a).getByRole('heading', { name: 'Deployment confirmation needed', exact: true }).waitFor();
+    await see(panel(a), planned);
+    await shot(a, '13-deployment-unconfirmed');
+    assert.equal(await a.getByRole('button', { name: 'Approve change' }).count(), 0);
     tenant.setDescription(['Service: dispatch', 'Documentation impact: none'], 'Rename the dashboard title');
     await a.reload();
-    await review.getByRole('heading', { name: 'No documentation update indicated', exact: true }).waitFor();
-    await review.getByText('Documentation impact: none', { exact: true }).waitFor();
-    assert.equal(await accept().count(), 0);
+    await check(a);
+    await panel(a).getByRole('heading', { name: 'No documentation update indicated', exact: true }).waitFor();
+    await see(panel(a), 'Documentation impact: none');
+    await shot(a, '14-no-impact');
+    assert.equal(await a.getByRole('button', { name: 'Approve change' }).count(), 0);
     assert.equal(tenant.models.length, modelsBefore);
     assert.equal(tenant.searches.length, readsBefore);
-    assert.equal(tenant.records.size, 4);
+    assert.equal(tenant.records.size, records);
   }
   assert.deepEqual(browserErrors, []);
 }

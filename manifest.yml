@@ -1,19 +1,21 @@
 modules:
   jira:issuePanel:
     - key: driftsignal-jira-panel
-      title: DriftSignal - Documentation Integrity
-      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      title: DriftSignal runbook check
+      icon: resource:icon;driftsignal.svg
       resource: main
       resolver:
         function: resolver
-      viewportSize: large
-  confluence:globalPage:
-    - key: driftsignal-confluence-page
+  confluence:contentBylineItem:
+    - key: driftsignal-byline
       title: DriftSignal
-      route: driftsignal
+      tooltip: Runbook verification by DriftSignal
+      icon: resource:icon;driftsignal.svg
       resource: main
       resolver:
         function: resolver
+      dynamicProperties:
+        function: byline-details
   rovo:agent:
     - key: driftsignal-review
       name: DriftSignal Review
@@ -99,9 +101,13 @@ modules:
       handler: index.reviewEvidence
     - key: review-draft
       handler: index.reviewDraft
+    - key: byline-details
+      handler: index.bylineDetails
 resources:
   - key: main
     path: static/app/dist
+  - key: icon
+    path: static/icon
 app:
   runtime:
     name: nodejs22.x

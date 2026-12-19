@@ -1,41 +1,30 @@
 import React, { useEffect, useState } from 'react';
 import { view } from '@forge/bridge';
-import ChangeReview from './ChangeReview.jsx';
-import InvestigationPanel from './InvestigationPanel.jsx';
+import RunbookReview from './RunbookReview.jsx';
+import PageVerification from './PageVerification.jsx';
 
 export default function App() {
-  const [issueKey, setIssueKey] = useState('');
-  const [security, setSecurity] = useState({ epoch: 0, unverified: false });
+  const [issueKey, setIssueKey] = useState(null);
+  const [onPage, setOnPage] = useState(false);
 
   useEffect(() => {
     let active = true;
+    // Atlassian design tokens follow the product theme, light or dark.
+    view.theme?.enable?.().catch(() => {});
     view.getContext()
       .then(context => {
-        if (active) setIssueKey(context?.extension?.issue?.key ?? '');
+        if (!active) return;
+        setOnPage(Boolean(context?.extension?.content?.id) && !context?.extension?.issue);
+        setIssueKey(context?.extension?.issue?.key ?? '');
       })
-      .catch(() => {});
+      .catch(() => { if (active) setIssueKey(''); });
     return () => { active = false; };
   }, []);
 
-  function invalidateEvidence() {
-    setSecurity(current => current.epoch === security.epoch
-      ? { epoch: current.epoch + 1, unverified: true } : current);
-  }
-
-  function recheckEvidence() {
-    setSecurity(current => ({ ...current, unverified: false }));
-  }
-
-  return <main className="shell">
-    <ChangeReview key={issueKey + ':' + security.epoch} issueKey={issueKey}
-      sourceUnverified={security.unverified} onReviewStart={recheckEvidence}
-      onAccessUnverified={invalidateEvidence} />
-    <details className="reviewTools">
-      <summary>Investigation tools</summary>
-      <InvestigationPanel key={security.epoch} issueKey={issueKey}
-        sourceUnverified={security.unverified}
-        onInvestigationStart={recheckEvidence}
-        onAccessUnverified={invalidateEvidence} />
-    </details>
+  if (issueKey === null) return null;
+  if (onPage) return <main className="panel"><PageVerification /></main>;
+  return <main className="panel">
+    {issueKey ? <RunbookReview issueKey={issueKey} />
+      : <p className="subtle">Open DriftSignal from a Jira issue to check its runbooks.</p>}
   </main>;
 }
