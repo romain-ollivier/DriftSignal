@@ -28,8 +28,10 @@ export default function PageVerification() {
         {'Version ' + view.verifiedVersion + ' was checked against ' + (view.issueKey ?? 'a Jira change') +
           ' on ' + formatDate(view.confirmedAt) + '.'}
       </Message>
-      <p className="subtle">The approved wording is on the page, the previous instruction is gone, and protected
-        instructions were kept.</p>
+      <p className="subtle">{view.current
+        ? 'The approved wording is on the page, the previous instruction is gone, and protected instructions were kept.'
+        : 'In version ' + view.verifiedVersion + ', the approved wording was on the page, the previous instruction was gone, '
+          + 'and protected instructions were kept. Later versions were not checked.'}</p>
       {view.issueKey && <div><button type="button" className="btn" onClick={() => router.navigate('/browse/' + view.issueKey)}>
         Open {view.issueKey}</button></div>}
     </>}
