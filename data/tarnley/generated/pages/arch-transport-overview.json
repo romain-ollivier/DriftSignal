@@ -1,0 +1,21 @@
+{
+  "id": "arch-transport-overview",
+  "space": "ARCH",
+  "parent": "arch-catalogue",
+  "title": "Transport system overview",
+  "author": "Lena Hoffmann",
+  "created": "2026-11-05",
+  "versions": [
+    {
+      "date": "2026-11-05",
+      "author": "Lena Hoffmann",
+      "message": "Map carrier bookings and desk screens"
+    },
+    {
+      "date": "2026-11-24",
+      "author": "Ines Varga",
+      "message": "Add the booking evidence used at each site"
+    }
+  ],
+  "body": "<p>Transport books parcels with carriers at Lyon, Lille and Nantes. The carrier supplies a receipt for the booking. The vehicle board shows work at the bay. A board row alone cannot prove acceptance by the carrier.</p><h2>Evidence by task</h2><table><tbody><tr><th>Task</th><th>Reference to ask for</th><th>Owner</th></tr><tr><td>Trace a booking</td><td>Site and booking reference</td><td>Lena Hoffmann</td></tr><tr><td>Check a print fault</td><td>Bench and last legible barcode</td><td>Lena Hoffmann</td></tr><tr><td>Identify a parcel still at packing</td><td>Parcel and tote references</td><td>Bruno Castellan</td></tr></tbody></table><h2>Site boundaries</h2><p>A vehicle may collect several consignments. Start with the site and collection date before matching any vehicle number to a parcel.</p>"
+}

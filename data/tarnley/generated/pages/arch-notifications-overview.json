@@ -1,0 +1,21 @@
+{
+  "id": "arch-notifications-overview",
+  "space": "ARCH",
+  "parent": "arch-catalogue",
+  "title": "Notifications system overview",
+  "author": "Kwame Asante",
+  "created": "2026-11-05",
+  "versions": [
+    {
+      "date": "2026-11-05",
+      "author": "Kwame Asante",
+      "message": "Draw the boundary between order events and delivery"
+    },
+    {
+      "date": "2026-11-18",
+      "author": "Samir Haddou",
+      "message": "Add the evidence for a disputed delivery"
+    }
+  ],
+  "body": "<p>The relay takes customer notices from a shared queue. Email and SMS have separate delivery receipts. A customer who gives both contact details may have more than one message for the same order.</p><h2>Tracing a notice</h2><ol><li>Ask Commerce which order action should have generated the notice.</li><li>Find the message reference for the requested channel.</li><li>Compare the acceptance entry with the receipt for that reference.</li></ol><h2>Limits of the evidence</h2><p>A receipt tells the desk what the delivery provider accepted. It cannot show whether the customer opened the message. Keep addresses and phone numbers out of the incident notes.</p>"
+}

@@ -1,0 +1,38 @@
+{
+  "key": "LOG-916",
+  "project": "LOG",
+  "type": "Story",
+  "status": "Done",
+  "summary": "Match Nantes pallet tags to the receiving sheet",
+  "reporter": "Bruno Castellan",
+  "assignee": "Lena Hoffmann",
+  "created": "2026-12-03T14:20:00Z",
+  "resolved": "2026-12-08T16:09:00Z",
+  "components": [
+    "pick-pack"
+  ],
+  "labels": [
+    "warehouse",
+    "nantes",
+    "receiving"
+  ],
+  "description": "<p>Nantes checks incoming pallets by tag. Several pallets can be on the same vehicle, so a vehicle reference alone cannot identify a missing receipt.</p><h2>At the bay</h2><ol><li>Take two tags from the same arrival.</li><li>Find each tag on the receiving sheet.</li><li>Give the signed site copy to the warehouse desk.</li></ol>",
+  "comments": [
+    {
+      "author": "Lena Hoffmann",
+      "created": "2026-12-07T09:07:00Z",
+      "body": "I have both tags. The first is easy to miss because it sits under the same vehicle heading."
+    },
+    {
+      "author": "Bruno Castellan",
+      "created": "2026-12-08T15:10:00Z",
+      "body": "Nantes sent the signed sheet back. Both tags are present on separate rows."
+    }
+  ],
+  "links": [
+    {
+      "type": "implements",
+      "key": "CHG-2163"
+    }
+  ]
+}

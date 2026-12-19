@@ -19,9 +19,9 @@ existing project or space without the site owner's approval.
 ## Order
 
 1. Create the projects, spaces, groups and permissions.
-2. Create the Confluence pages, then their versions (below). Pages whose `role` is
-   `target`, `catalogue`, `decoy` or `context` go under a parent page named after the
-   space's purpose; generated pages use their own `parent`.
+2. Create the Confluence pages parents first, then their versions (below). Every page
+   names its `parent`, except the five space home pages, which become each space's
+   homepage.
 3. Replace each `{{page:<id>}}` placeholder with a link to the created page, as a
    Confluence page link, in the same update that creates the final version.
 4. Create the Jira issues, then their comments and links.

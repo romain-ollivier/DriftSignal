@@ -1,0 +1,32 @@
+{
+  "key": "PLAT-605",
+  "project": "PLAT",
+  "type": "Task",
+  "status": "Done",
+  "summary": "Replace duplicate report samples with one small order book",
+  "reporter": "Odile Marchetti",
+  "assignee": "Odile Marchetti",
+  "created": "2026-11-12T10:08:00Z",
+  "resolved": "2026-11-18T11:53:00Z",
+  "components": [
+    "orders-db"
+  ],
+  "labels": [
+    "maintenance",
+    "test-data"
+  ],
+  "description": "<p>The reporting tests each carry a copy of the same example order book. The copies now disagree on cancelled orders. Replace them with a shared set of synthetic rows.</p><p>Include a cancellation and a parcel with a corrected weight. Keep the expected totals beside the data.</p>",
+  "comments": [
+    {
+      "author": "Samir Haddou",
+      "created": "2026-11-12T14:40:00Z",
+      "body": "Can the small sample run on a laptop without a database copy?"
+    },
+    {
+      "author": "Odile Marchetti",
+      "created": "2026-11-17T16:12:00Z",
+      "body": "Yes. The tests build their own tables and remove them afterwards. Both copies are gone."
+    }
+  ],
+  "links": []
+}

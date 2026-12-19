@@ -1,0 +1,32 @@
+{
+  "key": "PLAT-630",
+  "project": "PLAT",
+  "type": "Bug",
+  "status": "Done",
+  "summary": "Remove duplicate contacts from the topic ownership report",
+  "reporter": "Kwame Asante",
+  "assignee": "Samir Haddou",
+  "created": "2026-12-02T10:18:00Z",
+  "resolved": "2026-12-07T11:45:00Z",
+  "components": [
+    "event-bus"
+  ],
+  "labels": [
+    "observability",
+    "maintenance"
+  ],
+  "description": "<p>The topic ownership report lists a team twice when the same team owns the publisher and a reader. The duty desk calls the same person twice.</p><p>Keep both responsibilities on the row but make the call list unique. Include an example with two different owners.</p>",
+  "comments": [
+    {
+      "author": "Samir Haddou",
+      "created": "2026-12-03T11:42:00Z",
+      "body": "The report was building the call list from each column separately. The owner now appears once with both duties."
+    },
+    {
+      "author": "Kwame Asante",
+      "created": "2026-12-07T09:09:00Z",
+      "body": "Checked a shared owner and two separate teams. The call list is right for both."
+    }
+  ],
+  "links": []
+}

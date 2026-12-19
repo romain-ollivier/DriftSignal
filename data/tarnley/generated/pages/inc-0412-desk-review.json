@@ -1,0 +1,21 @@
+{
+  "id": "inc-0412-desk-review",
+  "space": "INC",
+  "parent": "inc-register",
+  "title": "INC-0412 postmortem follow-up on payment desk triage",
+  "author": "Nadia Ferreira",
+  "created": "2026-11-05",
+  "versions": [
+    {
+      "date": "2026-11-05",
+      "author": "Nadia Ferreira",
+      "message": "Review the desk response with Payments"
+    },
+    {
+      "date": "2026-11-09",
+      "author": "Teodor Lindqvist",
+      "message": "Sign off the comparison of the two chart series"
+    }
+  ],
+  "body": "<h2>Summary</h2><p>The original incident report covers the delay at the processor. This review covers the desk decision to treat unanswered card checks as refusals.</p><h2>Impact</h2><p>Support had no bank decision to quote. The desk spent part of the incident checking individual issuers before contacting the processor.</p><h2>Timeline</h2><ul><li>3 November. Teodor Lindqvist opened ORD-1182 with the masked examples.</li><li>4 November. Nadia Ferreira found that both outcomes landed in one chart series.</li><li>6 November. The desk tried the revised chart with the two examples side by side.</li><li>9 November. Payments checked the attempt total against the traces.</li></ul><h2>Root cause</h2><p>The chart counted every attempt without an approval as a refusal. A missing reply therefore looked like an explicit decision. The chart cannot explain why the processor was slow.</p><h2>Actions</h2><ul><li>Nadia Ferreira separated unanswered attempts from bank refusals in ORD-1182.</li><li>Teodor Lindqvist checked that hiding either series left the total intact and closed ORD-1182.</li></ul>"
+}

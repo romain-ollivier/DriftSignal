@@ -1,0 +1,21 @@
+{
+  "id": "team-notes-1217",
+  "space": "TEAM",
+  "parent": "team-meetings",
+  "title": "17 December · Report timing and desk cover",
+  "author": "Joss Whitfield",
+  "created": "2026-12-17",
+  "versions": [
+    {
+      "date": "2026-12-17",
+      "author": "Joss Whitfield",
+      "message": "Keep the sales report decision open"
+    },
+    {
+      "date": "2026-12-18",
+      "author": "Hanna Sorensen",
+      "message": "Record the outstanding late shift question"
+    }
+  ],
+  "body": "<p>Present — Joss Whitfield, Hanna Sorensen and Odile Marchetti.</p><h2>Result from PLAT-646</h2><p>The two reports returned the same figures in both trials. The support copy arrived last when the reports ran in turn.</p><h2>Open question</h2><p>Does the late desk start its callback list before the sales report finishes? The day desk could not answer for them.</p><h2>Decision</h2><p>Joss Whitfield left CHG-2203 on the calendar without giving the go-ahead. Hanna Sorensen is waiting for the late shift to mark the first callback on a blank sheet.</p>"
+}

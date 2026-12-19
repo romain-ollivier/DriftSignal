@@ -1,0 +1,16 @@
+{
+  "id": "team-archive-paper-count",
+  "space": "TEAM",
+  "parent": "team-archive",
+  "title": "Archive · Single-column parcel tally",
+  "author": "Ines Varga",
+  "created": "2026-11-16",
+  "versions": [
+    {
+      "date": "2026-11-16",
+      "author": "Ines Varga",
+      "message": "Retire the first induction tally"
+    }
+  ],
+  "body": "<p>The first practice pack had one box marked Total. A trainee wrote the number of orders in it. The floor lead expected the number of parcels. Both figures looked reasonable on a quiet shift.</p><h2>Reason for retirement</h2><p>A split consignment exposed the ambiguity. The practice pack now shows the order and parcel references side by side. Ask Bruno Castellan for the marked bench copy.</p>"
+}

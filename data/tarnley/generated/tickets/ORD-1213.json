@@ -1,0 +1,43 @@
+{
+  "key": "ORD-1213",
+  "project": "ORD",
+  "type": "Task",
+  "status": "In progress",
+  "summary": "Arrange a client identity check with the processor certificate desk",
+  "reporter": "Nadia Ferreira",
+  "assignee": "Teodor Lindqvist",
+  "created": "2026-12-02T08:39:00Z",
+  "resolved": null,
+  "components": [
+    "payment-gateway"
+  ],
+  "labels": [
+    "payments",
+    "certificates",
+    "supplier"
+  ],
+  "description": "<p>Ask the processor certificate desk for a slot when both teams can check the identity presented by the client. We need written agreement before booking cover.</p><h2>Waiting for</h2><ul><li>A named contact on the processor side.</li><li>A date that both duty teams can cover. Keep private key material out of the ticket.</li></ul>",
+  "comments": [
+    {
+      "author": "Nadia Ferreira",
+      "created": "2026-12-03T09:41:00Z",
+      "body": "Sent the proposed window to the processor desk. They have the reference from our request."
+    },
+    {
+      "author": "Teodor Lindqvist",
+      "created": "2026-12-07T14:10:00Z",
+      "body": "Their holiday rota is still open. I have asked for the appointment in writing."
+    },
+    {
+      "author": "Nadia Ferreira",
+      "created": "2026-12-15T09:30:00Z",
+      "body": "No date yet. I let Joss Whitfield know so the slot stays provisional."
+    }
+  ],
+  "links": [
+    {
+      "type": "relates to",
+      "key": "CHG-2152"
+    }
+  ]
+}

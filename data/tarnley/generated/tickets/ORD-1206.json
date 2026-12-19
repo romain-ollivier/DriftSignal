@@ -1,0 +1,32 @@
+{
+  "key": "ORD-1206",
+  "project": "ORD",
+  "type": "Bug",
+  "status": "Done",
+  "summary": "Town suggestions reopen after a keyboard selection",
+  "reporter": "Pavel Novotny",
+  "assignee": "Aiko Brandt",
+  "created": "2026-11-25T14:51:00Z",
+  "resolved": "2026-12-01T12:09:00Z",
+  "components": [
+    "checkout-web"
+  ],
+  "labels": [
+    "address-book",
+    "keyboard"
+  ],
+  "description": "<p>Select a town suggestion using the keyboard. Press Tab to move to the street field. The cursor returns to the town and the suggestion list opens again.</p><p>Check both an existing address and a new one. The next Tab should move to the street without changing the selected town.</p>",
+  "comments": [
+    {
+      "author": "Aiko Brandt",
+      "created": "2026-11-26T08:45:00Z",
+      "body": "The second focus event comes from the address preview. I can reproduce it without a mouse."
+    },
+    {
+      "author": "Pavel Novotny",
+      "created": "2026-11-30T16:58:00Z",
+      "body": "Both forms advance to the street now. I also checked going back to edit the town."
+    }
+  ],
+  "links": []
+}

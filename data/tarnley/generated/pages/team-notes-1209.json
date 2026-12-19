@@ -1,0 +1,21 @@
+{
+  "id": "team-notes-1209",
+  "space": "TEAM",
+  "parent": "team-meetings",
+  "title": "9 December · Peak collections desk trial",
+  "author": "Lena Hoffmann",
+  "created": "2026-12-09",
+  "versions": [
+    {
+      "date": "2026-12-09",
+      "author": "Lena Hoffmann",
+      "message": "Capture the spare screen walk-through"
+    },
+    {
+      "date": "2026-12-14",
+      "author": "Hanna Sorensen",
+      "message": "Confirm who controls relief access"
+    }
+  ],
+  "body": "<p>Present — Lena Hoffmann, Hanna Sorensen and Ines Varga.</p><h2>At the spare station</h2><p>The far end of the waiting area can see the screen. The relief operator needs vehicle arrivals and bay numbers. Delivery addresses are unnecessary.</p><h2>Actions</h2><ul><li>Lena Hoffmann will check that the relief role cannot move a vehicle in LOG-926.</li><li>Ines Varga will mark a place for the spare station where visitors cannot read the desk notes.</li><li>Hanna Sorensen will ask the shift lead to take responsibility for removing temporary access.</li></ul><h2>14 December</h2><p>The shift lead accepted the handback. CHG-2201 covers the trial on the live desk.</p>"
+}

@@ -1,0 +1,21 @@
+{
+  "id": "arch-home",
+  "space": "ARCH",
+  "parent": null,
+  "title": "Architecture and service ownership",
+  "author": "Samir Haddou",
+  "created": "2026-11-02",
+  "versions": [
+    {
+      "date": "2026-11-02",
+      "author": "Samir Haddou",
+      "message": "Open the engineering directory"
+    },
+    {
+      "date": "2026-11-19",
+      "author": "Maren Okafor",
+      "message": "Add the decision index and examples of ownership questions"
+    }
+  ],
+  "body": "<p>Start with the service catalogue if a desk needs an owner. Start with the decision notes if a team wants to change what two systems exchange.</p><h2>Finding the right team</h2><table><tbody><tr><th>Question</th><th>Read first</th></tr><tr><td>Who has the original order?</td><td>Commerce system overview</td></tr><tr><td>Who can trace a booking after packing?</td><td>Transport system overview</td></tr><tr><td>Who can explain a missing customer message?</td><td>Notifications system overview</td></tr></tbody></table><h2>Decisions on file</h2><ul><li>ADR-01 covers parcel references across desks.</li><li>ADR-02 covers business dates on shift reports.</li></ul><p>Send corrections to the system owner. Include an example with the customer details removed.</p>"
+}

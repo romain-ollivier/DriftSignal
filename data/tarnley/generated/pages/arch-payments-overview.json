@@ -1,0 +1,21 @@
+{
+  "id": "arch-payments-overview",
+  "space": "ARCH",
+  "parent": "arch-catalogue",
+  "title": "Payments system overview",
+  "author": "Teodor Lindqvist",
+  "created": "2026-11-03",
+  "versions": [
+    {
+      "date": "2026-11-03",
+      "author": "Teodor Lindqvist",
+      "message": "Describe the card decision boundary"
+    },
+    {
+      "date": "2026-11-10",
+      "author": "Nadia Ferreira",
+      "message": "Show how to read an incomplete decision"
+    }
+  ],
+  "body": "<p>Payments receives the amount due and an order reference from Commerce. It keeps the processor reference with the attempt so the duty desk can follow a disputed payment.</p><h2>Reading an attempt</h2><ul><li>A bank refusal carries a decision from the issuer.</li><li>An unanswered attempt has no decision to quote. Ask Payments to trace it before advising the customer.</li><li>A collection entry identifies funds taken against an accepted attempt.</li></ul><h2>Desk boundary</h2><p>Nadia Ferreira can compare a masked reference with the reply history. Refer accounting questions to Finance with the business date. Keep card numbers out of both requests.</p>"
+}

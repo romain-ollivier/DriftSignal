@@ -1,0 +1,21 @@
+{
+  "id": "arch-adr-01",
+  "space": "ARCH",
+  "parent": "arch-home",
+  "title": "ADR-01 Keep the parcel reference across desks",
+  "author": "Maren Okafor",
+  "created": "2026-11-09",
+  "versions": [
+    {
+      "date": "2026-11-09",
+      "author": "Maren Okafor",
+      "message": "Propose a common reference for desk queries"
+    },
+    {
+      "date": "2026-11-12",
+      "author": "Ines Varga",
+      "message": "Accept the decision with a split consignment example"
+    }
+  ],
+  "body": "<h2>Context</h2><p>A single order can leave the warehouse in separate parcels. The order number alone has led the desk to read a receipt for the wrong parcel.</p><h2>Decision</h2><p>Keep the parcel reference assigned at order intake on the packing sheet and the transport enquiry. Store the carrier receipt alongside it. Retain the order reference for grouping.</p><h2>Example</h2><p>If one parcel is held and the other has left, the desk should be able to give a separate answer for each without opening the customer address.</p><h2>Trade-off</h2><p>Desk exports need an extra column. Ines Varga accepted the wider sheet after the packing team tried a split consignment.</p>"
+}

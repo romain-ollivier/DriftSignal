@@ -1,0 +1,21 @@
+{
+  "id": "ops-home",
+  "space": "OPS",
+  "parent": null,
+  "title": "Operations duty desk",
+  "author": "Hanna Sorensen",
+  "created": "2026-11-02",
+  "versions": [
+    {
+      "date": "2026-11-02",
+      "author": "Hanna Sorensen",
+      "message": "Set up the duty desk index"
+    },
+    {
+      "date": "2026-11-10",
+      "author": "Joss Whitfield",
+      "message": "Add the decision point for changes in trouble"
+    }
+  ],
+  "body": "<p>Take the open incidents from the outgoing shift first. Read the change calendar before taking any planned work.</p><h2>Desk documents</h2><ul><li>Use the on-call rotation to find the duty lead and relief contact.</li><li>Use the release checklist to collect the evidence for a change.</li><li>Use the rollback policy if the service checks disagree with the expected result.</li></ul><h2>At handover</h2><p>Leave the customer impact, next action and named owner together. A ticket with no owner stays with the outgoing desk until someone accepts it.</p>"
+}

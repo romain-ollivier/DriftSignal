@@ -1,0 +1,38 @@
+{
+  "key": "PLAT-646",
+  "project": "PLAT",
+  "type": "Task",
+  "status": "Done",
+  "summary": "Measure competing report runs on a peak trading day",
+  "reporter": "Samir Haddou",
+  "assignee": "Odile Marchetti",
+  "created": "2026-12-11T14:22:00Z",
+  "resolved": "2026-12-16T17:01:00Z",
+  "components": [
+    "orders-db"
+  ],
+  "labels": [
+    "peak",
+    "load-test",
+    "reporting"
+  ],
+  "description": "<p>Use an anonymised copy of a busy day to compare concurrent and consecutive report runs. Keep other queries out of the sample.</p><h2>Return to the change desk</h2><ul><li>The row count and total value for each report.</li><li>Which report finished first and how long the desk waited for the other one.</li></ul>",
+  "comments": [
+    {
+      "author": "Odile Marchetti",
+      "created": "2026-12-14T11:24:00Z",
+      "body": "The copy is ready. I excluded incomplete orders from both runs using the same sample list."
+    },
+    {
+      "author": "Odile Marchetti",
+      "created": "2026-12-16T16:21:00Z",
+      "body": "Both totals agree across runs. Attached the completion order and wait figures for CHG-2203."
+    }
+  ],
+  "links": [
+    {
+      "type": "relates to",
+      "key": "CHG-2203"
+    }
+  ]
+}

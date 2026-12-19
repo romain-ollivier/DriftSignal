@@ -1,0 +1,21 @@
+{
+  "id": "ops-release-checklist",
+  "space": "OPS",
+  "parent": "ops-home",
+  "title": "Release checklist for the change desk",
+  "author": "Joss Whitfield",
+  "created": "2026-11-03",
+  "versions": [
+    {
+      "date": "2026-11-03",
+      "author": "Joss Whitfield",
+      "message": "Write the change desk checks"
+    },
+    {
+      "date": "2026-11-23",
+      "author": "Hanna Sorensen",
+      "message": "Add an independent reader for the desk evidence"
+    }
+  ],
+  "body": "<h2>Before opening the window</h2><ul><li>Read the approved scope back to the owner. Name the sites and desks involved.</li><li>Confirm that the operator and the person who can call a halt are present.</li><li>Save a masked example of a successful transaction and agree what would count as a failed check.</li><li>Locate the last known good copy and the instructions for returning to it.</li></ul><h2>While work is in progress</h2><ol><li>Write down the first action and who took it.</li><li>Ask the desk to check a fresh example independently.</li><li>Compare the result with the saved example. If they disagree, pause and call the owner.</li></ol><h2>Close the change</h2><p>Attach the comparison and the desk response. Name the next owner for outstanding work. Leave the ticket open if the service outcome is still in doubt.</p>"
+}

@@ -1,0 +1,26 @@
+{
+  "id": "arch-catalogue",
+  "space": "ARCH",
+  "parent": "arch-home",
+  "title": "Service catalogue index",
+  "author": "Samir Haddou",
+  "created": "2026-11-02",
+  "versions": [
+    {
+      "date": "2026-11-02",
+      "author": "Samir Haddou",
+      "message": "List the seven systems and their owners"
+    },
+    {
+      "date": "2026-11-13",
+      "author": "Ines Varga",
+      "message": "Separate floor and transport enquiries"
+    },
+    {
+      "date": "2026-12-07",
+      "author": "Kwame Asante",
+      "message": "Clarify the first contact for missing messages"
+    }
+  ],
+  "body": "<p>Use the last piece of evidence the desk can see. A single order can be on several screens at once.</p><table><tbody><tr><th>System</th><th>Work covered</th><th>First contact</th></tr><tr><td>Commerce</td><td>Checkout, order intake, saved addresses and audience selection</td><td>Maren Okafor</td></tr><tr><td>Payments</td><td>Card decisions and collection of funds</td><td>Teodor Lindqvist</td></tr><tr><td>Finance</td><td>Accounting extracts and close queries</td><td>Clara Benedetti</td></tr><tr><td>Warehouse</td><td>Stock counts, picking and packing</td><td>Bruno Castellan</td></tr><tr><td>Transport</td><td>Carrier bookings, site connections, printed labels and vehicle boards</td><td>Lena Hoffmann</td></tr><tr><td>Notifications</td><td>Customer email and text delivery</td><td>Kwame Asante</td></tr><tr><td>Platform</td><td>Shared messaging, public traffic, data stores and regional reads</td><td>Samir Haddou</td></tr></tbody></table><h2>When two desks are involved</h2><p>The first desk keeps the enquiry until another team accepts it. Give both teams the same masked reference and name the last confirmed step.</p>"
+}

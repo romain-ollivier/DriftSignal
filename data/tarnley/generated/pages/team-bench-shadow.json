@@ -1,0 +1,21 @@
+{
+  "id": "team-bench-shadow",
+  "space": "TEAM",
+  "parent": "team-onboarding",
+  "title": "Shadow a packing bench",
+  "author": "Bruno Castellan",
+  "created": "2026-11-10",
+  "versions": [
+    {
+      "date": "2026-11-10",
+      "author": "Bruno Castellan",
+      "message": "Prepare the bench walk"
+    },
+    {
+      "date": "2026-11-20",
+      "author": "Ines Varga",
+      "message": "Add the second bench read-back"
+    }
+  ],
+  "body": "<h2>Before the walk</h2><p>Find the marked practice tray with the floor lead. Use its sample tote and keep the live scanner with the operator.</p><h2>Ask the operator</h2><ol><li>Which number belongs to the tote and which belongs to the parcel?</li><li>Where would a colleague at the next bench see the reason for a hold?</li><li>Who may release a tote after inspection?</li></ol><h2>Finish</h2><p>Take the sample to the next bench. Ask a colleague to read the reason back. Return the tote and the paper slip to the practice tray together.</p>"
+}

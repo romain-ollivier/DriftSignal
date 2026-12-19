@@ -1,0 +1,47 @@
+{
+  "key": "ORD-1187",
+  "project": "ORD",
+  "type": "Story",
+  "status": "Done",
+  "summary": "Wire card checks into the new processor client",
+  "reporter": "Teodor Lindqvist",
+  "assignee": "Pavel Novotny",
+  "created": "2026-11-09T10:12:00Z",
+  "resolved": "2026-11-23T16:40:00Z",
+  "components": [
+    "payment-gateway",
+    "orders-api"
+  ],
+  "labels": [
+    "payments",
+    "processor"
+  ],
+  "description": "<p>The order desk needs to tell a refusal from an interrupted card check after the client change. Keep the order reference with the processor reply.</p><h2>Acceptance</h2><ol><li>Exercise an approval, a refusal and a missing reply with masked samples.</li><li>Compare the decisions returned to Commerce.</li><li>Leave the error charts with Payments for the change review.</li></ol>",
+  "comments": [
+    {
+      "author": "Pavel Novotny",
+      "created": "2026-11-12T14:50:00Z",
+      "body": "The refusal sample returns the issuer decision. A missing reply leaves the order awaiting a decision."
+    },
+    {
+      "author": "Nadia Ferreira",
+      "created": "2026-11-17T09:33:00Z",
+      "body": "I can use the separate series from ORD-1182 for the window."
+    },
+    {
+      "author": "Nadia Ferreira",
+      "created": "2026-11-23T16:01:00Z",
+      "body": "Attached the charts for both intervals. Issuer declines are hidden in both. The error rate is back in its usual range."
+    }
+  ],
+  "links": [
+    {
+      "type": "implements",
+      "key": "CHG-2104"
+    },
+    {
+      "type": "relates to",
+      "key": "ORD-1182"
+    }
+  ]
+}

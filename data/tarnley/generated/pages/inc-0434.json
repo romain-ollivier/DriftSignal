@@ -1,0 +1,26 @@
+{
+  "id": "inc-0434",
+  "space": "INC",
+  "parent": "inc-register",
+  "title": "INC-0434 postmortem on missing tote damage notes",
+  "author": "Ines Varga",
+  "created": "2026-11-17",
+  "versions": [
+    {
+      "date": "2026-11-17",
+      "author": "Ines Varga",
+      "message": "Collect the floor timeline"
+    },
+    {
+      "date": "2026-11-18",
+      "author": "Bruno Castellan",
+      "message": "Trace the note to the first scanner"
+    },
+    {
+      "date": "2026-11-20",
+      "author": "Ines Varga",
+      "message": "Confirm the cross-bench check"
+    }
+  ],
+  "body": "<h2>Summary</h2><p>The receiving bench could see a hold on a tote but could not read the reason entered at the first bench. The floor lead kept the affected totes aside.</p><h2>Impact</h2><p>Operators inspected the same goods twice while they looked for the original slips. The hold itself remained visible. No held tote was released by the desk.</p><h2>Timeline</h2><ol><li>17 November, 08:35. The receiving bench found the first blank reason.</li><li>17 November, 09:47. Bruno Castellan opened LOG-889 after trying a second scanner.</li><li>18 November. The warehouse team traced the note to the first device.</li><li>20 November. The floor lead checked the held totes against the paper slips.</li></ol><h2>Root cause</h2><p>The scanner kept the explanation locally while the warehouse entry held only the hold marker. Signing out removed the only visible copy of the explanation.</p><h2>Actions</h2><ul><li>Bruno Castellan saved the reason with the tote entry in LOG-889.</li><li>Ines Varga repeated the check across two benches and added the floor sign-off to LOG-889.</li></ul>"
+}

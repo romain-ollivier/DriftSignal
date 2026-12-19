@@ -1,0 +1,21 @@
+{
+  "id": "team-call-exercise",
+  "space": "TEAM",
+  "parent": "team-onboarding",
+  "title": "Practice a support call with missing evidence",
+  "author": "Hanna Sorensen",
+  "created": "2026-12-04",
+  "versions": [
+    {
+      "date": "2026-12-04",
+      "author": "Hanna Sorensen",
+      "message": "Write the caller and operator prompts"
+    },
+    {
+      "date": "2026-12-08",
+      "author": "Kwame Asante",
+      "message": "Add the observer checklist"
+    }
+  ],
+  "body": "<h2>Caller</h2><p>You have an order number and can see a collection date. You expected a text message. You have already checked the phone but cannot tell whether the message left Tarnley.</p><h2>Operator</h2><p>Ask for the expected channel and a masked order reference. Explain what you can check. Agree who will return the call.</p><h2>Observer</h2><ul><li>Did the operator avoid asking for the full phone number?</li><li>Did the note separate what the caller saw from what the desk still needs to verify?</li><li>Could another operator pick up the enquiry without calling back for the same details?</li></ul>"
+}

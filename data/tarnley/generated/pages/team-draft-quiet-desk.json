@@ -1,0 +1,21 @@
+{
+  "id": "team-draft-quiet-desk",
+  "space": "TEAM",
+  "parent": "team-drafts",
+  "title": "Draft · Quiet desk for difficult callbacks",
+  "author": "Hanna Sorensen",
+  "created": "2026-12-02",
+  "versions": [
+    {
+      "date": "2026-12-02",
+      "author": "Hanna Sorensen",
+      "message": "Collect suggestions for private calls"
+    },
+    {
+      "date": "2026-12-11",
+      "author": "Ines Varga",
+      "message": "Add a handback step for the shared handset"
+    }
+  ],
+  "body": "<p>The collection desk can be noisy when drivers arrive together. Try a practice call from the spare room with a colleague covering the desk.</p><h2>What to observe</h2><ul><li>Can the relief operator see that a call is in progress without seeing caller details?</li><li>Can the operator in the spare room reach the floor lead?</li><li>Does the handset return to the desk with the last caller cleared?</li></ul><h2>Feedback</h2><p>Ines Varga will collect the practice slips. Leave customer names and phone numbers off the slips.</p>"
+}

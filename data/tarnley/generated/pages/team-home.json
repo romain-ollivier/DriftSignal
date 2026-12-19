@@ -1,0 +1,21 @@
+{
+  "id": "team-home",
+  "space": "TEAM",
+  "parent": null,
+  "title": "Team notebook",
+  "author": "Hanna Sorensen",
+  "created": "2026-11-02",
+  "versions": [
+    {
+      "date": "2026-11-02",
+      "author": "Hanna Sorensen",
+      "message": "Open the shared notebook"
+    },
+    {
+      "date": "2026-11-27",
+      "author": "Maren Okafor",
+      "message": "Mark working copies and retired notes"
+    }
+  ],
+  "body": "<p>New to the desk? Start with First shifts at Tarnley. Bring the sample sheet to your first handover.</p><h2>Where things go</h2><table><tbody><tr><th>Section</th><th>Use it for</th></tr><tr><td>Meeting notes</td><td>Decisions, owners and the questions left open</td></tr><tr><td>First shifts at Tarnley</td><td>Practice work with a colleague</td></tr><tr><td>Drafts for comment</td><td>Proposals that still need a desk trial</td></tr><tr><td>Archive shelf</td><td>Superseded examples retained for context</td></tr></tbody></table><p>The signed duty instructions live in Operations. If a meeting changes a desk task, name the person who will update the duty copy.</p>"
+}

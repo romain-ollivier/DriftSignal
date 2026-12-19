@@ -1,0 +1,21 @@
+{
+  "id": "team-draft-print",
+  "space": "TEAM",
+  "parent": "team-drafts",
+  "title": "Draft · Printed order list for desk training",
+  "author": "Aiko Brandt",
+  "created": "2026-12-15",
+  "versions": [
+    {
+      "date": "2026-12-15",
+      "author": "Aiko Brandt",
+      "message": "Sketch the second printed sheet"
+    },
+    {
+      "date": "2026-12-17",
+      "author": "Maren Okafor",
+      "message": "Ask for a trial on the shared printer"
+    }
+  ],
+  "body": "<p>ORD-1222 covers the print issue. Use invented references for this trial.</p><h2>Test sheet</h2><ul><li>Include a reference long enough to wrap and a parcel weight with a decimal part.</li><li>Start the next sheet between two orders.</li><li>Hand the second sheet to a colleague without the first. Ask which figure is the weight and which is the price.</li></ul><h2>Still open</h2><p>A long reference can push the weight down a line. Aiko Brandt needs a marked copy from the shared printer before choosing column widths.</p>"
+}

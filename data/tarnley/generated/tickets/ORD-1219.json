@@ -1,0 +1,43 @@
+{
+  "key": "ORD-1219",
+  "project": "ORD",
+  "type": "Story",
+  "status": "Done",
+  "summary": "Keep the basket intact between address entry and payment",
+  "reporter": "Maren Okafor",
+  "assignee": "Aiko Brandt",
+  "created": "2026-12-09T15:46:00Z",
+  "resolved": "2026-12-14T16:48:00Z",
+  "components": [
+    "checkout-web"
+  ],
+  "labels": [
+    "basket",
+    "pilot",
+    "accessibility"
+  ],
+  "description": "<p>A customer may go back to correct a delivery address after reviewing the price. They should find the same parcels and delivery choices when they return to payment.</p><h2>Try both account types</h2><ol><li>Use a basket with parcels of different weights.</li><li>Return to the address form and correct the town.</li><li>Compare the contents and the number of completed orders for each account type.</li></ol>",
+  "comments": [
+    {
+      "author": "Aiko Brandt",
+      "created": "2026-12-11T09:52:00Z",
+      "body": "Ran the sessions in separate browsers. The external account still shows the address and payment fields together."
+    },
+    {
+      "author": "Maren Okafor",
+      "created": "2026-12-11T12:08:00Z",
+      "body": "Keep separate counts for the two groups. We need a clean comparison of completed baskets."
+    },
+    {
+      "author": "Aiko Brandt",
+      "created": "2026-12-14T15:08:00Z",
+      "body": "Back and forward kept both weights and the delivery choice. The corrected town appears on the final screen."
+    }
+  ],
+  "links": [
+    {
+      "type": "implements",
+      "key": "CHG-2190"
+    }
+  ]
+}

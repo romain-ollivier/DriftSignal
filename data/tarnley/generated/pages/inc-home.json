@@ -1,0 +1,21 @@
+{
+  "id": "inc-home",
+  "space": "INC",
+  "parent": null,
+  "title": "Incident desk and reviews",
+  "author": "Hanna Sorensen",
+  "created": "2026-11-02",
+  "versions": [
+    {
+      "date": "2026-11-02",
+      "author": "Hanna Sorensen",
+      "message": "Set up the incident desk"
+    },
+    {
+      "date": "2026-11-18",
+      "author": "Kwame Asante",
+      "message": "Add a check for duplicate incident reports"
+    }
+  ],
+  "body": "<p>Search the register by customer symptom before opening a second incident. A warehouse call and a support call can describe the same fault.</p><h2>First desk note</h2><ul><li>What did the caller try to do?</li><li>What is the last result anyone can confirm?</li><li>Which desk has accepted the next action?</li></ul><h2>After service returns</h2><p>Keep the original timeline. Add later findings to the review and give each follow-up an owner and a ticket. Mark the incident closed separately from the follow-up work.</p>"
+}

@@ -1,0 +1,21 @@
+{
+  "id": "arch-finance-overview",
+  "space": "ARCH",
+  "parent": "arch-catalogue",
+  "title": "Finance system overview",
+  "author": "Clara Benedetti",
+  "created": "2026-11-04",
+  "versions": [
+    {
+      "date": "2026-11-04",
+      "author": "Clara Benedetti",
+      "message": "Describe the accounting boundary for other teams"
+    },
+    {
+      "date": "2026-11-17",
+      "author": "Rafael Quintero",
+      "message": "Add a safe example for desk enquiries"
+    }
+  ],
+  "body": "<p>Finance takes the daily settlement figures from Payments and prepares the accounting copy. The business date belongs to the close being reported. The arrival date can be later.</p><h2>What the duty desk can ask</h2><p>Ask whether the close for a business date has been acknowledged. Give the date, the team waiting for an answer and a callback contact.</p><h2>What stays in Finance</h2><p>Rafael Quintero handles questions about individual entries. Keep the report, signed sheets and account references in the restricted space. Clara Benedetti owns exceptions.</p>"
+}

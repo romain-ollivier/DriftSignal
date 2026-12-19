@@ -1,0 +1,21 @@
+{
+  "id": "team-drafts",
+  "space": "TEAM",
+  "parent": "team-home",
+  "title": "Drafts for comment",
+  "author": "Maren Okafor",
+  "created": "2026-11-09",
+  "versions": [
+    {
+      "date": "2026-11-09",
+      "author": "Maren Okafor",
+      "message": "Open a shelf for desk proposals"
+    },
+    {
+      "date": "2026-12-03",
+      "author": "Joss Whitfield",
+      "message": "Set a handover rule for accepted drafts"
+    }
+  ],
+  "body": "<p>The pages here are working copies. Each author has a question for the next desk trial. Put observations beside the example that prompted them.</p><h2>When a trial ends</h2><p>The desk owner decides whether to adopt the idea. Send the agreed wording to the owner of the duty copy. Move discarded examples to the archive with the reason they were dropped.</p>"
+}

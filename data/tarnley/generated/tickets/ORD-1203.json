@@ -1,0 +1,42 @@
+{
+  "key": "ORD-1203",
+  "project": "ORD",
+  "type": "Story",
+  "status": "Done",
+  "summary": "Group outbound parcels by carrier contract at order intake",
+  "reporter": "Maren Okafor",
+  "assignee": "Pavel Novotny",
+  "created": "2026-11-23T08:43:00Z",
+  "resolved": "2026-11-30T14:34:00Z",
+  "components": [
+    "orders-api"
+  ],
+  "labels": [
+    "commerce",
+    "carrier-contracts"
+  ],
+  "description": "<p>Two contracts can have the same carrier name and collection date. The packing desk needs a separate parcel count for each contract.</p><h2>Test sheet</h2><ul><li>Use parcels of equal weight booked against different contracts.</li><li>Include a consignment with several parcels. Count each parcel once under the contract on the order.</li></ul>",
+  "comments": [
+    {
+      "author": "Pavel Novotny",
+      "created": "2026-11-24T10:08:00Z",
+      "body": "The equal weights exposed the problem. The original grouping put both bookings on the same sheet."
+    },
+    {
+      "author": "Maren Okafor",
+      "created": "2026-11-25T15:11:00Z",
+      "body": "I left a two-parcel consignment in the test set. Check the references as well as the count."
+    },
+    {
+      "author": "Pavel Novotny",
+      "created": "2026-11-30T11:18:00Z",
+      "body": "Both references appear once under the same contract. The other contract has its own total."
+    }
+  ],
+  "links": [
+    {
+      "type": "implements",
+      "key": "CHG-2140"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "key": "LOG-909",
+  "project": "LOG",
+  "type": "Task",
+  "status": "Done",
+  "summary": "Make the stock count tab distinguishable from the picking tab",
+  "reporter": "Hanna Sorensen",
+  "assignee": "Bruno Castellan",
+  "created": "2026-12-01T15:25:00Z",
+  "resolved": "2026-12-03T14:18:00Z",
+  "components": [
+    "inventory-sync"
+  ],
+  "labels": [
+    "warehouse",
+    "usability",
+    "housekeeping"
+  ],
+  "description": "<p>The tab list cuts off the part of the title that tells the picking view from the stock count view. This came up at the monthly ops review.</p><p>Put the distinguishing words first. Check with both saved views open on the desk screen.</p>",
+  "comments": [
+    {
+      "author": "Bruno Castellan",
+      "created": "2026-12-02T13:27:00Z",
+      "body": "The short title fits on the shared screen. I left both tabs open for the desk."
+    },
+    {
+      "author": "Hanna Sorensen",
+      "created": "2026-12-03T13:07:00Z",
+      "body": "I can pick the count view without opening either tab. That covers the request."
+    }
+  ],
+  "links": [
+    {
+      "type": "implements",
+      "key": "CHG-2158"
+    }
+  ]
+}

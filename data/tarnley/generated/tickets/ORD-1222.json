@@ -1,0 +1,32 @@
+{
+  "key": "ORD-1222",
+  "project": "ORD",
+  "type": "Task",
+  "status": "In progress",
+  "summary": "Repeat order list headings on printed sheets",
+  "reporter": "Maren Okafor",
+  "assignee": "Aiko Brandt",
+  "created": "2026-12-15T09:36:00Z",
+  "resolved": null,
+  "components": [
+    "checkout-web"
+  ],
+  "labels": [
+    "print",
+    "support"
+  ],
+  "description": "<p>Support prints the order list for desk training. On the second sheet the price and weight columns have no headings.</p><p>Repeat the column names on each printed sheet. Use fictitious orders with long references and check a page break in the middle of the list.</p>",
+  "comments": [
+    {
+      "author": "Aiko Brandt",
+      "created": "2026-12-16T14:03:00Z",
+      "body": "The heading repeats in print preview. One long reference still pushes the weight onto a separate line."
+    },
+    {
+      "author": "Maren Okafor",
+      "created": "2026-12-18T10:13:00Z",
+      "body": "Leave it open until the desk has tried the shared printer."
+    }
+  ],
+  "links": []
+}

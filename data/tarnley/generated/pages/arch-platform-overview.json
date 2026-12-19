@@ -1,0 +1,21 @@
+{
+  "id": "arch-platform-overview",
+  "space": "ARCH",
+  "parent": "arch-catalogue",
+  "title": "Platform system overview",
+  "author": "Samir Haddou",
+  "created": "2026-11-06",
+  "versions": [
+    {
+      "date": "2026-11-06",
+      "author": "Samir Haddou",
+      "message": "List shared services by failure symptom"
+    },
+    {
+      "date": "2026-12-07",
+      "author": "Odile Marchetti",
+      "message": "Add the reader checks for delayed reports"
+    }
+  ],
+  "body": "<p>Platform owns the public entry point, shared event traffic, the order database and regional read copies. Application teams own the meaning of the records.</p><h2>Choose an owner</h2><table><tbody><tr><th>Symptom</th><th>Evidence</th><th>Contact</th></tr><tr><td>A recent order is absent from a report</td><td>Report date and last entry seen on the reader</td><td>Odile Marchetti</td></tr><tr><td>A publication has no matching receipt</td><td>Publisher and message reference</td><td>Kwame Asante</td></tr><tr><td>Several teams see slow requests</td><td>Affected regions and a masked trace pair</td><td>Samir Haddou</td></tr></tbody></table><h2>Reports</h2><p>A report can finish cleanly on a reader that is behind the writer. Compare the last known order on both sides before asking the desk to run the report again.</p>"
+}

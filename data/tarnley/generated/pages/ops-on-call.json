@@ -1,0 +1,26 @@
+{
+  "id": "ops-on-call",
+  "space": "OPS",
+  "parent": "ops-home",
+  "title": "On-call rotation and relief cover",
+  "author": "Hanna Sorensen",
+  "created": "2026-11-02",
+  "versions": [
+    {
+      "date": "2026-11-02",
+      "author": "Hanna Sorensen",
+      "message": "Publish the November rota"
+    },
+    {
+      "date": "2026-11-26",
+      "author": "Hanna Sorensen",
+      "message": "Add December cover and the relief contact"
+    },
+    {
+      "date": "2026-12-14",
+      "author": "Joss Whitfield",
+      "message": "Confirm cover for the final collection week"
+    }
+  ],
+  "body": "<p>The duty lead coordinates calls and keeps the incident note. The relief contact takes over if the lead is already handling a customer incident. Dates include both end days.</p><table><tbody><tr><th>Cover dates</th><th>Duty lead</th><th>Relief</th></tr><tr><td>2 to 8 November</td><td>Hanna Sorensen</td><td>Kwame Asante</td></tr><tr><td>9 to 15 November</td><td>Kwame Asante</td><td>Nadia Ferreira</td></tr><tr><td>16 to 22 November</td><td>Nadia Ferreira</td><td>Hanna Sorensen</td></tr><tr><td>23 to 29 November</td><td>Hanna Sorensen</td><td>Samir Haddou</td></tr><tr><td>30 November to 6 December</td><td>Kwame Asante</td><td>Hanna Sorensen</td></tr><tr><td>7 to 13 December</td><td>Hanna Sorensen</td><td>Nadia Ferreira</td></tr><tr><td>14 to 18 December</td><td>Nadia Ferreira</td><td>Kwame Asante</td></tr></tbody></table><h2>Swaps</h2><p>Send Hanna Sorensen the cover dates and the accepting colleague. Keep the original name on duty until both people acknowledge the swap.</p>"
+}

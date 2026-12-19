@@ -1,0 +1,21 @@
+{
+  "id": "arch-commerce-overview",
+  "space": "ARCH",
+  "parent": "arch-catalogue",
+  "title": "Commerce system overview",
+  "author": "Maren Okafor",
+  "created": "2026-11-03",
+  "versions": [
+    {
+      "date": "2026-11-03",
+      "author": "Maren Okafor",
+      "message": "Map the order from the web form to fulfilment"
+    },
+    {
+      "date": "2026-11-26",
+      "author": "Pavel Novotny",
+      "message": "Add the reference check for repeated submissions"
+    }
+  ],
+  "body": "<p>Commerce sells parcel delivery. The web form collects addresses, parcel details and delivery choices. The order service keeps the accepted order and its parcel references.</p><h2>What crosses the boundary</h2><table><tbody><tr><th>From</th><th>To</th><th>Evidence</th></tr><tr><td>Customer form</td><td>Order intake</td><td>Basket reference and submitted items</td></tr><tr><td>Order intake</td><td>Payments</td><td>Order reference and amount due</td></tr><tr><td>Order intake</td><td>Warehouse</td><td>Accepted order and parcel references</td></tr></tbody></table><h2>Repeated submissions</h2><p>Two visits to the payment screen need not mean two orders. Ask Pavel Novotny to compare the accepted order references before asking Payments to trace a second charge.</p><p>Aiko Brandt handles form and keyboard faults. Supply the field name and the last action taken.</p>"
+}

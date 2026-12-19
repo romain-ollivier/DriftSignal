@@ -1,0 +1,26 @@
+{
+  "id": "team-onboarding",
+  "space": "TEAM",
+  "parent": "team-home",
+  "title": "First shifts at Tarnley",
+  "author": "Hanna Sorensen",
+  "created": "2026-11-03",
+  "versions": [
+    {
+      "date": "2026-11-03",
+      "author": "Hanna Sorensen",
+      "message": "Set up the induction path"
+    },
+    {
+      "date": "2026-11-12",
+      "author": "Ines Varga",
+      "message": "Add the warehouse shadow shift"
+    },
+    {
+      "date": "2026-12-08",
+      "author": "Kwame Asante",
+      "message": "Add a practice support call"
+    }
+  ],
+  "body": "<p>Meet the person handing over the desk. Ask them to show you an open enquiry and the last answer sent to the caller. Leave the live work with them.</p><h2>Practice pack</h2><ol><li>Check which spaces you can read with your own account.</li><li>Trace a practice parcel from an order sheet to a carrier receipt.</li><li>Shadow a packing bench and follow a held tote.</li><li>Take a mock call and read your note back to a colleague.</li></ol><h2>End of shift</h2><p>Give Hanna Sorensen one example you can now handle and one that still needs a second pair of eyes.</p>"
+}

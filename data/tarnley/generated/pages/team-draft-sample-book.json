@@ -1,0 +1,21 @@
+{
+  "id": "team-draft-sample-book",
+  "space": "TEAM",
+  "parent": "team-drafts",
+  "title": "Draft · Small order book for reporting exercises",
+  "author": "Odile Marchetti",
+  "created": "2026-11-13",
+  "versions": [
+    {
+      "date": "2026-11-13",
+      "author": "Odile Marchetti",
+      "message": "Propose examples for a report comparison"
+    },
+    {
+      "date": "2026-11-19",
+      "author": "Pavel Novotny",
+      "message": "Add an order with two parcels"
+    }
+  ],
+  "body": "<p>These rows are for a paper exercise alongside PLAT-605. They contain no customer details.</p><table><tbody><tr><th>Reference</th><th>What happened</th><th>Expected reading</th></tr><tr><td>EX-61</td><td>Cancelled before collection</td><td>One cancellation and no collected parcel</td></tr><tr><td>EX-62</td><td>Weight corrected at the bench</td><td>One parcel with the corrected weight</td></tr><tr><td>EX-63</td><td>Two parcels on one order</td><td>One order and two parcels</td></tr></tbody></table><h2>Review question</h2><p>Can a new starter explain why the number of orders differs from the number of parcels without reading the report query? Send counterexamples to Odile Marchetti.</p>"
+}

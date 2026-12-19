@@ -1,0 +1,21 @@
+{
+  "id": "arch-adr-02",
+  "space": "ARCH",
+  "parent": "arch-home",
+  "title": "ADR-02 Carry the business date on shift reports",
+  "author": "Odile Marchetti",
+  "created": "2026-11-13",
+  "versions": [
+    {
+      "date": "2026-11-13",
+      "author": "Odile Marchetti",
+      "message": "Document the midnight boundary problem"
+    },
+    {
+      "date": "2026-11-19",
+      "author": "Clara Benedetti",
+      "message": "Agree the treatment of late and corrected reports"
+    }
+  ],
+  "body": "<h2>Context</h2><p>A report prepared after midnight can belong to the shift that started the previous day. Sorting by file arrival moves late items into the wrong comparison.</p><h2>Decision</h2><p>The team that owns the shift supplies the business date. Keep the time of receipt as a separate field. A corrected copy retains the original business date.</p><h2>Rejected option</h2><p>Deriving the date from the file name failed when a desk renamed a copy for a colleague.</p><h2>Consequence</h2><p>If the business date is missing, ask the issuing team. An operator cannot safely infer it from the date shown in a folder.</p>"
+}

@@ -1,0 +1,21 @@
+{
+  "id": "arch-warehouse-overview",
+  "space": "ARCH",
+  "parent": "arch-catalogue",
+  "title": "Warehouse system overview",
+  "author": "Ines Varga",
+  "created": "2026-11-04",
+  "versions": [
+    {
+      "date": "2026-11-04",
+      "author": "Ines Varga",
+      "message": "Map the floor work and inventory inputs"
+    },
+    {
+      "date": "2026-11-20",
+      "author": "Bruno Castellan",
+      "message": "Distinguish a held tote from a missing tote"
+    }
+  ],
+  "body": "<p>Warehouse receives accepted orders and organises picks at two warehouses. A tote groups items at the bench. A parcel identifies what leaves packing. The two references serve different purposes.</p><h2>At the bench</h2><ol><li>Find the pick against the order reference.</li><li>Use the tote reference to check holds, damage and bench transfers.</li><li>Use the parcel reference for the booking request sent to Transport.</li></ol><h2>Floor count</h2><p>The stock team supplies the signed count for the shift. Count sheets describe stock on the floor, including goods held for inspection. A held tote can still be present on the count.</p>"
+}

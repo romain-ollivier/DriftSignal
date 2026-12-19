@@ -267,6 +267,12 @@ def assemble():
             lint.day(f'{where} version {index + 1}', version.get('date'))
         add_page({**item, 'role': 'context', 'restricted': item.get('space') == 'FIN', 'scenario': None}, where)
 
+    # Scenario pages sit under their space's home page when the generated content has one.
+    for page in pages:
+        home = page['space'].lower() + '-home'
+        if page.get('scenario') and not page.get('parent') and home in page_ids:
+            page['parent'] = home
+
     BUILD.mkdir(exist_ok=True)
     corpus = {'revision': 'tarnley-1', 'company': world['company']['name'],
               'accounts': world['accounts'], 'tickets': tickets, 'pages': pages, 'scenarios': scenarios}

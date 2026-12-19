@@ -1,0 +1,26 @@
+{
+  "id": "inc-0431",
+  "space": "INC",
+  "parent": "inc-register",
+  "title": "INC-0431 postmortem on missing shipping emails",
+  "author": "Kwame Asante",
+  "created": "2026-11-16",
+  "versions": [
+    {
+      "date": "2026-11-16",
+      "author": "Kwame Asante",
+      "message": "Open the review with the shipping desk sample"
+    },
+    {
+      "date": "2026-11-20",
+      "author": "Kwame Asante",
+      "message": "Compare accepted messages with delivery receipts"
+    },
+    {
+      "date": "2026-11-26",
+      "author": "Samir Haddou",
+      "message": "Check for missing and repeated messages in the test"
+    }
+  ],
+  "body": "<h2>Summary</h2><p>During a busy trading period the mail relay stopped with shipping notices still waiting to leave. The acceptance chart looked healthy. The receipt list showed a gap.</p><h2>Impact</h2><p>About 4,000 shipping emails failed to reach the delivery provider. Customers could see a parcel on their order but had no email to refer to when calling the desk.</p><h2>Timeline</h2><p>Review dates below refer to the investigation of the retained sample.</p><ol><li>16 November. Kwame Asante opened PLAT-612 and preserved the intake list.</li><li>20 November. The desk matched the list to receipts by message ID and measured the gap.</li><li>23 November. Samir Haddou asked for a separate count of repeated receipts.</li><li>26 November. The test produced a single receipt for each sample ID.</li></ol><h2>Root cause</h2><p>The maintenance check counted notices as soon as the relay accepted them. It gave the operator no way to distinguish work still waiting from work already passed to the provider. The interruption lost the waiting notices.</p><h2>Actions</h2><ul><li>Kwame Asante kept the affected sample and added the receipt comparison to PLAT-612.</li><li>Samir Haddou reviewed the duplicate check in PLAT-612. The test result applies to the sample. It does not show that customers received the original emails.</li></ul>"
+}

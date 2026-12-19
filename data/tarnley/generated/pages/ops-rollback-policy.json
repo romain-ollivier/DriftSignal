@@ -1,0 +1,21 @@
+{
+  "id": "ops-rollback-policy",
+  "space": "OPS",
+  "parent": "ops-home",
+  "title": "Rollback policy for planned work",
+  "author": "Joss Whitfield",
+  "created": "2026-11-04",
+  "versions": [
+    {
+      "date": "2026-11-04",
+      "author": "Joss Whitfield",
+      "message": "Agree who may stop a change"
+    },
+    {
+      "date": "2026-11-10",
+      "author": "Samir Haddou",
+      "message": "Cover work already accepted by another team"
+    }
+  ],
+  "body": "<h2>Who can stop work</h2><p>Any operator can call a pause when the checks fail or the scope is unclear. The change owner decides whether to return to the last known good state. Joss Whitfield coordinates a decision across teams.</p><h2>Before returning to the previous state</h2><ol><li>Stop taking further change steps. Preserve the last successful and first failed examples.</li><li>List work another team has already accepted. Ask that team what would happen if the work arrived twice.</li><li>Follow the approved return plan only when the owner can account for items in flight. Otherwise keep the affected work on hold and open an incident.</li></ol><h2>Evidence for closure</h2><p>Have the receiving desk confirm a fresh example. Record the decision, the operator and any items still held for inspection.</p>"
+}

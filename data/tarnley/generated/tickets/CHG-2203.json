@@ -1,0 +1,38 @@
+{
+  "key": "CHG-2203",
+  "project": "CHG",
+  "type": "Change",
+  "status": "Scheduled",
+  "summary": "Reserve separate runs for the sales extract and the support report",
+  "reporter": "Odile Marchetti",
+  "assignee": "Samir Haddou",
+  "created": "2026-12-15T11:12:00Z",
+  "resolved": null,
+  "components": [
+    "orders-db"
+  ],
+  "labels": [
+    "peak",
+    "capacity",
+    "reporting"
+  ],
+  "description": "<p>The end-of-day sales extract competes with the support desk report on busy days. Trial the reports one after the other on a copy of the busiest trading day.</p><h2>Decision needed</h2><ul><li>Compare completion order and row counts with the existing run.</li><li>Confirm that the desk can wait for the second report.</li><li>Keep the current job sheet if either owner objects.</li></ul>",
+  "comments": [
+    {
+      "author": "Odile Marchetti",
+      "created": "2026-12-16T16:42:00Z",
+      "body": "Both extracts contain the same rows on the copy. The support report finishes last."
+    },
+    {
+      "author": "Hanna Sorensen",
+      "created": "2026-12-17T09:15:00Z",
+      "body": "I still need the late shift to check when they use it. Please hold the calendar entry."
+    }
+  ],
+  "links": [
+    {
+      "type": "relates to",
+      "key": "PLAT-646"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "key": "FIN-221",
+  "project": "FIN",
+  "type": "Task",
+  "status": "Done",
+  "summary": "Check the accounting handover against the signed control totals",
+  "reporter": "Clara Benedetti",
+  "assignee": "Rafael Quintero",
+  "created": "2026-12-07T08:28:00Z",
+  "resolved": "2026-12-09T11:22:00Z",
+  "components": [
+    "settlement-export"
+  ],
+  "labels": [
+    "finance",
+    "control-totals"
+  ],
+  "description": "<p>Compare the accounting copy with the signed close sheet for the same business date. Keep the working papers and the sign-off in Finance.</p><h2>Checks</h2><ul><li>Compare gross debits and credits separately.</li><li>Match adjustments by reference and sign before comparing the net figure.</li><li>Have the reviewer initial the comparison sheet.</li></ul>",
+  "comments": [
+    {
+      "author": "Rafael Quintero",
+      "created": "2026-12-08T08:13:00Z",
+      "body": "I have the signed sheet and the accounting copy. The business dates agree."
+    },
+    {
+      "author": "Clara Benedetti",
+      "created": "2026-12-08T12:39:00Z",
+      "body": "Please show the adjustment lines separately so offsetting entries remain visible."
+    },
+    {
+      "author": "Rafael Quintero",
+      "created": "2026-12-09T09:31:00Z",
+      "body": "Matched the adjustments in both directions. The gross figures and the net agree. Accounting has the signed comparison."
+    }
+  ],
+  "links": [
+    {
+      "type": "implements",
+      "key": "CHG-2170"
+    }
+  ]
+}
