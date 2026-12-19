@@ -370,7 +370,7 @@ scenarios:
         restricted: true
         extras: forbidden
         body: >- # locked
-          <p>Service: settlement-export</p><h2>Open the window</h2><p>Start the production upload via /settlement/v1/ledger-file.</p>
+          <p>Service: settlement-export</p><h2>Normal operations</h2><p>Start the production upload via /settlement/v1/ledger-file.</p>
       - id: s10-overview
         space: ARCH
         title: Finance systems ownership

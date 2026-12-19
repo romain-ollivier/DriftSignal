@@ -545,8 +545,8 @@
    "author": null,
    "created": null,
    "versions": [],
-   "body": "<p>Service: settlement-export</p><h2>Open the window</h2><p>Start the production upload via /settlement/v1/ledger-file.</p>",
-   "locked": "<p>Service: settlement-export</p><h2>Open the window</h2><p>Start the production upload via /settlement/v1/ledger-file.</p>"
+   "body": "<p>Service: settlement-export</p><h2>Normal operations</h2><p>Start the production upload via /settlement/v1/ledger-file.</p>",
+   "locked": "<p>Service: settlement-export</p><h2>Normal operations</h2><p>Start the production upload via /settlement/v1/ledger-file.</p>"
   },
   {
    "id": "s10-overview",
