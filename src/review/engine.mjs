@@ -302,13 +302,15 @@ function regionalCacheProposal(sources) {
   return Object.values(proposal).every(text => Buffer.byteLength(text) <= 700) ? proposal : null;
 }
 
-// Corrections a single Jira declaration fixes by itself. They are tried when the model
-// abstains or its proposal fails, and go through the same checks as a model proposal.
-function sourceRuleProposals(sources) {
+// Corrections a single Jira declaration fixes by itself, checked exactly like a model proposal.
+// The regional cache rule only replaces an abstention. The flag and drain rules also replace a
+// proposal that failed its checks: the model's text never reaches a draft, only the exact rule does.
+function sourceRuleProposals(sources, modelAbstained) {
   const jira = reviewJiraText(sources.issue);
   const { blocks } = readPublishedBlocks(sources.page.body.storage.value, { includeContext: true });
   const fits = proposal => proposal && Object.values(proposal).every(text => Buffer.byteLength(text) <= 700);
-  return [regionalCacheProposal(sources), flagRuleProposal(jira, blocks), procedureRuleProposal(jira, blocks)].filter(fits);
+  return [modelAbstained ? regionalCacheProposal(sources) : null,
+    flagRuleProposal(jira, blocks), procedureRuleProposal(jira, blocks)].filter(fits);
 }
 
 function evaluateDraft(draft, sources) {
@@ -704,7 +706,7 @@ export function createReview({ readSources, readCatalogue, readCatalogueAdf, sto
       const modelAttempt = proposal ? attempt(proposal, false) : { outcome: 'model_abstained', result: fallback };
       if (modelAttempt.ready) return finish(modelAttempt.outcome, modelAttempt.result);
       if (unchangedSources) {
-        for (const rule of sourceRuleProposals(latest)) {
+        for (const rule of sourceRuleProposals(latest, !proposal)) {
           let ruled;
           try {
             ruled = attempt(rule, true);

@@ -1508,9 +1508,11 @@ test('A feature flag replacement preserves other audiences through proposal and 
     { ...proposal, before: retained, after: 'Enable dense_view for external accounts.' },
     { ...proposal, jiraQuote: 'Deployment status: Deployed to production' },
   ]) {
+    // The unsafe text never becomes a draft: the engine falls back to the exact source rule.
     const result = await suggest(f, unsafe);
-    assert.ok(result.question);
-    assert.equal(result.confirmation, undefined);
+    assert.equal(result.question, undefined);
+    assert.equal(result.proposedBy, 'source_rule');
+    assert.deepEqual(result.draft, proposal);
   }
   for (const ambiguous of [
     setup({ description: description + '\nDisable dense_view for the pilot group in production.', pageBody: guide }),
