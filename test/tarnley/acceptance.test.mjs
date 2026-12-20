@@ -205,6 +205,7 @@ for (const scenario of corpus.scenarios) {
         (card.question || card.reason ? ' (' + (card.question ?? card.reason) + ')' : '')).join(', ') || 'no card';
       summary.push(`${scenario.id} ${actor}: ${result.error ?? shown}` +
         (result.report?.ticketDecision ? ` [ticket: ${result.report.ticketDecision.code}]` : '') +
+        (process.env.TARNLEY_DEBUG && result.report ? ' coverage=' + JSON.stringify(result.report.coverage) : '') +
         ` | found: ${(result.found ?? []).join(', ') || 'none'}`);
       assert.equal(result.error, undefined, 'the investigation failed');
       for (const [target, outcome] of Object.entries(expected)) {
