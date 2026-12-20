@@ -39,20 +39,27 @@ function nativeParagraphs(page) {
   if (doc?.type !== 'doc' || !Array.isArray(doc.content)) return new Map();
   const groups = new Map();
   for (const block of doc.content) {
-    const id = block?.attrs?.localId;
-    if (typeof id !== 'string' || !id || block.type !== 'paragraph') continue;
-    if (groups.has(id)) {
-      groups.set(id, null);
+    if (block?.type !== 'paragraph') continue;
+    const localId = block.attrs?.localId;
+    // Pages written through the API carry no local IDs: such a paragraph can only be matched by
+    // its text, and only when that text is unique on the page.
+    const id = typeof localId === 'string' && localId ? localId : null;
+    const nodes = block.content;
+    const plain = Array.isArray(nodes) && nodes.every(node => node?.type === 'text' && typeof node.text === 'string');
+    const textKey = TEXT_KEY + (plain ? normalizeEvidenceText(nodes.map(node => node.text).join('')) : '');
+    const key = id ?? (plain ? textKey : null);
+    if (!key) continue;
+    if (groups.has(key)) {
+      groups.set(key, null);
       continue;
     }
-    const nodes = block.content;
-    if (!Array.isArray(nodes) || !nodes.every(node => node?.type === 'text' && typeof node.text === 'string')) {
-      groups.set(id, null);
+    if (!plain) {
+      groups.set(key, null);
       continue;
     }
     const linked = nodes.filter(node => Array.isArray(node.marks) && node.marks.some(mark => mark?.type === 'link'));
     const mark = linked[0]?.marks;
-    groups.set(id, linked.length === 1 && mark?.length === 1 && typeof mark[0].attrs?.href === 'string' ? {
+    groups.set(key, linked.length === 1 && mark?.length === 1 && typeof mark[0].attrs?.href === 'string' ? {
       text: normalizeEvidenceText(nodes.map(node => node.text).join('')),
       label: normalizeEvidenceText(linked[0].text),
       before: normalizeEvidenceText(nodes.slice(0, nodes.indexOf(linked[0])).map(node => node.text).join('')),
@@ -63,7 +70,28 @@ function nativeParagraphs(page) {
   return groups;
 }
 
-function inlineContent(node, nativeParagraph, siteId) {
+const TEXT_KEY = 'text:';
+
+// Confluence stores plain link text as CDATA, which an HTML parser reads as a comment.
+function linkBodyText(body) {
+  const nodes = body?.childNodes ?? [];
+  if (nodes.length && nodes.every(item => item.nodeName === '#text')) return nodes.map(item => item.value).join('');
+  if (nodes.length === 1 && nodes[0].nodeName === '#comment') {
+    return /^\[CDATA\[([\s\S]*)\]\]$/u.exec(nodes[0].data ?? '')?.[1] ?? null;
+  }
+  return null;
+}
+
+/** The space key in a Confluence page URL, when the URL names one. */
+function hrefSpaceKey(href, siteId) {
+  try {
+    return new URL(href, siteId).pathname.match(/^\/wiki\/spaces\/([^/]+)\/pages\/\d+/u)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function inlineContent(node, nativeFor, siteId) {
   const parts = [];
   const anchors = [];
   let complete = true;
@@ -91,13 +119,14 @@ function inlineContent(node, nativeParagraph, siteId) {
       const attribute = name => page?.attrs?.find(attr => attr.name === name)?.value;
       const title = attribute('ri:content-title');
       const contentId = attribute('ri:content-id');
+      const spaceKey = attribute('ri:space-key');
       const native = nativeShape && page?.tagName === 'ri:page' &&
-        !hidden(page) && title?.trim() && !attribute('ri:space-key') &&
+        !hidden(page) && title?.trim() && (spaceKey === undefined || spaceKey.trim()) &&
         ['ac:link-body', 'ac:plain-text-link-body'].includes(body?.tagName) &&
-        body.childNodes.every(item => item.nodeName === '#text') && !hidden(body);
+        typeof linkBodyText(body) === 'string' && !hidden(body);
       const start = parts.length;
-      if (native) parts.push(body.childNodes.map(item => item.value).join(''));
-      anchors.push({ start, end: parts.length, native: true, title, contentId,
+      if (native) parts.push(linkBodyText(body));
+      anchors.push({ start, end: parts.length, native: true, title, contentId, spaceKey,
         label: normalizeEvidenceText(parts.slice(start).join('')) });
       complete &&= Boolean(native);
       return;
@@ -119,12 +148,15 @@ function inlineContent(node, nativeParagraph, siteId) {
   for (const child of node.childNodes) read(child, 0);
   const text = normalizeEvidenceText(parts.join(''));
   const unresolvedNative = anchors.some(anchor => anchor.native);
+  const nativeParagraph = nativeFor(text);
   if (complete && anchors.length === 1 && unresolvedNative && nativeParagraph) {
     const [anchor] = anchors;
     const target = internalTarget(nativeParagraph.href, siteId);
+    // A link to another space must resolve to a URL in that same space.
+    const sameSpace = anchor.spaceKey === undefined || hrefSpaceKey(nativeParagraph.href, siteId) === anchor.spaceKey;
     if (anchor.label && nativeParagraph.text === text && nativeParagraph.label === anchor.label &&
         nativeParagraph.before === normalizeEvidenceText(parts.slice(0, anchor.start).join('')) &&
-        target && (!anchor.contentId || anchor.contentId === target)) {
+        target && sameSpace && (!anchor.contentId || anchor.contentId === target)) {
       anchor.href = nativeParagraph.href;
     }
   }
@@ -133,6 +165,7 @@ function inlineContent(node, nativeParagraph, siteId) {
     active: active && (!unresolvedNative || nativeParagraph?.active === true),
     nativeLink: unresolvedNative,
     nativeTitle: anchors.find(anchor => anchor.native && anchor.href)?.title,
+    nativeSpaceKey: anchors.find(anchor => anchor.native && anchor.href)?.spaceKey,
     unresolvedNative: anchors.some(anchor => anchor.native && !anchor.href),
     ...(anchors.length === 1 ? { relation: {
       before: normalizeEvidenceText(parts.slice(0, anchors[0].start).join('')),
@@ -209,8 +242,9 @@ export function inspectCatalogue(page, { siteId, pageId, includeContext = false 
       }
       const standalone = node.tagName === 'a';
       const localId = node.attrs?.find(attr => attr.name === 'local-id')?.value;
-      const { text, hrefs, complete, active, relation, nativeLink, nativeTitle, unresolvedNative } =
-        inlineContent(standalone ? { childNodes: [node] } : node, native.get(localId), siteId);
+      const nativeFor = paragraphText => localId ? native.get(localId) : native.get(TEXT_KEY + paragraphText);
+      const { text, hrefs, complete, active, relation, nativeLink, nativeTitle, nativeSpaceKey, unresolvedNative } =
+        inlineContent(standalone ? { childNodes: [node] } : node, nativeFor, siteId);
       if (heading) {
         const level = Number(heading[1]);
         while (headings.at(-1)?.level >= level) headings.pop();
@@ -261,7 +295,9 @@ export function inspectCatalogue(page, { siteId, pageId, includeContext = false 
         links.set(target, { pageId: target, siteId, sourcePageId: pageId, sourceVersion: version,
           section: section.slice(0, 160) || null, quote: text, proseService,
           ...(operationScope ? { operationScope } : {}),
-          ...(nativeTitle ? { nativeTarget: { title: nativeTitle, spaceId: String(page.spaceId) } } : {}),
+          ...(nativeTitle ? { nativeTarget: nativeSpaceKey !== undefined
+            ? { title: nativeTitle, spaceKey: nativeSpaceKey }
+            : { title: nativeTitle, spaceId: String(page.spaceId) } } : {}),
           ...(includeContext ? { sectionPath: headings.map(heading => heading.text) } : {}),
         });
       }
@@ -293,6 +329,8 @@ export function findCatalogueLink(page, source) {
 
 /** A title-only reference must agree with the independently authorized target. */
 export function catalogueLinkMatchesTarget(link, page) {
-  return !link.nativeTarget || (link.nativeTarget.title === page?.title &&
-    link.nativeTarget.spaceId === String(page.spaceId ?? ''));
+  if (!link.nativeTarget) return true;
+  if (link.nativeTarget.title !== page?.title) return false;
+  // A link that names its space was matched to a URL in that space; otherwise it stays in the catalogue's space.
+  return link.nativeTarget.spaceKey !== undefined || link.nativeTarget.spaceId === String(page.spaceId ?? '');
 }

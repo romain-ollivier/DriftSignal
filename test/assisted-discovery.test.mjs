@@ -604,3 +604,51 @@ test('native Confluence catalogue links use the matching published ADF and stay 
   assert.equal(restricted.documents.some(doc => doc.via || doc.pageId === guide.id), false);
   assert.doesNotMatch(JSON.stringify(restricted), /Operator guide/u);
 });
+
+test('native links written through the API resolve across spaces by their unique paragraph text', async () => {
+  const issue = fixtureIssue('batch-indirect');
+  const tenant = stagingFixtures();
+  const catalogue = tenant.pages.get('agate-catalogue');
+  const guide = tenant.pages.get('agate-dependent-guide');
+  const ordinary = tenant.pages.get('settlement-archive-guide');
+  catalogue.spaceId = '123';
+  guide.spaceId = '456';
+  const linkLabel = 'Operator guide';
+  const prefix = 'The ledger team follows ';
+  // No local IDs, as on pages created through the REST API, and a link into another space.
+  catalogue.body.storage.value = '<p>Service: agate-sweep</p><h2>Downstream consumers</h2>' +
+    '<p>' + prefix + '<ac:link><ri:page ri:space-key="OPS" ri:content-title="' + guide.title +
+    '" ri:version-at-save="1" /><ac:plain-text-link-body><![CDATA[' + linkLabel + ']]></ac:plain-text-link-body></ac:link>.</p>';
+  const adf = href => ({ ...catalogue, body: { atlas_doc_format: { value: JSON.stringify({ type: 'doc', version: 1, content: [
+    { type: 'paragraph', content: [{ type: 'text', text: 'Service: agate-sweep' }] },
+    { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Downstream consumers' }] },
+    { type: 'paragraph', content: [
+      { type: 'text', text: prefix },
+      { type: 'text', text: linkLabel, marks: [{ type: 'link', attrs: { href } }] },
+      { type: 'text', text: '.' },
+    ] },
+  ] }) } } });
+  const sameSpace = adf(siteId + '/wiki/spaces/OPS/pages/' + guide.id);
+  tenant.searchConfluence = async () => ({ siteId, results: [catalogue, ordinary] });
+  tenant.readCatalogueAdf = async (page, context) => attachCatalogueAdf(page, sameSpace, context);
+
+  const report = await investigate(issue, tenant, emptyProposal, { readBudget: 3 });
+  const via = report.documents.find(doc => doc.pageId === guide.id)?.via;
+  assert.equal(via?.pageId, catalogue.id);
+  assert.equal(via.quote, prefix + linkLabel + '.');
+  const current = { issue: { ...issue, self: siteId }, page: guide, source: { pageId: guide.id } };
+  assert.equal(verifiedCatalogueProof(current, attachCatalogueAdf(catalogue, sameSpace, siteId), catalogue.id)?.quote, via.quote);
+
+  // The URL must point into the named space, and the target must carry the linked title.
+  const otherSpace = adf(siteId + '/wiki/spaces/OTHER/pages/' + guide.id);
+  assert.equal(verifiedCatalogueProof(current, attachCatalogueAdf(catalogue, otherSpace, siteId), catalogue.id), null);
+  assert.equal(verifiedCatalogueProof({ ...current, page: { ...guide, title: 'Another published guide' } },
+    attachCatalogueAdf(catalogue, sameSpace, siteId), catalogue.id), null);
+  // Two paragraphs with the same text cannot be told apart without local IDs.
+  const doubled = { ...sameSpace, body: { atlas_doc_format: { value: JSON.stringify({
+    ...JSON.parse(sameSpace.body.atlas_doc_format.value),
+    content: [...JSON.parse(sameSpace.body.atlas_doc_format.value).content,
+      JSON.parse(sameSpace.body.atlas_doc_format.value).content[2]],
+  }) } } };
+  assert.equal(verifiedCatalogueProof(current, attachCatalogueAdf(catalogue, doubled, siteId), catalogue.id), null);
+});

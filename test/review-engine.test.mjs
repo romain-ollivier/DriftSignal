@@ -1508,9 +1508,11 @@ test('A feature flag replacement preserves other audiences through proposal and 
     { ...proposal, before: retained, after: 'Enable dense_view for external accounts.' },
     { ...proposal, jiraQuote: 'Deployment status: Deployed to production' },
   ]) {
+    // The unsafe text never becomes a draft: the engine falls back to the exact source rule.
     const result = await suggest(f, unsafe);
-    assert.ok(result.question);
-    assert.equal(result.confirmation, undefined);
+    assert.equal(result.question, undefined);
+    assert.equal(result.proposedBy, 'source_rule');
+    assert.deepEqual(result.draft, proposal);
   }
   for (const ambiguous of [
     setup({ description: description + '\nDisable dense_view for the pilot group in production.', pageBody: guide }),
@@ -1842,7 +1844,7 @@ test('A model abstention yields a source-based preview only for an unchanged, pr
   const f = setup({ description, pageBody });
   const outcomes = [];
   const preview = await f.engine.suggest(config, 'account-a', viewed, async () => null, code => outcomes.push(code));
-  assert.deepEqual(outcomes, ['preview_ready_scoped_fallback']);
+  assert.deepEqual(outcomes, ['preview_ready_source_rule']);
   assert.equal(preview.proposedBy, 'source_rule');
   assert.deepEqual(preview.draft, { jiraQuote, before, after });
   assert.ok(preview.impact.retained.some(passage => passage.quote === retained));

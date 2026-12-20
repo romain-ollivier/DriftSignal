@@ -4,8 +4,8 @@ import { adfToText, validIssueKey, validPageId } from '../core.mjs';
 import { batchReplacementStatus, hasCurrentBatchDateCondition, hasDeclaredBatchStart, isCalendarBatchReplacement, isModelBatchReplacement, needsBatchCompletion } from '../evidence/batch-completion.mjs';
 import { anchoredOperationalPassage, explicitOperationalDeclarations, scopedOperationalReplacement } from '../evidence/operational-impact.mjs';
 import { assessInitialAlignment } from '../evidence/initial-alignment.mjs';
-import { flagReplacementStatus, hasUnresolvedFlagInstruction } from '../evidence/flag-replacement.mjs';
-import { procedureReplacementStatus } from '../evidence/procedure-replacement.mjs';
+import { flagReplacementStatus, flagRuleProposal, hasUnresolvedFlagInstruction } from '../evidence/flag-replacement.mjs';
+import { procedureReplacementStatus, procedureRuleProposal } from '../evidence/procedure-replacement.mjs';
 import { endpointRegionQuestion, endpointReplacementStatus, preparePublicationReview, reviewPublishedReplacement } from '../evidence/publication-review.mjs';
 import { readPublishedBlocks } from '../evidence/published-page.mjs';
 import { sourceQuote } from '../evidence/source-quotes.mjs';
@@ -300,6 +300,17 @@ function regionalCacheProposal(sources) {
   if (setting?.family !== 'configuration' || setting.aligned) return null;
   const proposal = { jiraQuote: setting.jiraQuote, before: setting.blocks[0].text, after: setting.replacement };
   return Object.values(proposal).every(text => Buffer.byteLength(text) <= 700) ? proposal : null;
+}
+
+// Corrections a single Jira declaration fixes by itself, checked exactly like a model proposal.
+// The regional cache rule only replaces an abstention. The flag and drain rules also replace a
+// proposal that failed its checks: the model's text never reaches a draft, only the exact rule does.
+function sourceRuleProposals(sources, modelAbstained) {
+  const jira = reviewJiraText(sources.issue);
+  const { blocks } = readPublishedBlocks(sources.page.body.storage.value, { includeContext: true });
+  const fits = proposal => proposal && Object.values(proposal).every(text => Buffer.byteLength(text) <= 700);
+  return [modelAbstained ? regionalCacheProposal(sources) : null,
+    flagRuleProposal(jira, blocks), procedureRuleProposal(jira, blocks)].filter(fits);
 }
 
 function evaluateDraft(draft, sources) {
@@ -665,35 +676,48 @@ export function createReview({ readSources, readCatalogue, readCatalogueAdf, sto
       }
       const latest = await currentSources(config, viewed);
       if (unavailable) return finish('model_unavailable', { unavailable: true });
-      const modelAbstained = proposal === null;
-      if (modelAbstained && isDeepStrictEqual(scopedProposalSnapshot(sources), scopedProposalSnapshot(latest))) {
-        proposal = regionalCacheProposal(latest);
-      }
-      if (!proposal) return finish('model_abstained', fallback);
       const current = evidence(config, latest);
       if (current.mode === 'question') {
         return finish('refreshed_source_gate', { question: current.question ?? fallback.question });
       }
-      const jiraQuote = sourceQuote(jira, proposal.jiraQuote);
-      const before = sourceQuote(confluence, proposal.before);
-      if (!jiraQuote || !before || !current.jira.includes(jiraQuote) || !current.confluence.includes(before)) {
-        return finish('literal_quote_mismatch', fallback);
+      const unchangedSources = isDeepStrictEqual(scopedProposalSnapshot(sources), scopedProposalSnapshot(latest));
+      // One proposal, checked exactly as before: literal quotes, a real change, then the family rules.
+      const attempt = (candidate, byRule) => {
+        const jiraQuote = sourceQuote(jira, candidate.jiraQuote);
+        const before = sourceQuote(confluence, candidate.before);
+        if (!jiraQuote || !before || !current.jira.includes(jiraQuote) || !current.confluence.includes(before)) {
+          return { outcome: 'literal_quote_mismatch', result: fallback };
+        }
+        if (sourceQuote(before.trim(), candidate.after.trim()) === before.trim()) {
+          return { outcome: 'unchanged_proposal', result: fallback };
+        }
+        const draft = draftFrom({ ...candidate, jiraQuote, before }, current);
+        const { question, impact } = evaluateDraft(draft, latest);
+        if (question) return { outcome: 'replacement_unverified', result: { question } };
+        if (impact.scope && !unchangedSources) throw new ReviewSourceUnavailable();
+        const preview = draftPreview(config, {
+          ...tokenIdentity(config, actor), id: randomUUID(), source: current.source,
+          expiresAt: now() + SESSION_MS, draft,
+          ...(byRule || impact.scope ? { scopedProofDigest: digest(scopedProposalSnapshot(latest)) } : {}),
+        }, draft, impact);
+        return { ready: true, outcome: byRule ? 'preview_ready_source_rule' : 'preview_ready',
+          result: byRule ? { ...preview, proposedBy: 'source_rule' } : preview };
+      };
+      const modelAttempt = proposal ? attempt(proposal, false) : { outcome: 'model_abstained', result: fallback };
+      if (modelAttempt.ready) return finish(modelAttempt.outcome, modelAttempt.result);
+      if (unchangedSources) {
+        for (const rule of sourceRuleProposals(latest, !proposal)) {
+          let ruled;
+          try {
+            ruled = attempt(rule, true);
+          } catch (error) {
+            if (error instanceof ReviewSourceUnavailable) throw error;
+            continue;
+          }
+          if (ruled.ready) return finish(ruled.outcome, ruled.result);
+        }
       }
-      if (sourceQuote(before.trim(), proposal.after.trim()) === before.trim()) return finish('unchanged_proposal', fallback);
-      const draft = draftFrom({ ...proposal, jiraQuote, before }, current);
-      const { question, impact } = evaluateDraft(draft, latest);
-      if (question) return finish('replacement_unverified', { question });
-      if (impact.scope && !isDeepStrictEqual(scopedProposalSnapshot(sources), scopedProposalSnapshot(latest))) {
-        throw new ReviewSourceUnavailable();
-      }
-      const preview = draftPreview(config, {
-        ...tokenIdentity(config, actor), id: randomUUID(), source: current.source,
-        expiresAt: now() + SESSION_MS, draft,
-        ...(modelAbstained || impact.scope ? { scopedProofDigest: digest(scopedProposalSnapshot(latest)) } : {}),
-      }, draft, impact);
-      return modelAbstained
-        ? finish('preview_ready_scoped_fallback', { ...preview, proposedBy: 'source_rule' })
-        : finish('preview_ready', preview);
+      return finish(modelAttempt.outcome, modelAttempt.result);
     },
     async start(config, actor, viewed) {
       const { source, mode, question } = await currentEvidence(config, viewed);

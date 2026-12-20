@@ -15,8 +15,12 @@ const groups = [
 
 const plural = (count, word) => count + ' ' + word + (count === 1 ? '' : 's');
 
-function partialCoverage(coverage) {
-  return Boolean(coverage?.partial || coverage?.searchIncomplete || coverage?.readBudgetTruncated || coverage?.someReadsFailed);
+// Pages that could not be searched or read are a gap the reader should know about. A search that
+// found more pages than the check reads is a limit, not a permission problem.
+function coverageNotice(coverage) {
+  if (coverage?.someReadsFailed || coverage?.searchIncomplete || coverage?.catalogueIncomplete) return 'gap';
+  if (coverage?.readBudgetTruncated) return 'limit';
+  return coverage?.partial ? 'gap' : null;
 }
 
 export default function RunbookReview({ issueKey }) {
@@ -118,9 +122,11 @@ export default function RunbookReview({ issueKey }) {
     {run.phase === 'done' && report?.ticketDecision && <TicketDecision decision={report.ticketDecision} />}
 
     {showCards && <>
-      {partialCoverage(report.coverage) && <Message tone="neutral" title="Coverage is partial">
+      {coverageNotice(report.coverage) === 'gap' && <Message tone="neutral" title="Coverage is partial">
         Some pages could not be searched or read with your permissions, so this check may be incomplete.
       </Message>}
+      {coverageNotice(report.coverage) === 'limit' && <p className="subtle">
+        Many pages mention this service. DriftSignal read the ones most likely to hold its instructions.</p>}
       {report.coverage?.catalogueAmbiguous && <Message tone="discovery" title="The service catalogues disagree">
         They point to different runbooks for this service. Choose the one that applies.
       </Message>}

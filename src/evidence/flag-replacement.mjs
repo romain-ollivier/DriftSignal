@@ -50,3 +50,20 @@ export function hasUnresolvedFlagInstruction(blocks, instruction) {
     return !other || other.flag !== current.flag || sameFlagAndGroup(other, current);
   });
 }
+
+/**
+ * The correction a flag declaration fixes by itself: one Jira declaration, one published
+ * setting for the same flag and group. The result still goes through flagReplacementStatus.
+ */
+export function flagRuleProposal(jira, blocks) {
+  const statements = jira.split(/\r?\n|(?<=[.!?])\s+/u).map(normalizeEvidenceText);
+  const declared = statements.map(text => ({ text, change: declaration(text) })).filter(item => item.change);
+  if (declared.length !== 1) return null;
+  const { text: jiraQuote, change } = declared[0];
+  const settings = blocks.filter(block => {
+    const setting = normalizeEvidenceText(block.text).match(SETTING)?.groups;
+    return setting?.scope.toLowerCase() === 'group' && sameFlagAndGroup(setting, change);
+  });
+  if (settings.length !== 1) return null;
+  return { jiraQuote, before: settings[0].text, after: `${change.action} ${change.flag} for the ${change.cohort} group.` };
+}

@@ -17,13 +17,33 @@ const account = new AsyncLocalStorage();
 const pageNumber = new Map(corpus.pages.map((page, index) => [page.id, String(70001 + index)]));
 const pageById = new Map(corpus.pages.map(page => [pageNumber.get(page.id), page]));
 const issueId = new Map(corpus.tickets.map((ticket, index) => [ticket.key, String(30001 + index)]));
+// Confluence identifies spaces by number in page responses and by key in links and URLs.
+const spaceId = new Map([...new Set(corpus.pages.map(page => page.space))].map((key, index) => [key, String(65001 + index)]));
 
 const canReadPage = (actor, page) => !page.restricted || actor === 'finance';
 const canReadIssue = (actor, ticket) => actor !== 'restricted' &&
   (ticket.project !== 'FIN' || actor === 'finance');
 
+// Catalogue links are stored as native Confluence page links, as on a real site.
 function storage(page) {
-  return page.body.replace(/\{\{page:([\w-]+)\}\}/gu, (_, id) => '/wiki/pages/' + pageNumber.get(id));
+  return page.body.replace(/<a href="\{\{page:([\w-]+)\}\}">([^<]+)<\/a>/gu, (_, id, title) =>
+    `<ac:link><ri:page ri:space-key="${corpus.pages.find(item => item.id === id).space}" ri:content-title="${title}" ` +
+    `ri:version-at-save="1" /><ac:plain-text-link-body><![CDATA[${title}]]></ac:plain-text-link-body></ac:link>`);
+}
+
+// The same body in Atlassian Document Format, where a page link is a link mark to the page URL.
+function adf(page) {
+  const inline = html => html.split(/(<a href="\{\{page:[\w-]+\}\}">[^<]+<\/a>)/u).filter(Boolean).map(part => {
+    const link = /<a href="\{\{page:([\w-]+)\}\}">([^<]+)<\/a>/u.exec(part);
+    if (!link) return { type: 'text', text: part.replace(/<[^>]+>/gu, '') };
+    const target = corpus.pages.find(item => item.id === link[1]);
+    return { type: 'text', text: link[2], marks: [{ type: 'link', attrs: {
+      href: `${origin}/wiki/spaces/${target.space}/pages/${pageNumber.get(target.id)}` } }] };
+  }).filter(node => node.text);
+  const content = [...page.body.matchAll(/<(p|h2|h3|li|td|th)>(.*?)<\/\1>/gu)].map(([, tag, html]) => tag.startsWith('h')
+    ? { type: 'heading', attrs: { level: Number(tag[1]) }, content: inline(html) }
+    : { type: 'paragraph', content: inline(html) });
+  return JSON.stringify({ type: 'doc', version: 1, content });
 }
 
 function plainText(html) {
@@ -44,13 +64,18 @@ function issueJson(ticket) {
   };
 }
 
-function pageJson(id, page) {
+function pageJson(id, page, format) {
   return {
-    id, title: page.title, status: 'current', type: 'page', spaceId: page.space,
+    id, title: page.title, status: 'current', type: 'page', spaceId: spaceId.get(page.space),
     _links: { base: origin }, version: { number: Math.max(1, page.versions?.length ?? 1) },
-    body: { storage: { value: storage(page), representation: 'storage' } },
+    body: format === 'atlas_doc_format'
+      ? { atlas_doc_format: { value: adf(page), representation: 'atlas_doc_format' } }
+      : { storage: { value: storage(page), representation: 'storage' } },
   };
 }
+
+// Real search ranks by text relevance, not by what DriftSignal needs: put the scenario pages last.
+const searchRank = page => page.scenario ? 1 : 0;
 
 const transport = {
   async requestJira(path) {
@@ -66,16 +91,23 @@ const transport = {
       const term = /^type=page AND text ~ "([^"]+)"$/u.exec(url.searchParams.get('cql') ?? '')?.[1]?.toLowerCase();
       const limit = Number(url.searchParams.get('limit') ?? 20);
       const hits = !term ? [] : [...pageById].filter(([, page]) => canReadPage(actor, page) &&
-        plainText(page.title + ' ' + page.body).includes(term));
+        plainText(page.title + ' ' + page.body).includes(term)).sort(([, a], [, b]) => searchRank(a) - searchRank(b));
+      // Like Confluence, each hit carries a highlighted excerpt around the matched text.
+      const excerpt = page => {
+        const text = plainText(page.body).trim();
+        const at = Math.max(0, text.indexOf(term));
+        return text.slice(Math.max(0, at - 120), at).trimStart() + '@@@hl@@@' + text.slice(at, at + term.length) +
+          '@@@endhl@@@' + text.slice(at + term.length, at + term.length + 180).trimEnd();
+      };
       return Response.json({ _links: { base: origin }, results: hits.slice(0, limit)
-        .map(([id, page]) => ({ content: { id, type: 'page', title: page.title } })), totalSize: hits.length,
+        .map(([id, page]) => ({ content: { id, type: 'page', title: page.title }, excerpt: excerpt(page) })), totalSize: hits.length,
       start: 0, size: Math.min(hits.length, limit) });
     }
     const id = url.pathname.match(/^\/wiki\/api\/v2\/pages\/(\d+)$/u)?.[1];
     const page = pageById.get(id);
     if (!page) return new Response(null, { status: 404 });
     if (!canReadPage(actor, page)) return new Response(null, { status: 403 });
-    return Response.json(pageJson(id, page));
+    return Response.json(pageJson(id, page, url.searchParams.get('body-format')));
   },
 };
 
@@ -93,7 +125,9 @@ async function chat(request) {
     assert.equal(name, 'review_instruction');
     const match = proposals.find(item => String(evidence.confluence ?? '').includes(item.before) &&
       String(evidence.jira ?? '').includes(item.jiraQuote));
-    args = match ? { decision: 'replace', ...match } : { decision: 'abstain' };
+    // model_after replays a wording the production model chose instead of the expected one.
+    args = match ? { decision: 'replace', jiraQuote: match.jiraQuote, before: match.before,
+      after: match.model_after ?? match.after } : { decision: 'abstain' };
   }
   return { choices: [{ finish_reason: 'tool_use', message: { role: 'assistant',
     tool_calls: [{ type: 'function', function: { name, arguments: args } }] } }] };
@@ -173,6 +207,7 @@ for (const scenario of corpus.scenarios) {
         (card.question || card.reason ? ' (' + (card.question ?? card.reason) + ')' : '')).join(', ') || 'no card';
       summary.push(`${scenario.id} ${actor}: ${result.error ?? shown}` +
         (result.report?.ticketDecision ? ` [ticket: ${result.report.ticketDecision.code}]` : '') +
+        (process.env.TARNLEY_DEBUG && result.report ? ' coverage=' + JSON.stringify(result.report.coverage) : '') +
         ` | found: ${(result.found ?? []).join(', ') || 'none'}`);
       assert.equal(result.error, undefined, 'the investigation failed');
       for (const [target, outcome] of Object.entries(expected)) {
