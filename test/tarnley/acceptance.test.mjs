@@ -22,8 +22,26 @@ const canReadPage = (actor, page) => !page.restricted || actor === 'finance';
 const canReadIssue = (actor, ticket) => actor !== 'restricted' &&
   (ticket.project !== 'FIN' || actor === 'finance');
 
+// Catalogue links are stored as native Confluence page links, as on a real site.
 function storage(page) {
-  return page.body.replace(/\{\{page:([\w-]+)\}\}/gu, (_, id) => '/wiki/pages/' + pageNumber.get(id));
+  return page.body.replace(/<a href="\{\{page:([\w-]+)\}\}">([^<]+)<\/a>/gu, (_, id, title) =>
+    `<ac:link><ri:page ri:space-key="${corpus.pages.find(item => item.id === id).space}" ri:content-title="${title}" ` +
+    `ri:version-at-save="1" /><ac:plain-text-link-body><![CDATA[${title}]]></ac:plain-text-link-body></ac:link>`);
+}
+
+// The same body in Atlassian Document Format, where a page link is a link mark to the page URL.
+function adf(page) {
+  const inline = html => html.split(/(<a href="\{\{page:[\w-]+\}\}">[^<]+<\/a>)/u).filter(Boolean).map(part => {
+    const link = /<a href="\{\{page:([\w-]+)\}\}">([^<]+)<\/a>/u.exec(part);
+    if (!link) return { type: 'text', text: part.replace(/<[^>]+>/gu, '') };
+    const target = corpus.pages.find(item => item.id === link[1]);
+    return { type: 'text', text: link[2], marks: [{ type: 'link', attrs: {
+      href: `${origin}/wiki/spaces/${target.space}/pages/${pageNumber.get(target.id)}` } }] };
+  }).filter(node => node.text);
+  const content = [...page.body.matchAll(/<(p|h2|h3|li|td|th)>(.*?)<\/\1>/gu)].map(([, tag, html]) => tag.startsWith('h')
+    ? { type: 'heading', attrs: { level: Number(tag[1]) }, content: inline(html) }
+    : { type: 'paragraph', content: inline(html) });
+  return JSON.stringify({ type: 'doc', version: 1, content });
 }
 
 function plainText(html) {
@@ -44,13 +62,18 @@ function issueJson(ticket) {
   };
 }
 
-function pageJson(id, page) {
+function pageJson(id, page, format) {
   return {
     id, title: page.title, status: 'current', type: 'page', spaceId: page.space,
     _links: { base: origin }, version: { number: Math.max(1, page.versions?.length ?? 1) },
-    body: { storage: { value: storage(page), representation: 'storage' } },
+    body: format === 'atlas_doc_format'
+      ? { atlas_doc_format: { value: adf(page), representation: 'atlas_doc_format' } }
+      : { storage: { value: storage(page), representation: 'storage' } },
   };
 }
+
+// Real search ranks by text relevance, not by what DriftSignal needs: put the scenario pages last.
+const searchRank = page => page.scenario ? 1 : 0;
 
 const transport = {
   async requestJira(path) {
@@ -66,7 +89,7 @@ const transport = {
       const term = /^type=page AND text ~ "([^"]+)"$/u.exec(url.searchParams.get('cql') ?? '')?.[1]?.toLowerCase();
       const limit = Number(url.searchParams.get('limit') ?? 20);
       const hits = !term ? [] : [...pageById].filter(([, page]) => canReadPage(actor, page) &&
-        plainText(page.title + ' ' + page.body).includes(term));
+        plainText(page.title + ' ' + page.body).includes(term)).sort(([, a], [, b]) => searchRank(a) - searchRank(b));
       return Response.json({ _links: { base: origin }, results: hits.slice(0, limit)
         .map(([id, page]) => ({ content: { id, type: 'page', title: page.title } })), totalSize: hits.length,
       start: 0, size: Math.min(hits.length, limit) });
@@ -75,7 +98,7 @@ const transport = {
     const page = pageById.get(id);
     if (!page) return new Response(null, { status: 404 });
     if (!canReadPage(actor, page)) return new Response(null, { status: 403 });
-    return Response.json(pageJson(id, page));
+    return Response.json(pageJson(id, page, url.searchParams.get('body-format')));
   },
 };
 
