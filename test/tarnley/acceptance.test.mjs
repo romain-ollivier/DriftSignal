@@ -17,6 +17,8 @@ const account = new AsyncLocalStorage();
 const pageNumber = new Map(corpus.pages.map((page, index) => [page.id, String(70001 + index)]));
 const pageById = new Map(corpus.pages.map(page => [pageNumber.get(page.id), page]));
 const issueId = new Map(corpus.tickets.map((ticket, index) => [ticket.key, String(30001 + index)]));
+// Confluence identifies spaces by number in page responses and by key in links and URLs.
+const spaceId = new Map([...new Set(corpus.pages.map(page => page.space))].map((key, index) => [key, String(65001 + index)]));
 
 const canReadPage = (actor, page) => !page.restricted || actor === 'finance';
 const canReadIssue = (actor, ticket) => actor !== 'restricted' &&
@@ -64,7 +66,7 @@ function issueJson(ticket) {
 
 function pageJson(id, page, format) {
   return {
-    id, title: page.title, status: 'current', type: 'page', spaceId: page.space,
+    id, title: page.title, status: 'current', type: 'page', spaceId: spaceId.get(page.space),
     _links: { base: origin }, version: { number: Math.max(1, page.versions?.length ?? 1) },
     body: format === 'atlas_doc_format'
       ? { atlas_doc_format: { value: adf(page), representation: 'atlas_doc_format' } }

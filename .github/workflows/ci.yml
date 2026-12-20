@@ -43,8 +43,6 @@ jobs:
 
       - name: Check the Tarnley acceptance data against the engine
         run: npm run test:tarnley
-        env:
-          TARNLEY_DEBUG: '1'
 
       - name: Keep the panel screenshots
         if: always()
