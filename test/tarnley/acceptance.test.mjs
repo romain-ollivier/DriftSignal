@@ -90,8 +90,15 @@ const transport = {
       const limit = Number(url.searchParams.get('limit') ?? 20);
       const hits = !term ? [] : [...pageById].filter(([, page]) => canReadPage(actor, page) &&
         plainText(page.title + ' ' + page.body).includes(term)).sort(([, a], [, b]) => searchRank(a) - searchRank(b));
+      // Like Confluence, each hit carries a highlighted excerpt around the matched text.
+      const excerpt = page => {
+        const text = plainText(page.body).trim();
+        const at = Math.max(0, text.indexOf(term));
+        return text.slice(Math.max(0, at - 120), at).trimStart() + '@@@hl@@@' + text.slice(at, at + term.length) +
+          '@@@endhl@@@' + text.slice(at + term.length, at + term.length + 180).trimEnd();
+      };
       return Response.json({ _links: { base: origin }, results: hits.slice(0, limit)
-        .map(([id, page]) => ({ content: { id, type: 'page', title: page.title } })), totalSize: hits.length,
+        .map(([id, page]) => ({ content: { id, type: 'page', title: page.title }, excerpt: excerpt(page) })), totalSize: hits.length,
       start: 0, size: Math.min(hits.length, limit) });
     }
     const id = url.pathname.match(/^\/wiki\/api\/v2\/pages\/(\d+)$/u)?.[1];
