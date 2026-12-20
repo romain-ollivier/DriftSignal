@@ -1,0 +1,40 @@
+{
+ "note": "Page titles in the order the production Confluence search returned them for the ordinary account on 20 December 2026.",
+ "rankings": {
+  "pick-pack": [
+   "Service catalogue index",
+   "Pick-pack pallet consumers",
+   "Pick-pack returns consumers",
+   "ADR-02 Carry the business date on shift reports",
+   "ADR-01 Keep the parcel reference across desks",
+   "On-call rotation and relief cover",
+   "Incident register for the duty desk",
+   "Incident desk and reviews",
+   "INC-0434 postmortem on missing tote damage notes",
+   "Warehouse system overview",
+   "Rollback policy for planned work",
+   "Release checklist for the change desk",
+   "Operations duty desk",
+   "Transport system overview",
+   "Platform system overview"
+  ],
+  "orders-api": [
+   "Payments system overview",
+   "Notifications system overview",
+   "Service catalogue index",
+   "ADR-01 Keep the parcel reference across desks",
+   "On-call rotation and relief cover",
+   "Incident desk and reviews",
+   "Orders API downstream consumers",
+   "INC-0412 postmortem follow-up on payment desk triage",
+   "Commerce system overview",
+   "API gateway operations",
+   "Rollback policy for planned work",
+   "Release checklist for the change desk",
+   "Operations duty desk",
+   "Transport system overview",
+   "Platform system overview",
+   "Architecture and service ownership"
+  ]
+ }
+}

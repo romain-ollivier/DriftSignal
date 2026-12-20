@@ -44,7 +44,7 @@ function usablePageBody(page) {
  * primary query families, rather than letting a broad first query use every
  * body-read slot. The first matching direct link is considered first.
  */
-function selectForRead(candidates, queries, readBudget, readPriority, excerpts, declaresService = new WeakSet()) {
+function selectForRead(candidates, queries, readBudget, readPriority, excerpts, declaresService = new Set()) {
   const ordered = [];
   const selected = new Set();
   const push = (candidate) => {
@@ -198,7 +198,7 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
   // Search excerpts are ephemeral ranking input. Keep them out of returned
   // candidates, even inside internal diagnostics.
   const excerpts = new WeakMap();
-  const declaresService = new WeakSet();
+  const declaresService = new Set();
   const serviceId = typeof options.catalogueService === 'string' && options.catalogueService ? options.catalogueService : null;
   const serviceDeclaration = serviceId && new RegExp('(?:^|[\\s>])service(?:\\s+id)?\\s*:\\s*' +
     serviceId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}_-])', 'iu');
@@ -409,17 +409,21 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
           (candidate.siteId === link.siteId && candidate.pageId === link.pageId)) return false;
       if (typeof candidate.title !== 'string') return false;
       if (catalogueTitles.has(candidate.title.trim().toLowerCase())) return true;
-      if (!isCatalogueTitle(candidate.title)) return false;
+      if (!competingCatalogue(candidate)) return false;
       if (!corroborated) return true;
       return candidate === nextOrdinary && !exerciseCatalogueTitle.test(candidate.title);
     });
   }
+  // An unread page could still contradict the catalogues already read. When search excerpts show
+  // which pages declare the changed service, only those can be a competing catalogue: a title such
+  // as "Incident register" alone must not spend the reads the catalogue links need.
+  const competingCatalogue = item => isCatalogueTitle(item.title) && (!declaresService.size || declaresService.has(item));
   let primaryReads = 0;
   for (const candidate of primary) {
     if (readAttempts >= (reserveForCatalogue ? readBudget - 1 : readBudget)) break;
     if (independentOperations && links.length >= catalogueOperations.length &&
         !ambiguousSources.size && !incompleteSources.size &&
-        !selected.slice(primaryReads).some(item => isCatalogueTitle(item.title))) {
+        !selected.slice(primaryReads).some(competingCatalogue)) {
       const { hops } = chooseOperationalHops(links, catalogueOperations, options.catalogueService);
       const unreadHops = hops.filter(link => {
         const target = candidates.get(link.siteId + ':' + link.pageId);
@@ -442,7 +446,7 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
     }
     // Inspect the last ordinary catalogue before spending the remaining budget on targets.
     let unverifiedCompetition = false;
-    if (nextOrdinary && readAttempts < readBudget && isCatalogueTitle(nextOrdinary.title)) {
+    if (nextOrdinary && readAttempts < readBudget && competingCatalogue(nextOrdinary)) {
       const page = await readAdditional(nextOrdinary);
       unverifiedCompetition = !page;
       await observe(page, nextOrdinary);
