@@ -72,6 +72,16 @@ function nativeParagraphs(page) {
 
 const TEXT_KEY = 'text:';
 
+// Confluence stores plain link text as CDATA, which an HTML parser reads as a comment.
+function linkBodyText(body) {
+  const nodes = body?.childNodes ?? [];
+  if (nodes.length && nodes.every(item => item.nodeName === '#text')) return nodes.map(item => item.value).join('');
+  if (nodes.length === 1 && nodes[0].nodeName === '#comment') {
+    return /^\[CDATA\[([\s\S]*)\]\]$/u.exec(nodes[0].data ?? '')?.[1] ?? null;
+  }
+  return null;
+}
+
 /** The space key in a Confluence page URL, when the URL names one. */
 function hrefSpaceKey(href, siteId) {
   try {
@@ -113,9 +123,9 @@ function inlineContent(node, nativeFor, siteId) {
       const native = nativeShape && page?.tagName === 'ri:page' &&
         !hidden(page) && title?.trim() && (spaceKey === undefined || spaceKey.trim()) &&
         ['ac:link-body', 'ac:plain-text-link-body'].includes(body?.tagName) &&
-        body.childNodes.every(item => item.nodeName === '#text') && !hidden(body);
+        typeof linkBodyText(body) === 'string' && !hidden(body);
       const start = parts.length;
-      if (native) parts.push(body.childNodes.map(item => item.value).join(''));
+      if (native) parts.push(linkBodyText(body));
       anchors.push({ start, end: parts.length, native: true, title, contentId, spaceKey,
         label: normalizeEvidenceText(parts.slice(start).join('')) });
       complete &&= Boolean(native);
