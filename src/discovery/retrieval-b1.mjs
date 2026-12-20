@@ -44,7 +44,7 @@ function usablePageBody(page) {
  * primary query families, rather than letting a broad first query use every
  * body-read slot. The first matching direct link is considered first.
  */
-function selectForRead(candidates, queries, readBudget, readPriority, excerpts) {
+function selectForRead(candidates, queries, readBudget, readPriority, excerpts, declaresService = new WeakSet()) {
   const ordered = [];
   const selected = new Set();
   const push = (candidate) => {
@@ -69,9 +69,12 @@ function selectForRead(candidates, queries, readBudget, readPriority, excerpts) 
     }
   }
   for (const queue of queues.values()) {
+    // A page whose search excerpt shows the changed service's own declaration line is that
+    // service's runbook or catalogue: read it before pages that only mention the service.
     queue.sort((a, b) => {
       const rankOf = (c) => Math.min(...c.paths.filter((path) => path.kind === 'cql').map((path) => path.rawRank));
-      return rankOf(a) - rankOf(b) || a.key.localeCompare(b.key, 'en');
+      return Number(declaresService.has(b)) - Number(declaresService.has(a)) ||
+        rankOf(a) - rankOf(b) || a.key.localeCompare(b.key, 'en');
     });
   }
 
@@ -195,6 +198,10 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
   // Search excerpts are ephemeral ranking input. Keep them out of returned
   // candidates, even inside internal diagnostics.
   const excerpts = new WeakMap();
+  const declaresService = new WeakSet();
+  const serviceId = typeof options.catalogueService === 'string' && options.catalogueService ? options.catalogueService : null;
+  const serviceDeclaration = serviceId && new RegExp('(?:^|[\\s>])service(?:\\s+id)?\\s*:\\s*' +
+    serviceId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}_-])', 'iu');
   const add = (siteId, id, title, url, path) => {
     if (typeof siteId !== 'string' || !siteId.trim() || !validPageId(id)) return;
     const key = siteId + ':' + String(id);
@@ -246,6 +253,10 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
           families: [...(intent.families ?? [])],
           origins: intent.origins ?? [],
         });
+        if (serviceDeclaration && candidate && typeof hit.excerpt === 'string' &&
+            serviceDeclaration.test(hit.excerpt.replace(/@@@(?:end)?hl@@@/giu, ''))) {
+          declaresService.add(candidate);
+        }
         if (options.readPriority && candidate && typeof hit.excerpt === 'string') {
           const values = excerpts.get(candidate) ?? [];
           const excerpt = hit.excerpt.slice(0, 800);
@@ -304,7 +315,7 @@ export async function runB1Retrieval(plan, gateway, options = {}) {
 
   const all = [...candidates.values()];
   report.coverage.uniqueCandidates = all.length;
-  const selected = selectForRead(all, queries, readBudget, options.readPriority, excerpts);
+  const selected = selectForRead(all, queries, readBudget, options.readPriority, excerpts, declaresService);
   report.coverage.selectedForRead = selected.length;
   report.coverage.readBudgetTruncated = all.length > selected.length;
   const authorizedTargets = new Map();
