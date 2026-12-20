@@ -82,20 +82,28 @@ export async function exerciseAiLoop(t, caseName) {
     await a.reload();
   }
 
-  // The model first abstains: the card asks a question instead of guessing.
+  // The model first abstains. A drained restart is a correction the sources fix by themselves,
+  // so its rule proposes it; elsewhere the card asks a question instead of guessing.
   tenant.setDecision('abstain');
   await check(a);
-  await see(card(a), 'Needs evidence');
-  await see(card(a), 'DriftSignal won’t guess');
-  await card(a).getByText('Which exact published instruction should change', { exact: false }).waitFor();
-  assert.equal(await button(card(a), 'Approve change').count(), 0);
-  await shot(a, '03-needs-evidence');
-  assert.ok(tenant.searches.includes('type=page AND text ~ "' + alias + '"'));
-  assert.equal((await tenant.byline('A', '52')).title, 'DriftSignal');
+  if (caseName === 'restart') {
+    await button(card(a), 'Approve change').waitFor();
+    assert.ok(tenant.searches.includes('type=page AND text ~ "' + alias + '"'));
+    assert.equal((await tenant.byline('A', '52')).title, 'DriftSignal');
+    tenant.setDecision('replace');
+  } else {
+    await see(card(a), 'Needs evidence');
+    await see(card(a), 'DriftSignal won’t guess');
+    await card(a).getByText('Which exact published instruction should change', { exact: false }).waitFor();
+    assert.equal(await button(card(a), 'Approve change').count(), 0);
+    await shot(a, '03-needs-evidence');
+    assert.ok(tenant.searches.includes('type=page AND text ~ "' + alias + '"'));
+    assert.equal((await tenant.byline('A', '52')).title, 'DriftSignal');
 
-  // An explicit retry asks the model again and gets a supported correction.
-  tenant.setDecision('replace');
-  await button(card(a), 'Suggest again').click();
+    // An explicit retry asks the model again and gets a supported correction.
+    tenant.setDecision('replace');
+    await button(card(a), 'Suggest again').click();
+  }
   await button(card(a), 'Approve change').waitFor();
   await see(card(a), 'Needs update');
   for (const wording of [scenario.before, after, preserved]) await see(card(a), wording);
