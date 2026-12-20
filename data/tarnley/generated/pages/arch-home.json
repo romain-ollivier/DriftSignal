@@ -1,0 +1,21 @@
+{
+  "id": "arch-home",
+  "space": "ARCH",
+  "parent": null,
+  "title": "Architecture and service ownership",
+  "author": "Samir Haddou",
+  "created": "2026-11-02",
+  "versions": [
+    {
+      "date": "2026-11-02",
+      "author": "Samir Haddou",
+      "message": "Open the engineering directory"
+    },
+    {
+      "date": "2026-11-19",
+      "author": "Maren Okafor",
+      "message": "Add the decision index and examples of ownership questions"
+    }
+  ],
+  "body": "<p>An order can appear on the packing sheet before the customer receives an email. To find the right owner, start with the last result a desk can show you. The service catalogue lists the host and the team that can check the next step.</p><h2>Where to start</h2><table><tbody><tr><th>Desk question</th><th>First check</th><th>Read next</th></tr><tr><td>Did we take the order twice?</td><td>Ask Commerce for the distinct order references in orders-api.</td><td>Commerce system overview</td></tr><tr><td>Did the carrier accept the parcel?</td><td>Ask Transport for the receipt held against the dispatch-api booking.</td><td>Transport system overview</td></tr><tr><td>Why did the customer get no message?</td><td>Give Platform the message reference and the channel for notification-relay.</td><td>Notifications system overview</td></tr></tbody></table><h2>Decisions on file</h2><p>ADR-01 explains why a parcel keeps its reference between desks. ADR-02 explains which business date to use when a report crosses midnight. Both decisions include examples for support staff.</p><p>Send directory corrections to Samir Haddou. Include the service name, the team that confirmed ownership and the site where you saw the discrepancy.</p>"
+}

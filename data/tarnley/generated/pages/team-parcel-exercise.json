@@ -1,0 +1,21 @@
+{
+  "id": "team-parcel-exercise",
+  "space": "TEAM",
+  "parent": "team-onboarding",
+  "title": "Practice sheet for a split consignment",
+  "author": "Pavel Novotny",
+  "created": "2026-11-06",
+  "versions": [
+    {
+      "date": "2026-11-06",
+      "author": "Pavel Novotny",
+      "message": "Write the two-parcel exercise"
+    },
+    {
+      "date": "2026-11-12",
+      "author": "Lena Hoffmann",
+      "message": "Add the question the receiving desk asks"
+    }
+  ],
+  "body": "<p>Use the printed practice pack. The references below belong to the exercise.</p><table><tbody><tr><th>Order</th><th>Parcel</th><th>Last desk note</th></tr><tr><td>EX-42</td><td>EX-42-A</td><td>Carrier receipt present</td></tr><tr><td>EX-42</td><td>EX-42-B</td><td>Held for a damaged corner</td></tr></tbody></table><h2>Call from the collection desk</h2><p>A driver asks whether the entire order is ready. Give an answer for each parcel. Which reference would you use to ask the floor lead for more information?</p><h2>Read back together</h2><p>The receipt covers the first parcel. The second still needs a floor decision. Give the parcel reference ending in B to the floor lead.</p>"
+}

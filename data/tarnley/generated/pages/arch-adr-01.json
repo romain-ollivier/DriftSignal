@@ -1,0 +1,21 @@
+{
+  "id": "arch-adr-01",
+  "space": "ARCH",
+  "parent": "arch-home",
+  "title": "ADR-01 Keep the parcel reference across desks",
+  "author": "Maren Okafor",
+  "created": "2026-11-09",
+  "versions": [
+    {
+      "date": "2026-11-09",
+      "author": "Maren Okafor",
+      "message": "Propose a common reference for desk queries"
+    },
+    {
+      "date": "2026-11-12",
+      "author": "Ines Varga",
+      "message": "Accept the decision with a split consignment example"
+    }
+  ],
+  "body": "<h2>Context</h2><p>A collection driver asked whether an entire order was ready. The desk found a carrier receipt against the order and said yes. One parcel was still at the packing bench. The receipt covered the other parcel. Repeating the order number over the phone gave both desks a convincing but incomplete answer.</p><h2>Decision</h2><p>Keep the parcel reference assigned by orders-api with each item on the packing sheet. Carry it into the booking enquiry and retain it beside the carrier receipt. Keep the order number for grouping. A replacement label may change the barcode that an operator sees, so a barcode alone cannot identify the original booking.</p><h2>Services affected</h2><ul><li>Commerce publishes order details from orders-api through event-bus. Warehouse staff use the parcel reference in pick-pack to identify the item at the bench.</li><li>Transport receives the booking in dispatch-api. The print desk can compare the reference on the Commerce sheet with the copy held by label-printing.</li></ul><h2>Consequences</h2><p>The desk export needs another column. Ines Varga accepted a wider sheet after trying a split consignment with the packing team. In return, the duty desk can answer separately for each item and avoid exposing a delivery address during a carrier call.</p><p>If a receipt arrives with only an order number, leave the parcel match open. Ask Lena Hoffmann to check the carrier copy. Assigning the receipt to the first parcel on the sheet could release the wrong item.</p>"
+}

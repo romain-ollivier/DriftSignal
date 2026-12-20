@@ -1,0 +1,21 @@
+{
+  "id": "team-first-access",
+  "space": "TEAM",
+  "parent": "team-onboarding",
+  "title": "First sign-in and desk access",
+  "author": "Kwame Asante",
+  "created": "2026-11-04",
+  "versions": [
+    {
+      "date": "2026-11-04",
+      "author": "Kwame Asante",
+      "message": "List the access checks for a new starter"
+    },
+    {
+      "date": "2026-12-09",
+      "author": "Hanna Sorensen",
+      "message": "Cover spare stations and relief roles"
+    }
+  ],
+  "body": "<h2>Use your own account</h2><p>Ask your lead which desk you are covering. Open the team notebook, the service directory and the duty rota. Ask the lead for a practice enquiry in your own team.</p><h2>If a page is unavailable</h2><ul><li>Check the space name with the lead. A link from a colleague does not grant access.</li><li>Request the smallest role that covers the task. Include the desk, the reason and the expected end of cover.</li><li>Keep working from the practice pack while the request is open. Do not borrow a signed-in session.</li></ul><h2>Before leaving a spare station</h2><p>Sign out and ask the shift lead to confirm the temporary role has ended.</p>"
+}

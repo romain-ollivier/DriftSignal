@@ -1,0 +1,38 @@
+{
+  "key": "CHG-2201",
+  "project": "CHG",
+  "type": "Change",
+  "status": "Done",
+  "summary": "Prepare a read-only arrivals screen for peak desk cover",
+  "reporter": "Hanna Sorensen",
+  "assignee": "Joss Whitfield",
+  "created": "2026-12-14T08:17:00Z",
+  "resolved": "2026-12-16T15:32:00Z",
+  "components": [
+    "dispatch-ui"
+  ],
+  "labels": [
+    "peak",
+    "desk-cover",
+    "access"
+  ],
+  "description": "<p>Two desks will share the spare wall screen during peak collections. The relief operator needs to see vehicle arrivals without being able to edit a bay assignment.</p><h2>Desk trial</h2><ol><li>Use the relief role on the spare screen.</li><li>Read the arrival list and check that editing is unavailable.</li><li>At handback, remove the temporary assignment and have the shift lead check the roster.</li></ol>",
+  "comments": [
+    {
+      "author": "Lena Hoffmann",
+      "created": "2026-12-14T14:28:00Z",
+      "body": "The spare screen faces the waiting area. I checked the view with the detail pane closed."
+    },
+    {
+      "author": "Hanna Sorensen",
+      "created": "2026-12-16T12:19:00Z",
+      "body": "The relief operator could read arrivals but could not move a vehicle. The shift lead has the handback sheet."
+    }
+  ],
+  "links": [
+    {
+      "type": "relates to",
+      "key": "LOG-926"
+    }
+  ]
+}

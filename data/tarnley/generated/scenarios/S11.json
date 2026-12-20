@@ -1,0 +1,150 @@
+{
+  "scenario": "S11",
+  "ticket": {
+    "reporter": "Ines Varga",
+    "assignee": "Lena Hoffmann",
+    "labels": [
+      "transport",
+      "rehearsal",
+      "carrier-tests"
+    ],
+    "comments": [
+      {
+        "author": "Lena Hoffmann",
+        "created": "2026-12-08T10:34:00Z",
+        "body": "The test carrier returned a booking reference for each sample. I put the receipts on LOG-923."
+      },
+      {
+        "author": "Joss Whitfield",
+        "created": "2026-12-08T15:18:00Z",
+        "body": "Keep the live work on the February planning list. The network team still needs to sign off."
+      }
+    ],
+    "links": [
+      {
+        "type": "relates to",
+        "key": "LOG-923",
+        "summary": "Collect carrier acknowledgements for the booking rehearsal"
+      }
+    ]
+  },
+  "pages": {
+    "s11-runbook": {
+      "author": "Lena Hoffmann",
+      "created": "2026-11-09",
+      "versions": [
+        {
+          "date": "2026-11-09",
+          "author": "Lena Hoffmann",
+          "message": "Write the booking duty notes"
+        },
+        {
+          "date": "2026-12-07",
+          "author": "Ines Varga",
+          "message": "Separate the rehearsal steps from the live desk instructions"
+        }
+      ],
+      "before": [],
+      "after": []
+    },
+    "s11-dispatcher-screens": {
+      "author": "Lena Hoffmann",
+      "created": "2026-11-05",
+      "versions": [
+        {
+          "date": "2026-11-05",
+          "author": "Lena Hoffmann",
+          "message": "Add the dispatcher board entry point"
+        },
+        {
+          "date": "2026-11-23",
+          "author": "Ines Varga",
+          "message": "Add checks for missing rows"
+        }
+      ],
+      "before": [],
+      "after": [
+        {
+          "heading": "Missing rows",
+          "html": "<ol><li>Read the site chip above the board. It can retain the site from the previous shift.</li><li>Clear the driver filter and compare the visible row count with the shift sheet.</li><li>If the row is still missing, give Lena Hoffmann the board date and vehicle reference.</li></ol>"
+        },
+        {
+          "heading": "Shared screens",
+          "html": "<p>Close the detail drawer before sharing the board. It includes delivery addresses.</p>"
+        }
+      ]
+    },
+    "s11-auth-staging": {
+      "author": "Nadia Ferreira",
+      "created": "2026-11-03",
+      "versions": [
+        {
+          "date": "2026-11-03",
+          "author": "Nadia Ferreira",
+          "message": "Add card test desk instructions"
+        },
+        {
+          "date": "2026-11-12",
+          "author": "Teodor Lindqvist",
+          "message": "Clarify the scope of the test desk copy"
+        }
+      ],
+      "before": [],
+      "after": []
+    },
+    "s11-auth-archive": {
+      "author": "Teodor Lindqvist",
+      "created": "2026-11-02",
+      "versions": [
+        {
+          "date": "2026-11-02",
+          "author": "Teodor Lindqvist",
+          "message": "File the previous processor agreement notes"
+        },
+        {
+          "date": "2026-11-25",
+          "author": "Nadia Ferreira",
+          "message": "Mark the desk copy as historical"
+        }
+      ],
+      "before": [],
+      "after": []
+    },
+    "s11-auth-postmortem": {
+      "author": "Nadia Ferreira",
+      "created": "2026-11-02",
+      "versions": [
+        {
+          "date": "2026-11-02",
+          "author": "Nadia Ferreira",
+          "message": "Write up INC-0412 from the incident notes"
+        },
+        {
+          "date": "2026-11-05",
+          "author": "Teodor Lindqvist",
+          "message": "Add the chart review and action owners"
+        }
+      ],
+      "before": [
+        {
+          "heading": "Summary",
+          "html": "<p>Some card checks timed out while the processor was accepting connections. The desk initially treated the failures as refusals by the issuing banks.</p>"
+        },
+        {
+          "heading": "Impact",
+          "html": "<p>Customers reached the payment step but did not get a decision on screen. Support could not tell them whether the processor had replied.</p>"
+        }
+      ],
+      "after": [
+        {
+          "heading": "Root cause",
+          "html": "<p>The processor took too long to return a decision on the affected requests. The desk chart grouped missing replies with declines, which delayed the call to the processor.</p><p>The trace samples show where the wait occurred. They do not explain why the processor was slow.</p>"
+        },
+        {
+          "heading": "Actions",
+          "html": "<ul><li>Nadia Ferreira will split the chart by reply type in ORD-1182.</li><li>Teodor Lindqvist will check the revised chart against the incident sample before closing ORD-1182.</li></ul>"
+        }
+      ]
+    }
+  }
+}

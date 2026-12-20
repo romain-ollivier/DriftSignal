@@ -1,0 +1,31 @@
+{
+  "id": "inc-register",
+  "space": "INC",
+  "parent": "inc-home",
+  "title": "Incident register for the duty desk",
+  "author": "Hanna Sorensen",
+  "created": "2026-11-02",
+  "versions": [
+    {
+      "date": "2026-11-02",
+      "author": "Hanna Sorensen",
+      "message": "Open the register with the card desk review"
+    },
+    {
+      "date": "2026-11-16",
+      "author": "Kwame Asante",
+      "message": "Add the shipping notice review"
+    },
+    {
+      "date": "2026-11-20",
+      "author": "Ines Varga",
+      "message": "Close the tote investigation"
+    },
+    {
+      "date": "2026-11-26",
+      "author": "Hanna Sorensen",
+      "message": "Check open actions with the duty teams"
+    }
+  ],
+  "body": "<p>These dates mark the last review of each case. The first customer report can be earlier. The engineering ticket holds the desk evidence and the result of the follow-up check.</p><table><tbody><tr><th>Incident</th><th>Service involved</th><th>Symptom</th><th>Last review</th><th>Action</th><th>Owner</th></tr><tr><td>INC-0412</td><td>payment-gateway</td><td>Missing card decisions counted as bank refusals</td><td>9 November</td><td>ORD-1182 closed</td><td>Nadia Ferreira</td></tr><tr><td>INC-0431</td><td>notification-relay</td><td>Shipping notices accepted without matching receipts</td><td>26 November</td><td>PLAT-612 closed</td><td>Kwame Asante</td></tr><tr><td>INC-0434</td><td>pick-pack</td><td>Hold reason missing at the receiving bench</td><td>20 November</td><td>LOG-889 closed</td><td>Bruno Castellan</td></tr></tbody></table><h2>Choosing a review</h2><p>INC-0412 has two notes. Read the original processor report for the interruption and the desk follow-up for the chart error. For INC-0431, the receipt comparison covers the retained sample. A successful test does not confirm delivery of an earlier notice.</p><h2>Separate floor enquiry</h2><p>LOG-874 concerned an incomplete count from inventory-sync. The floor team matched the final sheet to the stock on hand. Keep that enquiry separate from INC-0434, where an operator could see the tote but could not read the reason for its hold.</p>"
+}

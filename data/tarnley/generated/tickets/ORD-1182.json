@@ -1,0 +1,47 @@
+{
+  "key": "ORD-1182",
+  "project": "ORD",
+  "type": "Bug",
+  "status": "Done",
+  "summary": "Separate processor timeouts from issuer declines in payment charts",
+  "reporter": "Teodor Lindqvist",
+  "assignee": "Nadia Ferreira",
+  "created": "2026-11-03T09:22:00Z",
+  "resolved": "2026-11-09T15:33:00Z",
+  "components": [
+    "payment-gateway"
+  ],
+  "labels": [
+    "payments",
+    "incident-follow-up",
+    "charts"
+  ],
+  "description": "<p>During INC-0412 the desk counted a missing processor reply as a bank refusal. The trace has no issuer decision in that case.</p><h2>Desk check</h2><ul><li>Plot requests without a reply separately from explicit declines.</li><li>Keep the total attempts visible when either series is hidden.</li><li>Compare both series with the masked incident sample.</li></ul>",
+  "comments": [
+    {
+      "author": "Nadia Ferreira",
+      "created": "2026-11-04T11:46:00Z",
+      "body": "Found the gap in the chart query. It puts every attempt without an approval in the same bucket."
+    },
+    {
+      "author": "Nadia Ferreira",
+      "created": "2026-11-06T16:19:00Z",
+      "body": "The desk can now hide declines and still see the unanswered attempts. I left a sample of each in the review."
+    },
+    {
+      "author": "Teodor Lindqvist",
+      "created": "2026-11-09T10:15:00Z",
+      "body": "Checked both against the traces. The series add up to the original total."
+    }
+  ],
+  "links": [
+    {
+      "type": "relates to",
+      "key": "CHG-2104"
+    },
+    {
+      "type": "relates to",
+      "key": "ORD-1187"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "key": "LOG-874",
+  "project": "LOG",
+  "type": "Incident",
+  "status": "Done",
+  "summary": "Night report shows missing stock while the last aisle is still being counted",
+  "reporter": "Hanna Sorensen",
+  "assignee": "Bruno Castellan",
+  "created": "2026-11-09T06:42:00Z",
+  "resolved": "2026-11-26T09:55:00Z",
+  "components": [
+    "inventory-sync"
+  ],
+  "labels": [
+    "warehouse",
+    "night-desk",
+    "stock-count"
+  ],
+  "description": "<p>The night report marked a full aisle as short. The floor lead still had an open count sheet for that aisle. The missing quantities appeared on the signed sheet at shift change.</p><h2>Evidence to retain</h2><ul><li>The shift date and aisle reference from the floor copy.</li><li>The first comparison and the final totals for the same shift.</li></ul>",
+  "comments": [
+    {
+      "author": "Hanna Sorensen",
+      "created": "2026-11-10T08:13:00Z",
+      "body": "The desk held the shortage query. Nobody adjusted stock against the first report."
+    },
+    {
+      "author": "Bruno Castellan",
+      "created": "2026-11-19T07:30:00Z",
+      "body": "The comparison used a partial count from a busy shift. The last aisle was still open."
+    },
+    {
+      "author": "Bruno Castellan",
+      "created": "2026-11-25T07:53:00Z",
+      "body": "Ran the late aisle sample alongside a quiet shift. Both totals match the signed sheets."
+    },
+    {
+      "author": "Hanna Sorensen",
+      "created": "2026-11-26T08:39:00Z",
+      "body": "The floor lead has cleared the shortage query."
+    }
+  ],
+  "links": [
+    {
+      "type": "relates to",
+      "key": "CHG-2117"
+    }
+  ]
+}

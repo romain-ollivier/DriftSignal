@@ -1,0 +1,21 @@
+{
+  "id": "ops-release-checklist",
+  "space": "OPS",
+  "parent": "ops-home",
+  "title": "Release checklist for the change desk",
+  "author": "Joss Whitfield",
+  "created": "2026-11-03",
+  "versions": [
+    {
+      "date": "2026-11-03",
+      "author": "Joss Whitfield",
+      "message": "Write the change desk checks"
+    },
+    {
+      "date": "2026-11-23",
+      "author": "Hanna Sorensen",
+      "message": "Add an independent reader for the desk evidence"
+    }
+  ],
+  "body": "<p>Use this checklist for planned work. Joss Whitfield coordinates the change desk. The service owner provides the technical steps and a colleague from the receiving desk checks the result independently.</p><h2>Before the window</h2><ol><li>Read the approved scope aloud. Name the sites, affected services and desks that should see no change.</li><li>Pick a masked successful example and agree what would count as a failed check. Identify who can stop the work.</li><li>Locate the last known good copy. Ask the receiving team what happens to work it has already accepted if the operator repeats a step.</li></ol><h2>Choose a check for each affected boundary</h2><ul><li>Commerce and Payments. Follow a practice basket through checkout-web and orders-api. Compare the audience seen by feature-flags and the decision returned by payment-gateway.</li><li>Warehouse and Transport. Match an inventory-sync sheet to pick-pack. For dispatch-api, ask the collection site for a receipt. Check lyon-carrier-link, lille-carrier-link or nantes-carrier-link with the site concerned. Test dispatch-ui and label-printing separately from booking.</li><li>Platform. Compare an api-gateway trace with the application result. Check orders-db and regional-cache against the same order. For event-bus and notification-relay, compare message references with receipts.</li><li>Finance. Ask the authorised reviewer to confirm that settlement-export produced the expected accounting copy. Leave the comparison in Finance.</li></ul><h2>At the desk</h2><p>Write down who took the first action. Have the receiving desk read back its own evidence before sharing your result. If the two disagree, pause the change and preserve both examples.</p><h2>Before closure</h2><p>Attach the masked comparison and the independent reply. Account for work left in transit. Give every unresolved item an owner and leave the change open if the service outcome is uncertain.</p>"
+}

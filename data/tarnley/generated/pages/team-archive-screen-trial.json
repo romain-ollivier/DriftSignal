@@ -1,0 +1,21 @@
+{
+  "id": "team-archive-screen-trial",
+  "space": "TEAM",
+  "parent": "team-archive",
+  "title": "Archive · Relief desk screen trial",
+  "author": "Lena Hoffmann",
+  "created": "2026-12-16",
+  "versions": [
+    {
+      "date": "2026-12-16",
+      "author": "Lena Hoffmann",
+      "message": "File the spare station trial after CHG-2201"
+    },
+    {
+      "date": "2026-12-17",
+      "author": "Hanna Sorensen",
+      "message": "Confirm the return of the station to the shift lead"
+    }
+  ],
+  "body": "<h2>Question tested</h2><p>Could a relief operator read the arrivals list without moving a vehicle between bays?</p><h2>Result</h2><p>Lena Hoffmann checked the spare station with the shift lead. The list was readable and the operator could not move a vehicle. The shift lead took the station back at handover.</p><h2>Why this copy is closed</h2><p>The trial covered one desk arrangement. Refer new cover requests to Hanna Sorensen. The trial sheet does not grant ongoing access.</p>"
+}

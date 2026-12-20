@@ -1,0 +1,21 @@
+{
+  "id": "team-meetings",
+  "space": "TEAM",
+  "parent": "team-home",
+  "title": "Meeting notes",
+  "author": "Joss Whitfield",
+  "created": "2026-11-03",
+  "versions": [
+    {
+      "date": "2026-11-03",
+      "author": "Joss Whitfield",
+      "message": "Start the desk meeting book"
+    },
+    {
+      "date": "2026-12-01",
+      "author": "Hanna Sorensen",
+      "message": "Add a convention for unanswered questions"
+    }
+  ],
+  "body": "<p>Use the meeting date in the title. Start with the issue the desk brought in. List the people present so a later shift can find someone who heard the decision.</p><h2>At the end of the meeting</h2><ul><li>Read back what was agreed.</li><li>Put a name beside each open question.</li><li>Carry the question forward if the owner was absent. Do not mark silence as agreement.</li></ul>"
+}

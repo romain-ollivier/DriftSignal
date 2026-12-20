@@ -1,0 +1,42 @@
+{
+  "key": "LOG-931",
+  "project": "LOG",
+  "type": "Story",
+  "status": "Done",
+  "summary": "Connect the Lyon booking client under the new carrier contract",
+  "reporter": "Ines Varga",
+  "assignee": "Lena Hoffmann",
+  "created": "2026-12-11T08:22:00Z",
+  "resolved": "2026-12-15T15:31:00Z",
+  "components": [
+    "lyon-carrier-link"
+  ],
+  "labels": [
+    "transport",
+    "lyon",
+    "receipts"
+  ],
+  "description": "<p>Use the receipt check from LOG-902 for the Lyon contract. Leave the receipt column blank until the site desk reads the acknowledgement from the carrier.</p><p>File a Lyon sheet with the booking references and the site sign-off. The Nantes contract is outside this review.</p>",
+  "comments": [
+    {
+      "author": "Lena Hoffmann",
+      "created": "2026-12-14T10:12:00Z",
+      "body": "The Lyon desk has a clean copy of the Lille worksheet. I removed the example references."
+    },
+    {
+      "author": "Lena Hoffmann",
+      "created": "2026-12-15T13:57:00Z",
+      "body": "Attached the signed Lyon copy. The carrier references agree with the desk bookings."
+    }
+  ],
+  "links": [
+    {
+      "type": "implements",
+      "key": "CHG-2197"
+    },
+    {
+      "type": "relates to",
+      "key": "LOG-902"
+    }
+  ]
+}

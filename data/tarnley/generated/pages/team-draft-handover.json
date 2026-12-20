@@ -1,0 +1,21 @@
+{
+  "id": "team-draft-handover",
+  "space": "TEAM",
+  "parent": "team-drafts",
+  "title": "Draft · A shorter handover slip",
+  "author": "Hanna Sorensen",
+  "created": "2026-11-10",
+  "versions": [
+    {
+      "date": "2026-11-10",
+      "author": "Hanna Sorensen",
+      "message": "Try a slip that fits beside the handset"
+    },
+    {
+      "date": "2026-11-24",
+      "author": "Joss Whitfield",
+      "message": "Separate callback ownership from the next technical action"
+    }
+  ],
+  "body": "<p>For comment at the spare desk. The current shift sheet still applies.</p><table><tbody><tr><th>Prompt</th><th>Example answer</th></tr><tr><td>What did the caller see?</td><td>Only one parcel on the collection sheet.</td></tr><tr><td>What did we check?</td><td>The order has two parcel references.</td></tr><tr><td>Who is doing the next check?</td><td>The floor lead is checking the held tote.</td></tr><tr><td>Who calls back?</td><td>The desk that took the call.</td></tr></tbody></table><h2>Question for the next shift</h2><p>Can you tell who owes the caller an answer when another team is doing the work? Give Hanna Sorensen a marked copy if the two names still get mixed up.</p>"
+}

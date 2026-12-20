@@ -1,0 +1,43 @@
+{
+  "key": "PLAT-598",
+  "project": "PLAT",
+  "type": "Story",
+  "status": "Done",
+  "summary": "Reduce memory pressure on the busiest western cache nodes",
+  "reporter": "Samir Haddou",
+  "assignee": "Odile Marchetti",
+  "created": "2026-11-09T15:30:00Z",
+  "resolved": "2026-11-25T09:46:00Z",
+  "components": [
+    "regional-cache"
+  ],
+  "labels": [
+    "capacity",
+    "memory",
+    "evening-peak"
+  ],
+  "description": "<p>The regional average hides memory pressure on the nodes handling evening order traffic. Compare the same set of busy nodes across similar trading intervals.</p><h2>Evidence</h2><ul><li>Free memory by node alongside request volume.</li><li>Hit rate for the same nodes before and after the work.</li></ul>",
+  "comments": [
+    {
+      "author": "Odile Marchetti",
+      "created": "2026-11-20T17:09:00Z",
+      "body": "Marked the busy nodes on the chart. The quiet pool was skewing the average."
+    },
+    {
+      "author": "Samir Haddou",
+      "created": "2026-11-23T11:20:00Z",
+      "body": "Please keep node names in the comparison. A regional total will hide a single hot node."
+    },
+    {
+      "author": "Odile Marchetti",
+      "created": "2026-11-24T20:08:00Z",
+      "body": "Attached both sets of readings. The busy nodes have more free memory with no visible fall in hit rate."
+    }
+  ],
+  "links": [
+    {
+      "type": "implements",
+      "key": "CHG-2131"
+    }
+  ]
+}

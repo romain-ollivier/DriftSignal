@@ -1,0 +1,21 @@
+{
+  "id": "team-archive-call-tree",
+  "space": "TEAM",
+  "parent": "team-archive",
+  "title": "Archive · Printed topic contact sheet",
+  "author": "Kwame Asante",
+  "created": "2026-12-07",
+  "versions": [
+    {
+      "date": "2026-12-07",
+      "author": "Kwame Asante",
+      "message": "File the old contact sheet after PLAT-630"
+    },
+    {
+      "date": "2026-12-08",
+      "author": "Samir Haddou",
+      "message": "Explain why the same team appeared twice"
+    }
+  ],
+  "body": "<p>The printed sheet used separate columns for publishers and readers. A team looking after both sides appeared twice on the call list. The duty desk sometimes called a colleague who had already answered.</p><h2>Replacement</h2><p>PLAT-630 keeps both duties beside one contact. Kwame Asante owns the current report. The old printout has been removed from the handset folder.</p>"
+}

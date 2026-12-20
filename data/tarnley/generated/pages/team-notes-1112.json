@@ -1,0 +1,21 @@
+{
+  "id": "team-notes-1112",
+  "space": "TEAM",
+  "parent": "team-meetings",
+  "title": "12 November · Report samples for engineering",
+  "author": "Odile Marchetti",
+  "created": "2026-11-12",
+  "versions": [
+    {
+      "date": "2026-11-12",
+      "author": "Odile Marchetti",
+      "message": "Capture the report fixture discussion"
+    },
+    {
+      "date": "2026-11-18",
+      "author": "Samir Haddou",
+      "message": "Confirm the smaller sample works without a database copy"
+    }
+  ],
+  "body": "<p>Present — Odile Marchetti, Samir Haddou and Pavel Novotny.</p><h2>Problem</h2><p>Two test reports disagree on the number of cancelled orders. We spent the first part of the call looking at the query before spotting the different input rows.</p><h2>Decision</h2><p>Use one small order book for the tests. Keep a cancelled order and a parcel with a corrected weight. Odile Marchetti owns PLAT-605.</p><h2>Follow-up</h2><p>Samir Haddou ran the sample on a laptop. The tests built their own tables and left the workspace clean.</p>"
+}

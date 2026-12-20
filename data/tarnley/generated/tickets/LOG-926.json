@@ -1,0 +1,37 @@
+{
+  "key": "LOG-926",
+  "project": "LOG",
+  "type": "Task",
+  "status": "Done",
+  "summary": "Request arrivals access for the relief desk without bay editing",
+  "reporter": "Hanna Sorensen",
+  "assignee": "Lena Hoffmann",
+  "created": "2026-12-08T11:46:00Z",
+  "resolved": "2026-12-14T10:47:00Z",
+  "components": [
+    "dispatch-ui"
+  ],
+  "labels": [
+    "access",
+    "relief-desk"
+  ],
+  "description": "<p>The relief desk needs the arrivals list for peak cover. The current desk role also lets the operator move vehicles. Request a view-only role for the spare station.</p><p>Confirm with the shift lead who can assign the role and who removes it when cover ends.</p>",
+  "comments": [
+    {
+      "author": "Lena Hoffmann",
+      "created": "2026-12-10T09:08:00Z",
+      "body": "The arrival list is visible in the test session. I cannot drag a vehicle to another bay."
+    },
+    {
+      "author": "Hanna Sorensen",
+      "created": "2026-12-14T09:07:00Z",
+      "body": "The shift lead owns both assignment and removal. I added the live desk trial to CHG-2201."
+    }
+  ],
+  "links": [
+    {
+      "type": "relates to",
+      "key": "CHG-2201"
+    }
+  ]
+}

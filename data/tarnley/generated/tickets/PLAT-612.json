@@ -1,0 +1,42 @@
+{
+  "key": "PLAT-612",
+  "project": "PLAT",
+  "type": "Bug",
+  "status": "Done",
+  "summary": "Protect pending shipping notices during relay maintenance",
+  "reporter": "Kwame Asante",
+  "assignee": "Kwame Asante",
+  "created": "2026-11-16T09:15:00Z",
+  "resolved": "2026-11-26T16:11:00Z",
+  "components": [
+    "notification-relay"
+  ],
+  "labels": [
+    "mail",
+    "incident-follow-up"
+  ],
+  "description": "<p>The relay accepted shipping emails that never appeared in the delivery receipts during INC-0431. A clean intake count gave the duty desk false confidence.</p><h2>Regression sample</h2><ol><li>Keep the message IDs from a busy maintenance interval.</li><li>Compare them with the delivery receipts.</li><li>Report missing IDs and repeated IDs separately.</li></ol>",
+  "comments": [
+    {
+      "author": "Kwame Asante",
+      "created": "2026-11-20T09:55:00Z",
+      "body": "The incident sample has about 4,000 accepted messages without a matching receipt."
+    },
+    {
+      "author": "Samir Haddou",
+      "created": "2026-11-23T13:15:00Z",
+      "body": "Count repeated receipts by message ID. A duplicate could hide a missing notice in the total."
+    },
+    {
+      "author": "Kwame Asante",
+      "created": "2026-11-26T15:29:00Z",
+      "body": "Every test ID has one receipt. I kept the original failure sample next to the result."
+    }
+  ],
+  "links": [
+    {
+      "type": "implements",
+      "key": "CHG-2125"
+    }
+  ]
+}

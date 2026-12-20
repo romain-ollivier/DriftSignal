@@ -1,0 +1,26 @@
+{
+  "id": "arch-catalogue",
+  "space": "ARCH",
+  "parent": "arch-home",
+  "title": "Service catalogue index",
+  "author": "Samir Haddou",
+  "created": "2026-11-02",
+  "versions": [
+    {
+      "date": "2026-11-02",
+      "author": "Samir Haddou",
+      "message": "List the seven systems and their owners"
+    },
+    {
+      "date": "2026-11-13",
+      "author": "Ines Varga",
+      "message": "Separate floor and transport enquiries"
+    },
+    {
+      "date": "2026-12-07",
+      "author": "Kwame Asante",
+      "message": "Clarify the first contact for missing messages"
+    }
+  ],
+  "body": "<p>Find the service named in the desk note. Match its host before calling the owner. The public entry point has an external address. The remaining hosts are internal.</p><table><tbody><tr><th>Service</th><th>System</th><th>Owning team</th><th>Criticality</th><th>Host</th><th>Runbook title</th></tr><tr><td>orders-api</td><td>Commerce</td><td>Commerce</td><td>Critical</td><td>orders-api.tarnley.internal</td><td>Release checklist for the change desk</td></tr><tr><td>checkout-web</td><td>Commerce</td><td>Commerce</td><td>Critical</td><td>checkout.tarnley.internal</td><td>Checkout feature flags</td></tr><tr><td>feature-flags</td><td>Commerce</td><td>Commerce</td><td>High</td><td>flags.tarnley.internal</td><td>Checkout feature flags</td></tr><tr><td>payment-gateway</td><td>Payments</td><td>Payments</td><td>Critical</td><td>pay-gw.tarnley.internal</td><td>Card authorization operations</td></tr><tr><td>settlement-export</td><td>Finance</td><td>Finance systems</td><td>High</td><td>settle.tarnley.internal</td><td>Release checklist for the change desk</td></tr><tr><td>inventory-sync</td><td>Warehouse</td><td>Logistics</td><td>High</td><td>inv-sync.tarnley.internal</td><td>Nightly stock count reconciliation</td></tr><tr><td>pick-pack</td><td>Warehouse</td><td>Logistics</td><td>Critical</td><td>pick-pack.tarnley.internal</td><td>Lille returns receipt guide and Nantes pallet receipt guide</td></tr><tr><td>dispatch-api</td><td>Transport</td><td>Logistics</td><td>Critical</td><td>dispatch-api.tarnley.internal</td><td>Shipment booking on-call procedure</td></tr><tr><td>dispatch-ui</td><td>Transport</td><td>Logistics</td><td>Moderate</td><td>dispatch-ui.tarnley.internal</td><td>Dispatcher screens guide</td></tr><tr><td>label-printing</td><td>Transport</td><td>Logistics</td><td>High</td><td>labels.tarnley.internal</td><td>Lyon label printing guide</td></tr><tr><td>lyon-carrier-link</td><td>Transport</td><td>Logistics</td><td>High</td><td>carrier-lyon.tarnley.internal</td><td>Carrier gateway for the Lyon site</td></tr><tr><td>lille-carrier-link</td><td>Transport</td><td>Logistics</td><td>High</td><td>carrier-lille.tarnley.internal</td><td>Carrier gateway for the Lille site</td></tr><tr><td>nantes-carrier-link</td><td>Transport</td><td>Logistics</td><td>High</td><td>carrier-nantes.tarnley.internal</td><td>Release checklist for the change desk</td></tr><tr><td>notification-relay</td><td>Notifications</td><td>Platform</td><td>High</td><td>notify.tarnley.internal</td><td>Notification relay recovery</td></tr><tr><td>event-bus</td><td>Platform</td><td>Platform</td><td>Critical</td><td>bus.tarnley.internal</td><td>Release checklist for the change desk</td></tr><tr><td>orders-db</td><td>Platform</td><td>Platform</td><td>Critical</td><td>orders-db.tarnley.internal</td><td>Rollback policy for planned work</td></tr><tr><td>regional-cache</td><td>Platform</td><td>Platform</td><td>High</td><td>cache.tarnley.internal</td><td>Regional cache profiles</td></tr><tr><td>api-gateway</td><td>Platform</td><td>Platform</td><td>Critical</td><td>api.tarnley.example</td><td>API gateway operations</td></tr></tbody></table><h2>How to read the directory</h2><ul><li>Critical means a failure can stop order intake or fulfilment across sites.</li><li>High means a site, a customer channel or a business deadline is at risk.</li><li>Moderate means the desk can continue with an independent source while the team investigates.</li></ul><p>The release checklist and rollback policy are shared references where there is no dedicated desk procedure. Site guides cover only the work named in their titles. Ask the owner before applying a local check elsewhere.</p><p>The entry for settlement-export names the change desk checklist. Finance keeps its detailed procedure in the restricted space. Ask Clara Benedetti for the authorised reviewer.</p>"
+}

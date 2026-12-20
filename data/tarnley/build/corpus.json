@@ -1,0 +1,3752 @@
+{
+ "revision": "tarnley-1",
+ "company": "Tarnley Freight",
+ "accounts": {
+  "ordinary": {
+   "jira": [
+    "CHG",
+    "ORD",
+    "LOG",
+    "PLAT"
+   ],
+   "confluence": [
+    "OPS",
+    "ARCH",
+    "INC",
+    "TEAM"
+   ]
+  },
+  "finance": {
+   "jira": [
+    "CHG",
+    "ORD",
+    "LOG",
+    "PLAT",
+    "FIN"
+   ],
+   "confluence": [
+    "OPS",
+    "ARCH",
+    "INC",
+    "TEAM",
+    "FIN"
+   ]
+  },
+  "restricted": {
+   "jira": [],
+   "confluence": [
+    "OPS",
+    "ARCH",
+    "INC",
+    "TEAM"
+   ],
+   "note": "Reads Confluence but not the Jira projects. Checks that the byline never shows an issue key or title it cannot read."
+  }
+ },
+ "tickets": [
+  {
+   "key": "CHG-2104",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Card authorization moves to the v2 route",
+   "description": [
+    "Service: payment-gateway",
+    "Environment: production",
+    "Old endpoint: /payments/v1/authorize",
+    "New endpoint: /payments/v2/authorize",
+    "Deployment status: Deployed to production",
+    "After the processor cutover, /payments/v1/authorize is closed for normal production traffic. The isolated reversal drill can still use it."
+   ],
+   "components": [
+    "payment-gateway"
+   ],
+   "labels": [
+    "payments",
+    "processor",
+    "cutover"
+   ],
+   "reporter": "Teodor Lindqvist",
+   "assignee": "Nadia Ferreira",
+   "created": "2026-11-16",
+   "resolved": "2026-11-24",
+   "comments": [
+    {
+     "author": "Nadia Ferreira",
+     "created": "2026-11-17T09:14:00Z",
+     "body": "The processor has our window. I have the error chart open with issuer declines filtered out."
+    },
+    {
+     "author": "Joss Whitfield",
+     "created": "2026-11-18T14:32:00Z",
+     "body": "Approved for the agreed window. Please leave the comparison on the change for handover."
+    },
+    {
+     "author": "Nadia Ferreira",
+     "created": "2026-11-23T16:08:00Z",
+     "body": "Error rate is back to normal. I attached the before and after charts to ORD-1187."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "ORD-1187",
+     "summary": "Wire card checks into the new processor client"
+    },
+    {
+     "type": "relates to",
+     "key": "ORD-1182",
+     "summary": "Separate processor timeouts from issuer declines in payment charts"
+    }
+   ],
+   "scenario": "S01"
+  },
+  {
+   "key": "CHG-2117",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Stock count reconciliation waits for the closing signal",
+   "description": [
+    "Service: inventory-sync",
+    "Environment: production",
+    "Deployment status: Deployed to production",
+    "In production Europe, reconcile after the Stock Count Closed signal.",
+    "In manual recovery, retain the 02:10 UTC check."
+   ],
+   "components": [
+    "inventory-sync"
+   ],
+   "labels": [
+    "warehouse",
+    "stock-count",
+    "late-files"
+   ],
+   "reporter": "Bruno Castellan",
+   "assignee": "Bruno Castellan",
+   "created": "2026-11-18",
+   "resolved": "2026-11-26",
+   "comments": [
+    {
+     "author": "Bruno Castellan",
+     "created": "2026-11-19T07:46:00Z",
+     "body": "I traced LOG-874 back to a busy shift. The last aisle was still being counted when the comparison ran."
+    },
+    {
+     "author": "Hanna Sorensen",
+     "created": "2026-11-20T11:21:00Z",
+     "body": "Can we cover a late aisle in the test as well as a quiet night? That is the case the desk keeps seeing."
+    },
+    {
+     "author": "Bruno Castellan",
+     "created": "2026-11-25T08:04:00Z",
+     "body": "Ran both samples. The late aisle is in the totals and the quiet night still balances."
+    }
+   ],
+   "links": [
+    {
+     "type": "relates to",
+     "key": "LOG-874",
+     "summary": "Night report shows missing stock while the last aisle is still being counted"
+    }
+   ],
+   "scenario": "S02"
+  },
+  {
+   "key": "CHG-2125",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Drain the notification queue before restarting the relay",
+   "description": [
+    "Service: notification-relay",
+    "Environment: production",
+    "Deployment status: Deployed to production",
+    "Before any normal relay restart, stop intake and wait for the queue depth to reach zero. Restart only after the drain is complete."
+   ],
+   "components": [
+    "notification-relay"
+   ],
+   "labels": [
+    "notifications",
+    "email",
+    "incident-follow-up"
+   ],
+   "reporter": "Kwame Asante",
+   "assignee": "Kwame Asante",
+   "created": "2026-11-19",
+   "resolved": "2026-11-27",
+   "comments": [
+    {
+     "author": "Kwame Asante",
+     "created": "2026-11-20T10:17:00Z",
+     "body": "I used the shipping email sample from INC-0431. The gap was about 4,000 messages. Counting accepted mail alone would have missed it."
+    },
+    {
+     "author": "Samir Haddou",
+     "created": "2026-11-23T13:06:00Z",
+     "body": "Please check for duplicates as well. A matching total could hide a missing parcel notice."
+    },
+    {
+     "author": "Kwame Asante",
+     "created": "2026-11-26T15:43:00Z",
+     "body": "Compared message IDs with the delivery receipts in PLAT-612. No gaps or duplicate IDs in the test run."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "PLAT-612",
+     "summary": "Protect pending shipping notices during relay maintenance"
+    }
+   ],
+   "scenario": "S03"
+  },
+  {
+   "key": "CHG-2131",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Switch the eu-west cache to the compact profile",
+   "description": [
+    "Service: regional-cache",
+    "Environment: production",
+    "Deployment status: Deployed to production",
+    "Switch the eu-west cache to the compact profile."
+   ],
+   "components": [
+    "regional-cache"
+   ],
+   "labels": [
+    "cache",
+    "memory",
+    "evening-peak"
+   ],
+   "reporter": "Samir Haddou",
+   "assignee": "Odile Marchetti",
+   "created": "2026-11-20",
+   "resolved": "2026-11-25",
+   "comments": [
+    {
+     "author": "Odile Marchetti",
+     "created": "2026-11-23T09:38:00Z",
+     "body": "The memory chart peaks with the evening orders. I saved the hit rate for the same interval so we can compare like for like."
+    },
+    {
+     "author": "Samir Haddou",
+     "created": "2026-11-23T11:07:00Z",
+     "body": "Keep the quiet nodes out of the average. They hid the pressure on the busy ones last time."
+    },
+    {
+     "author": "Odile Marchetti",
+     "created": "2026-11-24T20:16:00Z",
+     "body": "Added the before and after hit rates by node to PLAT-598. The busy nodes have more free memory and the hit rate held steady."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "PLAT-598",
+     "summary": "Reduce memory pressure on the busiest western cache nodes"
+    }
+   ],
+   "scenario": "S04"
+  },
+  {
+   "key": "CHG-2140",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Lyon parcel handoff",
+   "description": [
+    "Service: orders-api",
+    "Environment: production",
+    "Deployment status: Deployed to production",
+    "For the Lyon parcel handoff, record the parcel in the Cobalt manifest instead of the Amber manifest."
+   ],
+   "components": [
+    "orders-api"
+   ],
+   "labels": [
+    "commerce",
+    "carrier-contracts",
+    "lyon"
+   ],
+   "reporter": "Maren Okafor",
+   "assignee": "Pavel Novotny",
+   "created": "2026-11-23",
+   "resolved": "2026-12-01",
+   "comments": [
+    {
+     "author": "Pavel Novotny",
+     "created": "2026-11-24T10:22:00Z",
+     "body": "The sample has two contracts for the same collection date. I used parcels with matching weights so the contract is the only difference."
+    },
+    {
+     "author": "Maren Okafor",
+     "created": "2026-11-25T15:02:00Z",
+     "body": "Can you include a consignment with more than one parcel? The contract applies to the whole consignment."
+    },
+    {
+     "author": "Pavel Novotny",
+     "created": "2026-11-30T11:36:00Z",
+     "body": "Added it to ORD-1203. Both parcel references appear once and the totals agree with the contract sheet."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "ORD-1203",
+     "summary": "Group outbound parcels by carrier contract at order intake"
+    }
+   ],
+   "scenario": "S05"
+  },
+  {
+   "key": "CHG-2146",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Lille switches to the Kite carrier gateway",
+   "description": [
+    "Service: lille-carrier-link",
+    "Environment: production",
+    "Deployment status: Deployed to production",
+    "The Lille site switched to the new Kite gateway."
+   ],
+   "components": [
+    "lille-carrier-link"
+   ],
+   "labels": [
+    "transport",
+    "lille",
+    "carrier"
+   ],
+   "reporter": "Ines Varga",
+   "assignee": "Lena Hoffmann",
+   "created": "2026-11-24",
+   "resolved": "2026-11-30",
+   "comments": [
+    {
+     "author": "Ines Varga",
+     "created": "2026-11-25T11:28:00Z",
+     "body": "Please check the carrier receipt against the booking reference while the site desk is still on the call."
+    },
+    {
+     "author": "Lena Hoffmann",
+     "created": "2026-11-27T15:12:00Z",
+     "body": "The references match. I updated the runbook myself during the cutover and read it back with the Lille desk."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "LOG-902",
+     "summary": "Connect the Lille booking client to the contracted carrier"
+    }
+   ],
+   "scenario": "S06"
+  },
+  {
+   "key": "CHG-2152",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Scheduled",
+   "summary": "Rotate the card processor client certificate",
+   "description": [
+    "Service: payment-gateway",
+    "Deployment status: Planned for production",
+    "The gateway will present the new processor client certificate from the January change window."
+   ],
+   "components": [
+    "payment-gateway"
+   ],
+   "labels": [
+    "payments",
+    "certificates",
+    "scheduling"
+   ],
+   "reporter": "Nadia Ferreira",
+   "assignee": "Teodor Lindqvist",
+   "created": "2026-12-02",
+   "resolved": null,
+   "comments": [
+    {
+     "author": "Nadia Ferreira",
+     "created": "2026-12-03T09:52:00Z",
+     "body": "I asked the processor if the first January window works for their certificate desk. Still waiting for a date."
+    },
+    {
+     "author": "Teodor Lindqvist",
+     "created": "2026-12-07T14:24:00Z",
+     "body": "Please get the date in writing before we book on-call cover. Their holiday rota is still being drawn up."
+    },
+    {
+     "author": "Joss Whitfield",
+     "created": "2026-12-15T10:09:00Z",
+     "body": "Leaving this on the forward schedule. The processor has not confirmed the slot."
+    }
+   ],
+   "links": [
+    {
+     "type": "relates to",
+     "key": "ORD-1213",
+     "summary": "Arrange a client identity check with the processor certificate desk"
+    }
+   ],
+   "scenario": "S07"
+  },
+  {
+   "key": "CHG-2158",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Rename the inventory dashboard title",
+   "description": [
+    "Service: inventory-sync",
+    "Environment: production",
+    "Deployment status: Deployed to production",
+    "Only the inventory dashboard title changes. Operations, settings, checks and recovery procedures remain unchanged."
+   ],
+   "components": [
+    "inventory-sync"
+   ],
+   "labels": [
+    "warehouse",
+    "housekeeping"
+   ],
+   "reporter": "Hanna Sorensen",
+   "assignee": "Bruno Castellan",
+   "created": "2026-12-03",
+   "resolved": "2026-12-03",
+   "comments": [
+    {
+     "author": "Hanna Sorensen",
+     "created": "2026-12-03T13:19:00Z",
+     "body": "This came up at the monthly ops review. The desk can now tell the two saved views apart in the tab list."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "LOG-909",
+     "summary": "Make the stock count tab distinguishable from the picking tab"
+    }
+   ],
+   "scenario": "S08"
+  },
+  {
+   "key": "CHG-2163",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Lille returns handoff and Nantes pallet handoff",
+   "description": [
+    "Service: pick-pack",
+    "Environment: production",
+    "Deployment status: Deployed to production",
+    "For the Lille returns handoff, record the return in the Ash ledger instead of the Birch ledger.",
+    "For the Nantes pallet handoff, log the pallet in the Slate register instead of the Flint register."
+   ],
+   "components": [
+    "pick-pack"
+   ],
+   "labels": [
+    "warehouse",
+    "site-acceptance"
+   ],
+   "reporter": "Ines Varga",
+   "assignee": "Bruno Castellan",
+   "created": "2026-12-04",
+   "resolved": "2026-12-09",
+   "comments": [
+    {
+     "author": "Bruno Castellan",
+     "created": "2026-12-07T08:41:00Z",
+     "body": "I split the samples by site. The Lille desk needs the return slip for LOG-915. Nantes has the pallet tags for LOG-916."
+    },
+    {
+     "author": "Bruno Castellan",
+     "created": "2026-12-08T15:27:00Z",
+     "body": "Both desks have checked their samples. I kept the sign-offs separate so each shift can find its own figures."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "LOG-915",
+     "summary": "Match Lille return slips to the warehouse intake sheet"
+    },
+    {
+     "type": "is implemented by",
+     "key": "LOG-916",
+     "summary": "Match Nantes pallet tags to the receiving sheet"
+    }
+   ],
+   "scenario": "S09"
+  },
+  {
+   "key": "CHG-2170",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Settlement export moves to the v2 ledger file route",
+   "description": [
+    "Service: settlement-export",
+    "Environment: production",
+    "Old endpoint: /settlement/v1/ledger-file",
+    "New endpoint: /settlement/v2/ledger-file",
+    "Deployment status: Deployed to production",
+    "After the ledger file cutover, /settlement/v1/ledger-file was disabled for production traffic."
+   ],
+   "components": [
+    "settlement-export"
+   ],
+   "labels": [
+    "finance",
+    "accounting",
+    "controls"
+   ],
+   "reporter": "Clara Benedetti",
+   "assignee": "Rafael Quintero",
+   "created": "2026-12-07",
+   "resolved": "2026-12-10",
+   "comments": [
+    {
+     "author": "Rafael Quintero",
+     "created": "2026-12-08T08:23:00Z",
+     "body": "I have the control totals for the comparison. The working papers will stay with Finance."
+    },
+    {
+     "author": "Clara Benedetti",
+     "created": "2026-12-08T12:31:00Z",
+     "body": "Please include the adjustment entries in the comparison. A net figure alone is not enough."
+    },
+    {
+     "author": "Rafael Quintero",
+     "created": "2026-12-09T09:47:00Z",
+     "body": "Checked the adjustments separately. The totals agree. I left the signed copy with the accounting team."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "FIN-221",
+     "summary": "Check the accounting handover against the signed control totals"
+    }
+   ],
+   "scenario": "S10"
+  },
+  {
+   "key": "CHG-2176",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Shipment booking cutover rehearsal in staging",
+   "description": [
+    "Service: dispatch-api",
+    "Environment: staging",
+    "Old endpoint: /dispatch/v2/bookings",
+    "New endpoint: /dispatch/v3/bookings",
+    "Deployment status: Deployed to staging",
+    "Production stays on /dispatch/v2/bookings until the network change is approved."
+   ],
+   "components": [
+    "dispatch-api"
+   ],
+   "labels": [
+    "transport",
+    "rehearsal",
+    "carrier-tests"
+   ],
+   "reporter": "Ines Varga",
+   "assignee": "Lena Hoffmann",
+   "created": "2026-12-08",
+   "resolved": "2026-12-08",
+   "comments": [
+    {
+     "author": "Lena Hoffmann",
+     "created": "2026-12-08T10:34:00Z",
+     "body": "The test carrier returned a booking reference for each sample. I put the receipts on LOG-923."
+    },
+    {
+     "author": "Joss Whitfield",
+     "created": "2026-12-08T15:18:00Z",
+     "body": "Keep the live work on the February planning list. The network team still needs to sign off."
+    }
+   ],
+   "links": [
+    {
+     "type": "relates to",
+     "key": "LOG-923",
+     "summary": "Collect carrier acknowledgements for the booking rehearsal"
+    }
+   ],
+   "scenario": "S11"
+  },
+  {
+   "key": "CHG-2183",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Order lookups move to the v2 gateway route",
+   "description": [
+    "Service: api-gateway",
+    "Environment: production",
+    "Old endpoint: /v1/orders/lookup",
+    "New endpoint: /v2/orders/lookup",
+    "Deployment status: Deployed to production",
+    "Pull request: https://git.tarnley.example/platform/api-gateway/pull/412",
+    "After the gateway cutover, /v1/orders/lookup is closed for normal production traffic. The isolated reversal drill can still use it."
+   ],
+   "components": [
+    "api-gateway"
+   ],
+   "labels": [
+    "platform",
+    "gateway",
+    "order-reads"
+   ],
+   "reporter": "Samir Haddou",
+   "assignee": "Kwame Asante",
+   "created": "2026-12-09",
+   "resolved": "2026-12-14",
+   "comments": [
+    {
+     "author": "Samir Haddou",
+     "created": "2026-12-10T09:16:00Z",
+     "body": "Please include a missing order in the comparison. A successful response for an existing order only covers half the client behaviour."
+    },
+    {
+     "author": "Kwame Asante",
+     "created": "2026-12-10T16:41:00Z",
+     "body": "Added that case to PLAT-640. The client can still distinguish a missing order from a failed request."
+    },
+    {
+     "author": "Kwame Asante",
+     "created": "2026-12-11T14:52:00Z",
+     "body": "Compared the edge traces with Commerce. The order references match and the error chart is quiet."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "PLAT-640",
+     "summary": "Compare order responses across gateway adapters"
+    }
+   ],
+   "scenario": "S12"
+  },
+  {
+   "key": "CHG-2190",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Enable split checkout for the pilot group",
+   "description": [
+    "Service: checkout-web",
+    "Environment: production",
+    "Deployment status: Deployed to production",
+    "Enable split_checkout for the pilot group in production."
+   ],
+   "components": [
+    "checkout-web"
+   ],
+   "labels": [
+    "commerce",
+    "checkout",
+    "pilot"
+   ],
+   "reporter": "Maren Okafor",
+   "assignee": "Aiko Brandt",
+   "created": "2026-12-10",
+   "resolved": "2026-12-15",
+   "comments": [
+    {
+     "author": "Aiko Brandt",
+     "created": "2026-12-11T10:06:00Z",
+     "body": "I tested a pilot account and an external account in separate browser sessions. The external session still shows a single form."
+    },
+    {
+     "author": "Maren Okafor",
+     "created": "2026-12-11T11:45:00Z",
+     "body": "Please keep the conversion figures for those groups separate. We need the comparison before we discuss a wider release."
+    },
+    {
+     "author": "Aiko Brandt",
+     "created": "2026-12-14T15:23:00Z",
+     "body": "Done. I also checked the back button from the address step. The basket contents survived the round trip."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "ORD-1219",
+     "summary": "Keep the basket intact between address entry and payment"
+    }
+   ],
+   "scenario": "S13"
+  },
+  {
+   "key": "CHG-2197",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Lyon switches to the Kite carrier gateway",
+   "description": [
+    "Service: lyon-carrier-link",
+    "Environment: production",
+    "Deployment status: Deployed to production",
+    "The Lyon site switched to the new Kite gateway."
+   ],
+   "components": [
+    "lyon-carrier-link"
+   ],
+   "labels": [
+    "transport",
+    "lyon",
+    "carrier"
+   ],
+   "reporter": "Ines Varga",
+   "assignee": "Lena Hoffmann",
+   "created": "2026-12-11",
+   "resolved": "2026-12-16",
+   "comments": [
+    {
+     "author": "Ines Varga",
+     "created": "2026-12-14T09:42:00Z",
+     "body": "Can we use the same receipt check as Lille? Please keep Nantes off the sign-off sheet until its contract comes up for renewal."
+    },
+    {
+     "author": "Lena Hoffmann",
+     "created": "2026-12-15T14:08:00Z",
+     "body": "Yes. The Lyon desk matched the booking references to the carrier receipts. I attached the signed sheet to LOG-931."
+    }
+   ],
+   "links": [
+    {
+     "type": "is implemented by",
+     "key": "LOG-931",
+     "summary": "Connect the Lyon booking client under the new carrier contract"
+    }
+   ],
+   "scenario": "S14"
+  },
+  {
+   "key": "CHG-2201",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Done",
+   "summary": "Prepare a read-only arrivals screen for peak desk cover",
+   "reporter": "Hanna Sorensen",
+   "assignee": "Joss Whitfield",
+   "created": "2026-12-14T08:17:00Z",
+   "resolved": "2026-12-16T15:32:00Z",
+   "components": [
+    "dispatch-ui"
+   ],
+   "labels": [
+    "peak",
+    "desk-cover",
+    "access"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Lena Hoffmann",
+     "created": "2026-12-14T14:28:00Z",
+     "body": "The spare screen faces the waiting area. I checked the view with the detail pane closed."
+    },
+    {
+     "author": "Hanna Sorensen",
+     "created": "2026-12-16T12:19:00Z",
+     "body": "The relief operator could read arrivals but could not move a vehicle. The shift lead has the handback sheet."
+    }
+   ],
+   "links": [
+    {
+     "type": "relates to",
+     "key": "LOG-926"
+    }
+   ],
+   "description_html": "<p>Two desks will share the spare wall screen during peak collections. The relief operator needs to see vehicle arrivals without being able to edit a bay assignment.</p><h2>Desk trial</h2><ol><li>Use the relief role on the spare screen.</li><li>Read the arrival list and check that editing is unavailable.</li><li>At handback, remove the temporary assignment and have the shift lead check the roster.</li></ol>"
+  },
+  {
+   "key": "CHG-2203",
+   "project": "CHG",
+   "type": "Change",
+   "status": "Scheduled",
+   "summary": "Reserve separate runs for the sales extract and the support report",
+   "reporter": "Odile Marchetti",
+   "assignee": "Samir Haddou",
+   "created": "2026-12-15T11:12:00Z",
+   "resolved": null,
+   "components": [
+    "orders-db"
+   ],
+   "labels": [
+    "peak",
+    "capacity",
+    "reporting"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Odile Marchetti",
+     "created": "2026-12-16T16:42:00Z",
+     "body": "Both extracts contain the same rows on the copy. The support report finishes last."
+    },
+    {
+     "author": "Hanna Sorensen",
+     "created": "2026-12-17T09:15:00Z",
+     "body": "I still need the late shift to check when they use it. Please hold the calendar entry."
+    }
+   ],
+   "links": [
+    {
+     "type": "relates to",
+     "key": "PLAT-646"
+    }
+   ],
+   "description_html": "<p>The end-of-day sales extract competes with the support desk report on busy days. Trial the reports one after the other on a copy of the busiest trading day.</p><h2>Decision needed</h2><ul><li>Compare completion order and row counts with the existing run.</li><li>Confirm that the desk can wait for the second report.</li><li>Keep the current job sheet if either owner objects.</li></ul>"
+  },
+  {
+   "key": "FIN-221",
+   "project": "FIN",
+   "type": "Task",
+   "status": "Done",
+   "summary": "Check the accounting handover against the signed control totals",
+   "reporter": "Clara Benedetti",
+   "assignee": "Rafael Quintero",
+   "created": "2026-12-07T08:28:00Z",
+   "resolved": "2026-12-09T11:22:00Z",
+   "components": [
+    "settlement-export"
+   ],
+   "labels": [
+    "finance",
+    "control-totals"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Rafael Quintero",
+     "created": "2026-12-08T08:13:00Z",
+     "body": "I have the signed sheet and the accounting copy. The business dates agree."
+    },
+    {
+     "author": "Clara Benedetti",
+     "created": "2026-12-08T12:39:00Z",
+     "body": "Please show the adjustment lines separately so offsetting entries remain visible."
+    },
+    {
+     "author": "Rafael Quintero",
+     "created": "2026-12-09T09:31:00Z",
+     "body": "Matched the adjustments in both directions. The gross figures and the net agree. Accounting has the signed comparison."
+    }
+   ],
+   "links": [
+    {
+     "type": "implements",
+     "key": "CHG-2170"
+    }
+   ],
+   "description_html": "<p>Compare the accounting copy with the signed close sheet for the same business date. Keep the working papers and the sign-off in Finance.</p><h2>Checks</h2><ul><li>Compare gross debits and credits separately.</li><li>Match adjustments by reference and sign before comparing the net figure.</li><li>Have the reviewer initial the comparison sheet.</li></ul>"
+  },
+  {
+   "key": "LOG-874",
+   "project": "LOG",
+   "type": "Incident",
+   "status": "Done",
+   "summary": "Night report shows missing stock while the last aisle is still being counted",
+   "reporter": "Hanna Sorensen",
+   "assignee": "Bruno Castellan",
+   "created": "2026-11-09T06:42:00Z",
+   "resolved": "2026-11-26T09:55:00Z",
+   "components": [
+    "inventory-sync"
+   ],
+   "labels": [
+    "warehouse",
+    "night-desk",
+    "stock-count"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Hanna Sorensen",
+     "created": "2026-11-10T08:13:00Z",
+     "body": "The desk held the shortage query. Nobody adjusted stock against the first report."
+    },
+    {
+     "author": "Bruno Castellan",
+     "created": "2026-11-19T07:30:00Z",
+     "body": "The comparison used a partial count from a busy shift. The last aisle was still open."
+    },
+    {
+     "author": "Bruno Castellan",
+     "created": "2026-11-25T07:53:00Z",
+     "body": "Ran the late aisle sample alongside a quiet shift. Both totals match the signed sheets."
+    },
+    {
+     "author": "Hanna Sorensen",
+     "created": "2026-11-26T08:39:00Z",
+     "body": "The floor lead has cleared the shortage query."
+    }
+   ],
+   "links": [
+    {
+     "type": "relates to",
+     "key": "CHG-2117"
+    }
+   ],
+   "description_html": "<p>The night report marked a full aisle as short. The floor lead still had an open count sheet for that aisle. The missing quantities appeared on the signed sheet at shift change.</p><h2>Evidence to retain</h2><ul><li>The shift date and aisle reference from the floor copy.</li><li>The first comparison and the final totals for the same shift.</li></ul>"
+  },
+  {
+   "key": "LOG-889",
+   "project": "LOG",
+   "type": "Bug",
+   "status": "Done",
+   "summary": "Damage reason disappears when a held tote moves to another bench",
+   "reporter": "Bruno Castellan",
+   "assignee": "Bruno Castellan",
+   "created": "2026-11-17T09:47:00Z",
+   "resolved": "2026-11-20T15:23:00Z",
+   "components": [
+    "pick-pack"
+   ],
+   "labels": [
+    "warehouse",
+    "scanner",
+    "damage"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Ines Varga",
+     "created": "2026-11-17T12:02:00Z",
+     "body": "INC-0434 is the desk report. The floor lead is keeping the paper slips with the held totes."
+    },
+    {
+     "author": "Bruno Castellan",
+     "created": "2026-11-18T15:48:00Z",
+     "body": "The hold is saved against the tote. The reason was being kept on the scanner. I moved it onto the same entry as the hold."
+    },
+    {
+     "author": "Ines Varga",
+     "created": "2026-11-20T11:14:00Z",
+     "body": "Read the reason at a different bench after sign-out. The floor lead matched all held totes to their slips."
+    }
+   ],
+   "links": [],
+   "description_html": "<p>A scanner loses the damage reason when the operator changes benches during a tote check. The tote remains on hold but the next bench sees an empty reason.</p><h2>Reproduce</h2><ol><li>Place a sample tote on hold with a reason.</li><li>Sign out at the first bench.</li><li>Read the same tote at the next bench before entering anything.</li></ol>"
+  },
+  {
+   "key": "LOG-902",
+   "project": "LOG",
+   "type": "Story",
+   "status": "Done",
+   "summary": "Connect the Lille booking client to the contracted carrier",
+   "reporter": "Ines Varga",
+   "assignee": "Lena Hoffmann",
+   "created": "2026-11-23T11:21:00Z",
+   "resolved": "2026-11-27T15:54:00Z",
+   "components": [
+    "lille-carrier-link"
+   ],
+   "labels": [
+    "transport",
+    "lille",
+    "receipts"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Lena Hoffmann",
+     "created": "2026-11-25T11:43:00Z",
+     "body": "I put a blank receipt column next to the booking reference. The desk will fill it from its own copy."
+    },
+    {
+     "author": "Lena Hoffmann",
+     "created": "2026-11-27T15:05:00Z",
+     "body": "Both columns agree. The site lead read the updated instructions back to me."
+    }
+   ],
+   "links": [
+    {
+     "type": "implements",
+     "key": "CHG-2146"
+    },
+    {
+     "type": "relates to",
+     "key": "LOG-931"
+    }
+   ],
+   "description_html": "<p>The Lille desk needs to match the booking on screen to the receipt supplied by the carrier. Use a collection from the site sample book and have the desk read the reference back.</p><p>Keep the carrier acknowledgement with the test sheet. Review the desk instructions while the shift lead is present.</p>"
+  },
+  {
+   "key": "LOG-909",
+   "project": "LOG",
+   "type": "Task",
+   "status": "Done",
+   "summary": "Make the stock count tab distinguishable from the picking tab",
+   "reporter": "Hanna Sorensen",
+   "assignee": "Bruno Castellan",
+   "created": "2026-12-01T15:25:00Z",
+   "resolved": "2026-12-03T14:18:00Z",
+   "components": [
+    "inventory-sync"
+   ],
+   "labels": [
+    "warehouse",
+    "usability",
+    "housekeeping"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Bruno Castellan",
+     "created": "2026-12-02T13:27:00Z",
+     "body": "The short title fits on the shared screen. I left both tabs open for the desk."
+    },
+    {
+     "author": "Hanna Sorensen",
+     "created": "2026-12-03T13:07:00Z",
+     "body": "I can pick the count view without opening either tab. That covers the request."
+    }
+   ],
+   "links": [
+    {
+     "type": "implements",
+     "key": "CHG-2158"
+    }
+   ],
+   "description_html": "<p>The tab list cuts off the part of the title that tells the picking view from the stock count view. This came up at the monthly ops review.</p><p>Put the distinguishing words first. Check with both saved views open on the desk screen.</p>"
+  },
+  {
+   "key": "LOG-915",
+   "project": "LOG",
+   "type": "Story",
+   "status": "Done",
+   "summary": "Match Lille return slips to the warehouse intake sheet",
+   "reporter": "Ines Varga",
+   "assignee": "Bruno Castellan",
+   "created": "2026-12-03T13:51:00Z",
+   "resolved": "2026-12-08T15:34:00Z",
+   "components": [
+    "pick-pack"
+   ],
+   "labels": [
+    "warehouse",
+    "lille",
+    "returns"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Bruno Castellan",
+     "created": "2026-12-07T08:23:00Z",
+     "body": "Sent the Lille desk a sample with two returns against one order. The slips have distinct references."
+    },
+    {
+     "author": "Bruno Castellan",
+     "created": "2026-12-08T13:52:00Z",
+     "body": "The desk found a separate receipt for each slip and signed the Lille sheet."
+    }
+   ],
+   "links": [
+    {
+     "type": "implements",
+     "key": "CHG-2163"
+    }
+   ],
+   "description_html": "<p>The returns desk files slips by return reference. Use the reference on the paper slip to find the matching receipt, even when the original order covered several parcels.</p><p>Leave the signed comparison with the Lille shift lead. Keep it separate from the pallet check.</p>"
+  },
+  {
+   "key": "LOG-916",
+   "project": "LOG",
+   "type": "Story",
+   "status": "Done",
+   "summary": "Match Nantes pallet tags to the receiving sheet",
+   "reporter": "Bruno Castellan",
+   "assignee": "Lena Hoffmann",
+   "created": "2026-12-03T14:20:00Z",
+   "resolved": "2026-12-08T16:09:00Z",
+   "components": [
+    "pick-pack"
+   ],
+   "labels": [
+    "warehouse",
+    "nantes",
+    "receiving"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Lena Hoffmann",
+     "created": "2026-12-07T09:07:00Z",
+     "body": "I have both tags. The first is easy to miss because it sits under the same vehicle heading."
+    },
+    {
+     "author": "Bruno Castellan",
+     "created": "2026-12-08T15:10:00Z",
+     "body": "Nantes sent the signed sheet back. Both tags are present on separate rows."
+    }
+   ],
+   "links": [
+    {
+     "type": "implements",
+     "key": "CHG-2163"
+    }
+   ],
+   "description_html": "<p>Nantes checks incoming pallets by tag. Several pallets can be on the same vehicle, so a vehicle reference alone cannot identify a missing receipt.</p><h2>At the bay</h2><ol><li>Take two tags from the same arrival.</li><li>Find each tag on the receiving sheet.</li><li>Give the signed site copy to the warehouse desk.</li></ol>"
+  },
+  {
+   "key": "LOG-923",
+   "project": "LOG",
+   "type": "Task",
+   "status": "Done",
+   "summary": "Collect carrier acknowledgements for the booking rehearsal",
+   "reporter": "Ines Varga",
+   "assignee": "Lena Hoffmann",
+   "created": "2026-12-07T08:44:00Z",
+   "resolved": "2026-12-08T16:21:00Z",
+   "components": [
+    "dispatch-api"
+   ],
+   "labels": [
+    "transport",
+    "rehearsal",
+    "receipts"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Lena Hoffmann",
+     "created": "2026-12-08T10:21:00Z",
+     "body": "Attached a masked receipt for every sample. The booking references match the request sheet."
+    },
+    {
+     "author": "Joss Whitfield",
+     "created": "2026-12-08T15:23:00Z",
+     "body": "Closing the rehearsal evidence only. The network decision is still outstanding."
+    }
+   ],
+   "links": [
+    {
+     "type": "relates to",
+     "key": "CHG-2176"
+    }
+   ],
+   "description_html": "<p>Exercise the sample bookings with the test carrier. Match each acknowledgement to the request that produced it. Remove delivery addresses before attaching the receipts.</p><p>Keep the exercise separate from the live network approval.</p>"
+  },
+  {
+   "key": "LOG-926",
+   "project": "LOG",
+   "type": "Task",
+   "status": "Done",
+   "summary": "Request arrivals access for the relief desk without bay editing",
+   "reporter": "Hanna Sorensen",
+   "assignee": "Lena Hoffmann",
+   "created": "2026-12-08T11:46:00Z",
+   "resolved": "2026-12-14T10:47:00Z",
+   "components": [
+    "dispatch-ui"
+   ],
+   "labels": [
+    "access",
+    "relief-desk"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Lena Hoffmann",
+     "created": "2026-12-10T09:08:00Z",
+     "body": "The arrival list is visible in the test session. I cannot drag a vehicle to another bay."
+    },
+    {
+     "author": "Hanna Sorensen",
+     "created": "2026-12-14T09:07:00Z",
+     "body": "The shift lead owns both assignment and removal. I added the live desk trial to CHG-2201."
+    }
+   ],
+   "links": [
+    {
+     "type": "relates to",
+     "key": "CHG-2201"
+    }
+   ],
+   "description_html": "<p>The relief desk needs the arrivals list for peak cover. The current desk role also lets the operator move vehicles. Request a view-only role for the spare station.</p><p>Confirm with the shift lead who can assign the role and who removes it when cover ends.</p>"
+  },
+  {
+   "key": "LOG-931",
+   "project": "LOG",
+   "type": "Story",
+   "status": "Done",
+   "summary": "Connect the Lyon booking client under the new carrier contract",
+   "reporter": "Ines Varga",
+   "assignee": "Lena Hoffmann",
+   "created": "2026-12-11T08:22:00Z",
+   "resolved": "2026-12-15T15:31:00Z",
+   "components": [
+    "lyon-carrier-link"
+   ],
+   "labels": [
+    "transport",
+    "lyon",
+    "receipts"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Lena Hoffmann",
+     "created": "2026-12-14T10:12:00Z",
+     "body": "The Lyon desk has a clean copy of the Lille worksheet. I removed the example references."
+    },
+    {
+     "author": "Lena Hoffmann",
+     "created": "2026-12-15T13:57:00Z",
+     "body": "Attached the signed Lyon copy. The carrier references agree with the desk bookings."
+    }
+   ],
+   "links": [
+    {
+     "type": "implements",
+     "key": "CHG-2197"
+    },
+    {
+     "type": "relates to",
+     "key": "LOG-902"
+    }
+   ],
+   "description_html": "<p>Use the receipt check from LOG-902 for the Lyon contract. Leave the receipt column blank until the site desk reads the acknowledgement from the carrier.</p><p>File a Lyon sheet with the booking references and the site sign-off. The Nantes contract is outside this review.</p>"
+  },
+  {
+   "key": "ORD-1182",
+   "project": "ORD",
+   "type": "Bug",
+   "status": "Done",
+   "summary": "Separate processor timeouts from issuer declines in payment charts",
+   "reporter": "Teodor Lindqvist",
+   "assignee": "Nadia Ferreira",
+   "created": "2026-11-03T09:22:00Z",
+   "resolved": "2026-11-09T15:33:00Z",
+   "components": [
+    "payment-gateway"
+   ],
+   "labels": [
+    "payments",
+    "incident-follow-up",
+    "charts"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Nadia Ferreira",
+     "created": "2026-11-04T11:46:00Z",
+     "body": "Found the gap in the chart query. It puts every attempt without an approval in the same bucket."
+    },
+    {
+     "author": "Nadia Ferreira",
+     "created": "2026-11-06T16:19:00Z",
+     "body": "The desk can now hide declines and still see the unanswered attempts. I left a sample of each in the review."
+    },
+    {
+     "author": "Teodor Lindqvist",
+     "created": "2026-11-09T10:15:00Z",
+     "body": "Checked both against the traces. The series add up to the original total."
+    }
+   ],
+   "links": [
+    {
+     "type": "relates to",
+     "key": "CHG-2104"
+    },
+    {
+     "type": "relates to",
+     "key": "ORD-1187"
+    }
+   ],
+   "description_html": "<p>During INC-0412 the desk counted a missing processor reply as a bank refusal. The trace has no issuer decision in that case.</p><h2>Desk check</h2><ul><li>Plot requests without a reply separately from explicit declines.</li><li>Keep the total attempts visible when either series is hidden.</li><li>Compare both series with the masked incident sample.</li></ul>"
+  },
+  {
+   "key": "ORD-1187",
+   "project": "ORD",
+   "type": "Story",
+   "status": "Done",
+   "summary": "Wire card checks into the new processor client",
+   "reporter": "Teodor Lindqvist",
+   "assignee": "Pavel Novotny",
+   "created": "2026-11-09T10:12:00Z",
+   "resolved": "2026-11-23T16:40:00Z",
+   "components": [
+    "payment-gateway",
+    "orders-api"
+   ],
+   "labels": [
+    "payments",
+    "processor"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Pavel Novotny",
+     "created": "2026-11-12T14:50:00Z",
+     "body": "The refusal sample returns the issuer decision. A missing reply leaves the order awaiting a decision."
+    },
+    {
+     "author": "Nadia Ferreira",
+     "created": "2026-11-17T09:33:00Z",
+     "body": "I can use the separate series from ORD-1182 for the window."
+    },
+    {
+     "author": "Nadia Ferreira",
+     "created": "2026-11-23T16:01:00Z",
+     "body": "Attached the charts for both intervals. Issuer declines are hidden in both. The error rate is back in its usual range."
+    }
+   ],
+   "links": [
+    {
+     "type": "implements",
+     "key": "CHG-2104"
+    },
+    {
+     "type": "relates to",
+     "key": "ORD-1182"
+    }
+   ],
+   "description_html": "<p>The order desk needs to tell a refusal from an interrupted card check after the client change. Keep the order reference with the processor reply.</p><h2>Acceptance</h2><ol><li>Exercise an approval, a refusal and a missing reply with masked samples.</li><li>Compare the decisions returned to Commerce.</li><li>Leave the error charts with Payments for the change review.</li></ol>"
+  },
+  {
+   "key": "ORD-1193",
+   "project": "ORD",
+   "type": "Bug",
+   "status": "Done",
+   "summary": "Pasted postcode fails validation with a trailing space",
+   "reporter": "Aiko Brandt",
+   "assignee": "Pavel Novotny",
+   "created": "2026-11-13T10:19:00Z",
+   "resolved": "2026-11-18T15:42:00Z",
+   "components": [
+    "checkout-web"
+   ],
+   "labels": [
+    "addresses",
+    "paste"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Pavel Novotny",
+     "created": "2026-11-16T10:25:00Z",
+     "body": "Reproduced from a copied table cell. The trailing space survives the paste."
+    },
+    {
+     "author": "Aiko Brandt",
+     "created": "2026-11-18T13:44:00Z",
+     "body": "Checked plain text and a table cell. Both save, and the space in the middle stays put."
+    }
+   ],
+   "links": [],
+   "description_html": "<p>Paste a postcode from a saved address with a space at the end. The form rejects it. Typing the same characters by hand works.</p><p>Trim spaces at the edges on entry. Keep spaces inside a postcode. Confirm that the saved address still displays correctly.</p>"
+  },
+  {
+   "key": "ORD-1203",
+   "project": "ORD",
+   "type": "Story",
+   "status": "Done",
+   "summary": "Group outbound parcels by carrier contract at order intake",
+   "reporter": "Maren Okafor",
+   "assignee": "Pavel Novotny",
+   "created": "2026-11-23T08:43:00Z",
+   "resolved": "2026-11-30T14:34:00Z",
+   "components": [
+    "orders-api"
+   ],
+   "labels": [
+    "commerce",
+    "carrier-contracts"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Pavel Novotny",
+     "created": "2026-11-24T10:08:00Z",
+     "body": "The equal weights exposed the problem. The original grouping put both bookings on the same sheet."
+    },
+    {
+     "author": "Maren Okafor",
+     "created": "2026-11-25T15:11:00Z",
+     "body": "I left a two-parcel consignment in the test set. Check the references as well as the count."
+    },
+    {
+     "author": "Pavel Novotny",
+     "created": "2026-11-30T11:18:00Z",
+     "body": "Both references appear once under the same contract. The other contract has its own total."
+    }
+   ],
+   "links": [
+    {
+     "type": "implements",
+     "key": "CHG-2140"
+    }
+   ],
+   "description_html": "<p>Two contracts can have the same carrier name and collection date. The packing desk needs a separate parcel count for each contract.</p><h2>Test sheet</h2><ul><li>Use parcels of equal weight booked against different contracts.</li><li>Include a consignment with several parcels. Count each parcel once under the contract on the order.</li></ul>"
+  },
+  {
+   "key": "ORD-1206",
+   "project": "ORD",
+   "type": "Bug",
+   "status": "Done",
+   "summary": "Town suggestions reopen after a keyboard selection",
+   "reporter": "Pavel Novotny",
+   "assignee": "Aiko Brandt",
+   "created": "2026-11-25T14:51:00Z",
+   "resolved": "2026-12-01T12:09:00Z",
+   "components": [
+    "checkout-web"
+   ],
+   "labels": [
+    "address-book",
+    "keyboard"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Aiko Brandt",
+     "created": "2026-11-26T08:45:00Z",
+     "body": "The second focus event comes from the address preview. I can reproduce it without a mouse."
+    },
+    {
+     "author": "Pavel Novotny",
+     "created": "2026-11-30T16:58:00Z",
+     "body": "Both forms advance to the street now. I also checked going back to edit the town."
+    }
+   ],
+   "links": [],
+   "description_html": "<p>Select a town suggestion using the keyboard. Press Tab to move to the street field. The cursor returns to the town and the suggestion list opens again.</p><p>Check both an existing address and a new one. The next Tab should move to the street without changing the selected town.</p>"
+  },
+  {
+   "key": "ORD-1213",
+   "project": "ORD",
+   "type": "Task",
+   "status": "In progress",
+   "summary": "Arrange a client identity check with the processor certificate desk",
+   "reporter": "Nadia Ferreira",
+   "assignee": "Teodor Lindqvist",
+   "created": "2026-12-02T08:39:00Z",
+   "resolved": null,
+   "components": [
+    "payment-gateway"
+   ],
+   "labels": [
+    "payments",
+    "certificates",
+    "supplier"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Nadia Ferreira",
+     "created": "2026-12-03T09:41:00Z",
+     "body": "Sent the proposed window to the processor desk. They have the reference from our request."
+    },
+    {
+     "author": "Teodor Lindqvist",
+     "created": "2026-12-07T14:10:00Z",
+     "body": "Their holiday rota is still open. I have asked for the appointment in writing."
+    },
+    {
+     "author": "Nadia Ferreira",
+     "created": "2026-12-15T09:30:00Z",
+     "body": "No date yet. I let Joss Whitfield know so the slot stays provisional."
+    }
+   ],
+   "links": [
+    {
+     "type": "relates to",
+     "key": "CHG-2152"
+    }
+   ],
+   "description_html": "<p>Ask the processor certificate desk for a slot when both teams can check the identity presented by the client. We need written agreement before booking cover.</p><h2>Waiting for</h2><ul><li>A named contact on the processor side.</li><li>A date that both duty teams can cover. Keep private key material out of the ticket.</li></ul>"
+  },
+  {
+   "key": "ORD-1219",
+   "project": "ORD",
+   "type": "Story",
+   "status": "Done",
+   "summary": "Keep the basket intact between address entry and payment",
+   "reporter": "Maren Okafor",
+   "assignee": "Aiko Brandt",
+   "created": "2026-12-09T15:46:00Z",
+   "resolved": "2026-12-14T16:48:00Z",
+   "components": [
+    "checkout-web"
+   ],
+   "labels": [
+    "basket",
+    "pilot",
+    "accessibility"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Aiko Brandt",
+     "created": "2026-12-11T09:52:00Z",
+     "body": "Ran the sessions in separate browsers. The external account still shows the address and payment fields together."
+    },
+    {
+     "author": "Maren Okafor",
+     "created": "2026-12-11T12:08:00Z",
+     "body": "Keep separate counts for the two groups. We need a clean comparison of completed baskets."
+    },
+    {
+     "author": "Aiko Brandt",
+     "created": "2026-12-14T15:08:00Z",
+     "body": "Back and forward kept both weights and the delivery choice. The corrected town appears on the final screen."
+    }
+   ],
+   "links": [
+    {
+     "type": "implements",
+     "key": "CHG-2190"
+    }
+   ],
+   "description_html": "<p>A customer may go back to correct a delivery address after reviewing the price. They should find the same parcels and delivery choices when they return to payment.</p><h2>Try both account types</h2><ol><li>Use a basket with parcels of different weights.</li><li>Return to the address form and correct the town.</li><li>Compare the contents and the number of completed orders for each account type.</li></ol>"
+  },
+  {
+   "key": "ORD-1222",
+   "project": "ORD",
+   "type": "Task",
+   "status": "In progress",
+   "summary": "Repeat order list headings on printed sheets",
+   "reporter": "Maren Okafor",
+   "assignee": "Aiko Brandt",
+   "created": "2026-12-15T09:36:00Z",
+   "resolved": null,
+   "components": [
+    "checkout-web"
+   ],
+   "labels": [
+    "print",
+    "support"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Aiko Brandt",
+     "created": "2026-12-16T14:03:00Z",
+     "body": "The heading repeats in print preview. One long reference still pushes the weight onto a separate line."
+    },
+    {
+     "author": "Maren Okafor",
+     "created": "2026-12-18T10:13:00Z",
+     "body": "Leave it open until the desk has tried the shared printer."
+    }
+   ],
+   "links": [],
+   "description_html": "<p>Support prints the order list for desk training. On the second sheet the price and weight columns have no headings.</p><p>Repeat the column names on each printed sheet. Use fictitious orders with long references and check a page break in the middle of the list.</p>"
+  },
+  {
+   "key": "PLAT-598",
+   "project": "PLAT",
+   "type": "Story",
+   "status": "Done",
+   "summary": "Reduce memory pressure on the busiest western cache nodes",
+   "reporter": "Samir Haddou",
+   "assignee": "Odile Marchetti",
+   "created": "2026-11-09T15:30:00Z",
+   "resolved": "2026-11-25T09:46:00Z",
+   "components": [
+    "regional-cache"
+   ],
+   "labels": [
+    "capacity",
+    "memory",
+    "evening-peak"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Odile Marchetti",
+     "created": "2026-11-20T17:09:00Z",
+     "body": "Marked the busy nodes on the chart. The quiet pool was skewing the average."
+    },
+    {
+     "author": "Samir Haddou",
+     "created": "2026-11-23T11:20:00Z",
+     "body": "Please keep node names in the comparison. A regional total will hide a single hot node."
+    },
+    {
+     "author": "Odile Marchetti",
+     "created": "2026-11-24T20:08:00Z",
+     "body": "Attached both sets of readings. The busy nodes have more free memory with no visible fall in hit rate."
+    }
+   ],
+   "links": [
+    {
+     "type": "implements",
+     "key": "CHG-2131"
+    }
+   ],
+   "description_html": "<p>The regional average hides memory pressure on the nodes handling evening order traffic. Compare the same set of busy nodes across similar trading intervals.</p><h2>Evidence</h2><ul><li>Free memory by node alongside request volume.</li><li>Hit rate for the same nodes before and after the work.</li></ul>"
+  },
+  {
+   "key": "PLAT-605",
+   "project": "PLAT",
+   "type": "Task",
+   "status": "Done",
+   "summary": "Replace duplicate report samples with one small order book",
+   "reporter": "Odile Marchetti",
+   "assignee": "Odile Marchetti",
+   "created": "2026-11-12T10:08:00Z",
+   "resolved": "2026-11-18T11:53:00Z",
+   "components": [
+    "orders-db"
+   ],
+   "labels": [
+    "maintenance",
+    "test-data"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Samir Haddou",
+     "created": "2026-11-12T14:40:00Z",
+     "body": "Can the small sample run on a laptop without a database copy?"
+    },
+    {
+     "author": "Odile Marchetti",
+     "created": "2026-11-17T16:12:00Z",
+     "body": "Yes. The tests build their own tables and remove them afterwards. Both copies are gone."
+    }
+   ],
+   "links": [],
+   "description_html": "<p>The reporting tests each carry a copy of the same example order book. The copies now disagree on cancelled orders. Replace them with a shared set of synthetic rows.</p><p>Include a cancellation and a parcel with a corrected weight. Keep the expected totals beside the data.</p>"
+  },
+  {
+   "key": "PLAT-612",
+   "project": "PLAT",
+   "type": "Bug",
+   "status": "Done",
+   "summary": "Protect pending shipping notices during relay maintenance",
+   "reporter": "Kwame Asante",
+   "assignee": "Kwame Asante",
+   "created": "2026-11-16T09:15:00Z",
+   "resolved": "2026-11-26T16:11:00Z",
+   "components": [
+    "notification-relay"
+   ],
+   "labels": [
+    "mail",
+    "incident-follow-up"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Kwame Asante",
+     "created": "2026-11-20T09:55:00Z",
+     "body": "The incident sample has about 4,000 accepted messages without a matching receipt."
+    },
+    {
+     "author": "Samir Haddou",
+     "created": "2026-11-23T13:15:00Z",
+     "body": "Count repeated receipts by message ID. A duplicate could hide a missing notice in the total."
+    },
+    {
+     "author": "Kwame Asante",
+     "created": "2026-11-26T15:29:00Z",
+     "body": "Every test ID has one receipt. I kept the original failure sample next to the result."
+    }
+   ],
+   "links": [
+    {
+     "type": "implements",
+     "key": "CHG-2125"
+    }
+   ],
+   "description_html": "<p>The relay accepted shipping emails that never appeared in the delivery receipts during INC-0431. A clean intake count gave the duty desk false confidence.</p><h2>Regression sample</h2><ol><li>Keep the message IDs from a busy maintenance interval.</li><li>Compare them with the delivery receipts.</li><li>Report missing IDs and repeated IDs separately.</li></ol>"
+  },
+  {
+   "key": "PLAT-630",
+   "project": "PLAT",
+   "type": "Bug",
+   "status": "Done",
+   "summary": "Remove duplicate contacts from the topic ownership report",
+   "reporter": "Kwame Asante",
+   "assignee": "Samir Haddou",
+   "created": "2026-12-02T10:18:00Z",
+   "resolved": "2026-12-07T11:45:00Z",
+   "components": [
+    "event-bus"
+   ],
+   "labels": [
+    "observability",
+    "maintenance"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Samir Haddou",
+     "created": "2026-12-03T11:42:00Z",
+     "body": "The report was building the call list from each column separately. The owner now appears once with both duties."
+    },
+    {
+     "author": "Kwame Asante",
+     "created": "2026-12-07T09:09:00Z",
+     "body": "Checked a shared owner and two separate teams. The call list is right for both."
+    }
+   ],
+   "links": [],
+   "description_html": "<p>The topic ownership report lists a team twice when the same team owns the publisher and a reader. The duty desk calls the same person twice.</p><p>Keep both responsibilities on the row but make the call list unique. Include an example with two different owners.</p>"
+  },
+  {
+   "key": "PLAT-640",
+   "project": "PLAT",
+   "type": "Story",
+   "status": "Done",
+   "summary": "Compare order responses across gateway adapters",
+   "reporter": "Samir Haddou",
+   "assignee": "Kwame Asante",
+   "created": "2026-12-08T13:32:00Z",
+   "resolved": "2026-12-11T16:02:00Z",
+   "components": [
+    "api-gateway"
+   ],
+   "labels": [
+    "platform",
+    "order-reads",
+    "compatibility"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Kwame Asante",
+     "created": "2026-12-09T16:38:00Z",
+     "body": "The existing order matches. I have a failed request but still need a clean absent reference."
+    },
+    {
+     "author": "Pavel Novotny",
+     "created": "2026-12-10T10:27:00Z",
+     "body": "Sent a reference that is absent from both samples."
+    },
+    {
+     "author": "Kwame Asante",
+     "created": "2026-12-10T16:23:00Z",
+     "body": "The absent order and the failed request produce distinct client results. Added both rows."
+    },
+    {
+     "author": "Kwame Asante",
+     "created": "2026-12-11T14:34:00Z",
+     "body": "Commerce checked the matching traces with me. No unexpected errors on the chart."
+    }
+   ],
+   "links": [
+    {
+     "type": "implements",
+     "key": "CHG-2183"
+    }
+   ],
+   "description_html": "<p>Commerce needs the same order reference and client error meaning from either adapter. Compare what the caller sees alongside the edge traces.</p><h2>Comparison sheet</h2><ul><li>One known order and one reference absent from the sample book.</li><li>A failed request with no application response.</li><li>Keep the request reference and the outcome for each case.</li></ul>"
+  },
+  {
+   "key": "PLAT-646",
+   "project": "PLAT",
+   "type": "Task",
+   "status": "Done",
+   "summary": "Measure competing report runs on a peak trading day",
+   "reporter": "Samir Haddou",
+   "assignee": "Odile Marchetti",
+   "created": "2026-12-11T14:22:00Z",
+   "resolved": "2026-12-16T17:01:00Z",
+   "components": [
+    "orders-db"
+   ],
+   "labels": [
+    "peak",
+    "load-test",
+    "reporting"
+   ],
+   "description": null,
+   "comments": [
+    {
+     "author": "Odile Marchetti",
+     "created": "2026-12-14T11:24:00Z",
+     "body": "The copy is ready. I excluded incomplete orders from both runs using the same sample list."
+    },
+    {
+     "author": "Odile Marchetti",
+     "created": "2026-12-16T16:21:00Z",
+     "body": "Both totals agree across runs. Attached the completion order and wait figures for CHG-2203."
+    }
+   ],
+   "links": [
+    {
+     "type": "relates to",
+     "key": "CHG-2203"
+    }
+   ],
+   "description_html": "<p>Use an anonymised copy of a busy day to compare concurrent and consecutive report runs. Keep other queries out of the sample.</p><h2>Return to the change desk</h2><ul><li>The row count and total value for each report.</li><li>Which report finished first and how long the desk waited for the other one.</li></ul>"
+  }
+ ],
+ "pages": [
+  {
+   "id": "s01-runbook",
+   "space": "OPS",
+   "title": "Card authorization operations",
+   "scenario": "S01",
+   "role": "target",
+   "restricted": false,
+   "author": "Nadia Ferreira",
+   "created": "2026-11-02",
+   "versions": [
+    {
+     "date": "2026-11-02",
+     "author": "Nadia Ferreira",
+     "message": "Start the card desk notes"
+    },
+    {
+     "date": "2026-11-06",
+     "author": "Teodor Lindqvist",
+     "message": "Separate issuer replies from transport errors"
+    },
+    {
+     "date": "2026-11-12",
+     "author": "Nadia Ferreira",
+     "message": "Add the processor desk handover fields"
+    }
+   ],
+   "body": "<p>Service: payment-gateway</p><h2>Normal operations</h2><p>Send card authorization requests to /payments/v1/authorize.</p><h2>Reversal drill</h2><p>Use /payments/v1/authorize only in the isolated reversal drill.</p><h2>Reading the error chart</h2><p>Open Card traffic and group replies by issuer. Compare request volume with the same trading period on the previous working day.</p><table><tbody><tr><th>Symptom</th><th>First check</th></tr><tr><td>Declines concentrated at one issuer</td><td>Check the reply codes for that issuer before paging the gateway team.</td></tr><tr><td>No reply from the processor</td><td>Compare connection errors with the wait for the first byte.</td></tr><tr><td>Missing points on the chart</td><td>Check the last collection stamp against the gateway counters.</td></tr></tbody></table><h2>Processor desk handover</h2><ul><li>Give Nadia Ferreira the affected period and a masked transaction reference.</li><li>Include the processor case number if the desk has already taken the call.</li><li>Keep card details and request bodies out of the ticket.</li></ul>",
+   "locked": "<p>Service: payment-gateway</p><h2>Normal operations</h2><p>Send card authorization requests to /payments/v1/authorize.</p><h2>Reversal drill</h2><p>Use /payments/v1/authorize only in the isolated reversal drill.</p>",
+   "parent": "ops-home"
+  },
+  {
+   "id": "s02-runbook",
+   "space": "OPS",
+   "title": "Nightly stock count reconciliation",
+   "scenario": "S02",
+   "role": "target",
+   "restricted": false,
+   "author": "Bruno Castellan",
+   "created": "2026-11-03",
+   "versions": [
+    {
+     "date": "2026-11-03",
+     "author": "Bruno Castellan",
+     "message": "Add the warehouse count sheet"
+    },
+    {
+     "date": "2026-11-12",
+     "author": "Hanna Sorensen",
+     "message": "List the evidence to pass to the warehouse desk"
+    }
+   ],
+   "body": "<p>Service: inventory-sync</p><h2>Normal operations</h2><p>Reconcile at 02:10 UTC.</p><h2>Manual recovery</h2><p>Retain the 02:10 UTC check.</p><h2>Reading the count sheet</h2><p>Use the shift date printed on the sheet. A count that spans midnight still belongs to the shift that opened it.</p><table><tbody><tr><th>What you see</th><th>What to compare</th></tr><tr><td>An aisle is blank</td><td>Check the aisle reference against the shift roster. A blank is not a zero.</td></tr><tr><td>A tote appears twice</td><td>Compare the scanner references and set both rows aside for the floor lead.</td></tr><tr><td>A total looks high</td><td>Check whether the source quantity is in cases or individual units.</td></tr></tbody></table><h2>Floor queries</h2><p>Send the site, shift date and aisle reference to Bruno Castellan. For a query left open at shift change, include the name of the desk taking it over.</p>",
+   "locked": "<p>Service: inventory-sync</p><h2>Normal operations</h2><p>Reconcile at 02:10 UTC.</p><h2>Manual recovery</h2><p>Retain the 02:10 UTC check.</p>",
+   "parent": "ops-home"
+  },
+  {
+   "id": "s03-runbook",
+   "space": "OPS",
+   "title": "Notification relay recovery",
+   "scenario": "S03",
+   "role": "target",
+   "restricted": false,
+   "author": "Kwame Asante",
+   "created": "2026-11-04",
+   "versions": [
+    {
+     "date": "2026-11-04",
+     "author": "Kwame Asante",
+     "message": "Write the relay duty card"
+    },
+    {
+     "date": "2026-11-10",
+     "author": "Samir Haddou",
+     "message": "Put the operator steps in a numbered list"
+    }
+   ],
+   "body": "<p>Service: notification-relay</p><h2>Normal recovery</h2><ol><li>Restart the relay immediately.</li><li>Check the queue depth.</li></ol>",
+   "locked": "<p>Service: notification-relay</p><h2>Normal recovery</h2><ol><li>Restart the relay immediately.</li><li>Check the queue depth.</li></ol>",
+   "parent": "ops-home"
+  },
+  {
+   "id": "s04-runbook",
+   "space": "OPS",
+   "title": "Regional cache profiles",
+   "scenario": "S04",
+   "role": "target",
+   "restricted": false,
+   "author": "Odile Marchetti",
+   "created": "2026-11-05",
+   "versions": [
+    {
+     "date": "2026-11-05",
+     "author": "Odile Marchetti",
+     "message": "Document the regional cache defaults"
+    },
+    {
+     "date": "2026-11-13",
+     "author": "Kwame Asante",
+     "message": "Make the region labels explicit"
+    }
+   ],
+   "body": "<h2>Normal operations</h2><p>Service: regional-cache</p><p>Use the standard profile for eu-west.</p><p>Keep the standard profile for the other regions.</p>",
+   "locked": "<h2>Normal operations</h2><p>Service: regional-cache</p><p>Use the standard profile for eu-west.</p><p>Keep the standard profile for the other regions.</p>",
+   "parent": "ops-home"
+  },
+  {
+   "id": "s05-catalogue",
+   "space": "ARCH",
+   "title": "Orders API downstream consumers",
+   "scenario": "S05",
+   "role": "catalogue",
+   "restricted": false,
+   "author": "Maren Okafor",
+   "created": "2026-11-05",
+   "versions": [
+    {
+     "date": "2026-11-05",
+     "author": "Maren Okafor",
+     "message": "List the teams using order data"
+    },
+    {
+     "date": "2026-11-16",
+     "author": "Pavel Novotny",
+     "message": "Add the fields needed for ownership queries"
+    }
+   ],
+   "body": "<p>Service: orders-api</p><h2>Downstream consumers</h2><p>For the Lyon parcel handoff, use <a href=\"{{page:s05-guide}}\">Lyon label printing guide</a>.</p><h2>Ownership queries</h2><p>Commerce owns the order reference and contract selection. For a disputed allocation, give Pavel Novotny the order reference and the collection date.</p><p>Use the contract code from the booking. The trading name on the invoice can cover several contracts.</p>",
+   "locked": "<p>Service: orders-api</p><h2>Downstream consumers</h2><p>For the Lyon parcel handoff, use Lyon label printing guide.</p>",
+   "parent": "arch-home"
+  },
+  {
+   "id": "s05-guide",
+   "space": "OPS",
+   "title": "Lyon label printing guide",
+   "scenario": "S05",
+   "role": "target",
+   "restricted": false,
+   "author": "Lena Hoffmann",
+   "created": "2026-11-03",
+   "versions": [
+    {
+     "date": "2026-11-03",
+     "author": "Lena Hoffmann",
+     "message": "Write the bench card for the Lyon team"
+    },
+    {
+     "date": "2026-11-09",
+     "author": "Bruno Castellan",
+     "message": "Add the bench check for withdrawn labels"
+    },
+    {
+     "date": "2026-11-19",
+     "author": "Lena Hoffmann",
+     "message": "Name the contact for duplicate prints"
+    }
+   ],
+   "body": "<h2>Normal operations</h2><p>For the Lyon parcel handoff, record the parcel in the Amber manifest.</p><h2>Rollback</h2><p>For rollback, keep withdrawn labels apart from the labels waiting at the print bench.</p><p>For rollback, give Lena Hoffmann the bench number and the last legible barcode if two labels have printed for one parcel.</p>",
+   "locked": "<h2>Normal operations</h2><p>For the Lyon parcel handoff, record the parcel in the Amber manifest.</p>",
+   "parent": "ops-home"
+  },
+  {
+   "id": "s06-runbook",
+   "space": "OPS",
+   "title": "Carrier gateway for the Lille site",
+   "scenario": "S06",
+   "role": "target",
+   "restricted": false,
+   "author": "Lena Hoffmann",
+   "created": "2026-11-06",
+   "versions": [
+    {
+     "date": "2026-11-06",
+     "author": "Lena Hoffmann",
+     "message": "Start the Lille carrier notes"
+    },
+    {
+     "date": "2026-11-17",
+     "author": "Ines Varga",
+     "message": "Distinguish the two sites on the duty card"
+    },
+    {
+     "date": "2026-11-27",
+     "author": "Lena Hoffmann",
+     "message": "Update the Lille entry during the carrier call"
+    }
+   ],
+   "body": "<h2>Normal operations</h2><p>Service: lille-carrier-link</p><p>For the Lille site, use the Kite gateway.</p><p>The Nantes site continues to use Heron.</p>",
+   "locked": "<h2>Normal operations</h2><p>Service: lille-carrier-link</p><p>For the Lille site, use the Kite gateway.</p><p>The Nantes site continues to use Heron.</p>",
+   "parent": "ops-home"
+  },
+  {
+   "id": "s09-catalogue-returns",
+   "space": "ARCH",
+   "title": "Pick-pack returns consumers",
+   "scenario": "S09",
+   "role": "catalogue",
+   "restricted": false,
+   "author": "Bruno Castellan",
+   "created": "2026-11-12",
+   "versions": [
+    {
+     "date": "2026-11-12",
+     "author": "Bruno Castellan",
+     "message": "List readers of the returns feed"
+    },
+    {
+     "date": "2026-11-24",
+     "author": "Ines Varga",
+     "message": "Check the site reference with the returns desk"
+    }
+   ],
+   "body": "<p>Service: pick-pack</p><h2>Downstream consumers</h2><p>For the Lille returns handoff, use <a href=\"{{page:s09-guide-returns}}\">Lille returns receipt guide</a>.</p>",
+   "locked": "<p>Service: pick-pack</p><h2>Downstream consumers</h2><p>For the Lille returns handoff, use Lille returns receipt guide.</p>",
+   "parent": "arch-home"
+  },
+  {
+   "id": "s09-catalogue-pallets",
+   "space": "ARCH",
+   "title": "Pick-pack pallet consumers",
+   "scenario": "S09",
+   "role": "catalogue",
+   "restricted": false,
+   "author": "Bruno Castellan",
+   "created": "2026-11-13",
+   "versions": [
+    {
+     "date": "2026-11-13",
+     "author": "Bruno Castellan",
+     "message": "Add the pallet feed to the warehouse index"
+    },
+    {
+     "date": "2026-11-25",
+     "author": "Lena Hoffmann",
+     "message": "Point the entry at the receiving desk copy"
+    }
+   ],
+   "body": "<p>Service: pick-pack</p><h2>Downstream consumers</h2><p>For the Nantes pallet handoff, use <a href=\"{{page:s09-guide-pallets}}\">Nantes pallet receipt guide</a>.</p>",
+   "locked": "<p>Service: pick-pack</p><h2>Downstream consumers</h2><p>For the Nantes pallet handoff, use Nantes pallet receipt guide.</p>",
+   "parent": "arch-home"
+  },
+  {
+   "id": "s09-guide-returns",
+   "space": "OPS",
+   "title": "Lille returns receipt guide",
+   "scenario": "S09",
+   "role": "target",
+   "restricted": false,
+   "author": "Bruno Castellan",
+   "created": "2026-11-04",
+   "versions": [
+    {
+     "date": "2026-11-04",
+     "author": "Bruno Castellan",
+     "message": "Write the Lille returns desk card"
+    },
+    {
+     "date": "2026-11-20",
+     "author": "Ines Varga",
+     "message": "Use the wording printed on the return slip"
+    }
+   ],
+   "body": "<h2>Normal operations</h2><p>For the Lille returns handoff, record the return in the Birch ledger.</p>",
+   "locked": "<h2>Normal operations</h2><p>For the Lille returns handoff, record the return in the Birch ledger.</p>",
+   "parent": "ops-home"
+  },
+  {
+   "id": "s09-guide-pallets",
+   "space": "OPS",
+   "title": "Nantes pallet receipt guide",
+   "scenario": "S09",
+   "role": "target",
+   "restricted": false,
+   "author": "Lena Hoffmann",
+   "created": "2026-11-09",
+   "versions": [
+    {
+     "date": "2026-11-09",
+     "author": "Lena Hoffmann",
+     "message": "Add the Nantes receiving instructions"
+    },
+    {
+     "date": "2026-11-26",
+     "author": "Lena Hoffmann",
+     "message": "Align the heading with the shift folder"
+    }
+   ],
+   "body": "<h2>Normal operations</h2><p>For the Nantes pallet handoff, log the pallet in the Flint register.</p>",
+   "locked": "<h2>Normal operations</h2><p>For the Nantes pallet handoff, log the pallet in the Flint register.</p>",
+   "parent": "ops-home"
+  },
+  {
+   "id": "s10-runbook",
+   "space": "FIN",
+   "title": "Settlement export window procedure",
+   "scenario": "S10",
+   "role": "target",
+   "restricted": true,
+   "author": "Rafael Quintero",
+   "created": "2026-11-03",
+   "versions": [
+    {
+     "date": "2026-11-03",
+     "author": "Rafael Quintero",
+     "message": "Add the accounting desk procedure"
+    },
+    {
+     "date": "2026-11-19",
+     "author": "Clara Benedetti",
+     "message": "Check the wording against the finance close sheet"
+    }
+   ],
+   "body": "<p>Service: settlement-export</p><h2>Normal operations</h2><p>Send the nightly ledger file to /settlement/v1/ledger-file.</p>",
+   "locked": "<p>Service: settlement-export</p><h2>Normal operations</h2><p>Send the nightly ledger file to /settlement/v1/ledger-file.</p>",
+   "parent": "fin-home"
+  },
+  {
+   "id": "s10-overview",
+   "space": "ARCH",
+   "title": "Finance systems ownership",
+   "scenario": "S10",
+   "role": "context",
+   "restricted": false,
+   "author": "Clara Benedetti",
+   "created": "2026-11-10",
+   "versions": [
+    {
+     "date": "2026-11-10",
+     "author": "Clara Benedetti",
+     "message": "Publish the Finance systems ownership note"
+    },
+    {
+     "date": "2026-11-27",
+     "author": "Rafael Quintero",
+     "message": "List the information safe to share with the duty desk"
+    }
+   ],
+   "body": "<p>settlement-export belongs to Finance systems. Escalate production changes to the finance on-call lead.</p><h2>Who can answer a query</h2><table><tbody><tr><th>Question</th><th>Contact</th></tr><tr><td>Which business date does a total belong to?</td><td>Rafael Quintero</td></tr><tr><td>Who can sign off an exception?</td><td>Clara Benedetti</td></tr></tbody></table><h2>Information for the duty desk</h2><p>Give the business date and a callback contact. Keep statements, account references and working papers in Finance.</p>",
+   "locked": "<p>settlement-export belongs to Finance systems. Escalate production changes to the finance on-call lead.</p>",
+   "parent": "arch-home"
+  },
+  {
+   "id": "s11-runbook",
+   "space": "OPS",
+   "title": "Shipment booking on-call procedure",
+   "scenario": "S11",
+   "role": "target",
+   "restricted": false,
+   "author": "Lena Hoffmann",
+   "created": "2026-11-09",
+   "versions": [
+    {
+     "date": "2026-11-09",
+     "author": "Lena Hoffmann",
+     "message": "Write the booking duty notes"
+    },
+    {
+     "date": "2026-12-07",
+     "author": "Ines Varga",
+     "message": "Separate the rehearsal steps from the live desk instructions"
+    }
+   ],
+   "body": "<p>Service: dispatch-api</p><h2>Production</h2><p>Use /dispatch/v2/bookings for live shipment bookings.</p><h2>Staging</h2><p>Use /dispatch/v3/bookings during the rehearsal.</p>",
+   "locked": "<p>Service: dispatch-api</p><h2>Production</h2><p>Use /dispatch/v2/bookings for live shipment bookings.</p><h2>Staging</h2><p>Use /dispatch/v3/bookings during the rehearsal.</p>",
+   "parent": "ops-home"
+  },
+  {
+   "id": "s11-dispatcher-screens",
+   "space": "OPS",
+   "title": "Dispatcher screens guide",
+   "scenario": "S11",
+   "role": "decoy",
+   "restricted": false,
+   "author": "Lena Hoffmann",
+   "created": "2026-11-05",
+   "versions": [
+    {
+     "date": "2026-11-05",
+     "author": "Lena Hoffmann",
+     "message": "Add the dispatcher board entry point"
+    },
+    {
+     "date": "2026-11-23",
+     "author": "Ines Varga",
+     "message": "Add checks for missing rows"
+    }
+   ],
+   "body": "<p>Service: dispatch-ui</p><h2>Normal operations</h2><p>Open the dispatcher board from the operations portal.</p><h2>Missing rows</h2><ol><li>Read the site chip above the board. It can retain the site from the previous shift.</li><li>Clear the driver filter and compare the visible row count with the shift sheet.</li><li>If the row is still missing, give Lena Hoffmann the board date and vehicle reference.</li></ol><h2>Shared screens</h2><p>Close the detail drawer before sharing the board. It includes delivery addresses.</p>",
+   "locked": "<p>Service: dispatch-ui</p><h2>Normal operations</h2><p>Open the dispatcher board from the operations portal.</p>",
+   "parent": "ops-home"
+  },
+  {
+   "id": "s11-auth-staging",
+   "space": "OPS",
+   "title": "Card authorization operations (staging)",
+   "scenario": "S11",
+   "role": "decoy",
+   "restricted": false,
+   "author": "Nadia Ferreira",
+   "created": "2026-11-03",
+   "versions": [
+    {
+     "date": "2026-11-03",
+     "author": "Nadia Ferreira",
+     "message": "Add card test desk instructions"
+    },
+    {
+     "date": "2026-11-12",
+     "author": "Teodor Lindqvist",
+     "message": "Clarify the scope of the test desk copy"
+    }
+   ],
+   "body": "<p>Service: payment-gateway</p><h2>Staging</h2><p>Send card authorization requests to /payments/v1/authorize in the staging environment.</p>",
+   "locked": "<p>Service: payment-gateway</p><h2>Staging</h2><p>Send card authorization requests to /payments/v1/authorize in the staging environment.</p>",
+   "parent": "ops-home"
+  },
+  {
+   "id": "s11-auth-archive",
+   "space": "TEAM",
+   "title": "Archived card authorization notes",
+   "scenario": "S11",
+   "role": "decoy",
+   "restricted": false,
+   "author": "Teodor Lindqvist",
+   "created": "2026-11-02",
+   "versions": [
+    {
+     "date": "2026-11-02",
+     "author": "Teodor Lindqvist",
+     "message": "File the previous processor agreement notes"
+    },
+    {
+     "date": "2026-11-25",
+     "author": "Nadia Ferreira",
+     "message": "Mark the desk copy as historical"
+    }
+   ],
+   "body": "<h2>Historical notes</h2><p>The 2025 processor contract used /payments/v1/authorize before the processor cutover.</p>",
+   "locked": "<h2>Historical notes</h2><p>The 2025 processor contract used /payments/v1/authorize before the processor cutover.</p>",
+   "parent": "team-home"
+  },
+  {
+   "id": "s11-auth-postmortem",
+   "space": "INC",
+   "title": "INC-0412 postmortem: authorization timeouts",
+   "scenario": "S11",
+   "role": "decoy",
+   "restricted": false,
+   "author": "Nadia Ferreira",
+   "created": "2026-11-02",
+   "versions": [
+    {
+     "date": "2026-11-02",
+     "author": "Nadia Ferreira",
+     "message": "Write up INC-0412 from the incident notes"
+    },
+    {
+     "date": "2026-11-05",
+     "author": "Teodor Lindqvist",
+     "message": "Add the chart review and action owners"
+    }
+   ],
+   "body": "<h2>Summary</h2><p>Some card checks timed out while the processor was accepting connections. The desk initially treated the failures as refusals by the issuing banks.</p><h2>Impact</h2><p>Customers reached the payment step but did not get a decision on screen. Support could not tell them whether the processor had replied.</p><h2>Timeline</h2><p>On 21 October, requests to /payments/v1/authorize timed out for 14 minutes.</p><h2>Root cause</h2><p>The processor took too long to return a decision on the affected requests. The desk chart grouped missing replies with declines, which delayed the call to the processor.</p><p>The trace samples show where the wait occurred. They do not explain why the processor was slow.</p><h2>Actions</h2><ul><li>Nadia Ferreira will split the chart by reply type in ORD-1182.</li><li>Teodor Lindqvist will check the revised chart against the incident sample before closing ORD-1182.</li></ul>",
+   "locked": "<h2>Timeline</h2><p>On 21 October, requests to /payments/v1/authorize timed out for 14 minutes.</p>",
+   "parent": "inc-home"
+  },
+  {
+   "id": "s12-runbook",
+   "space": "OPS",
+   "title": "API gateway operations",
+   "scenario": "S12",
+   "role": "target",
+   "restricted": false,
+   "author": "Kwame Asante",
+   "created": "2026-11-02",
+   "versions": [
+    {
+     "date": "2026-11-02",
+     "author": "Kwame Asante",
+     "message": "Write the gateway duty card"
+    },
+    {
+     "date": "2026-11-09",
+     "author": "Samir Haddou",
+     "message": "Add regional comparisons to alert triage"
+    },
+    {
+     "date": "2026-11-18",
+     "author": "Kwame Asante",
+     "message": "Document trace sampling and masking"
+    },
+    {
+     "date": "2026-11-26",
+     "author": "Pavel Novotny",
+     "message": "Add the application timing checks"
+    },
+    {
+     "date": "2026-12-04",
+     "author": "Hanna Sorensen",
+     "message": "Check escalation contacts and shift handover"
+    }
+   ],
+   "body": "<h2>First checks</h2><p>Use this card when customers report a blank order view or the public gateway raises an alert.</p><ol><li>Ask for the affected region and a request reference. Do not ask for a customer name.</li><li>Open the edge traffic chart for api.tarnley.example.</li><li>Compare the first failed request with the last useful response from the same region.</li><li>Check the change calendar for work that overlaps the first failure.</li></ol><p>If the desk has only a screenshot, use the reference in the footer. Crop out addresses before attaching it.</p><h2>Alert triage</h2><p>Start with the alert that fired first. Several panels can report the same failed request.</p><table><tbody><tr><th>Alert</th><th>First comparison</th><th>Evidence to keep</th></tr><tr><td>Edge errors</td><td>Compare gateway errors with replies received from the application.</td><td>A request ID from each side of the first spike.</td></tr><tr><td>Slow responses</td><td>Compare time waiting for a worker with time spent waiting for a reply.</td><td>The slowest span from a completed trace.</td></tr><tr><td>Client disconnects</td><td>Check whether the application finished after the caller left.</td><td>The caller type and the final event in the trace.</td></tr></tbody></table><h2>Dashboards</h2><p>Pin the incident interval before moving between charts. A rolling interval can hide the start of a short burst.</p><ul><li>Split incoming traffic by region and response class.</li><li>Read the request count beside the error percentage. A quiet region can dominate the percentage chart.</li><li>Compare accepted requests with completed requests for the same group of callers.</li></ul><p>In Application timing, use the trace reference to find the matching application span.</p><p>Check the collection stamp before treating an empty graph as zero traffic.</p><p>Service: api-gateway</p><h2>Normal operations</h2><p>Route order lookups to /v1/orders/lookup.</p><h2>Reversal drill</h2><p>Use /v1/orders/lookup only in the isolated reversal drill.</p><h2>Trace samples</h2><p>Keep a successful request beside the failing one. Use the same caller type and region for both.</p><ol><li>Copy the request ID from the edge event.</li><li>Find its first worker span and note how long the request spent waiting for a worker.</li><li>If the application received the request, compare its finish event with the last edge event.</li><li>If the trace ends at the edge, note the last completed span. Leave the cause open.</li><li>Mask customer references before sharing the pair with the duty desk.</li></ol><p>Never paste cookies, credentials or full headers into an incident.</p><h2>Capacity during collection peaks</h2><p>Collection desks often refresh several orders together. A burst of reads can keep workers busy even when the number of open sessions is flat.</p><ul><li>Compare the busiest worker pool with its peers before using the regional average.</li><li>Check whether waiting requests clear between collection waves.</li><li>Look for repeated attempts with the same client reference. Count these separately from new work.</li></ul><h3>Evidence for Platform</h3><ul><li>Save the worker occupancy and waiting request charts over the same interval.</li><li>Include the traffic split by caller so Platform can distinguish demand from repeated attempts.</li></ul><h2>Duty contacts</h2><p>Use the current rota for cover. These contacts own the follow-up work.</p><ul><li>Kwame Asante owns gateway traces and worker capacity.</li><li>Samir Haddou coordinates Platform changes across regions.</li><li>Pavel Novotny checks the order response returned to the gateway.</li><li>Maren Okafor coordinates customer impact with Commerce.</li><li>Hanna Sorensen arranges cover when an incident crosses a shift boundary.</li></ul><p>Name the incident owner in the duty channel so the next desk knows who is taking calls.</p><h2>Escalation</h2><p>Choose the row that matches the last confirmed observation. Give the next team a specific question.</p><table><tbody><tr><th>Observation</th><th>Call</th><th>Question</th></tr><tr><td>Workers stay busy after demand falls</td><td>Platform on-call</td><td>Which pool still has work waiting?</td></tr><tr><td>The application replies but the order view is blank</td><td>Commerce on-call</td><td>Does the response contain the expected order fields?</td></tr><tr><td>Several regions report customer impact</td><td>Operations duty lead</td><td>Who is coordinating the incident and the next desk update?</td></tr></tbody></table><h2>Shift handover</h2><p>Leave a short note that another operator can check without access to your saved filters.</p><ul><li>List the affected regions and caller types.</li><li>Give the first known failure and the last confirmed success in the incident timeline.</li><li>Attach the masked trace pair and the chart interval.</li><li>Note which team has the next action and who will call the desk back.</li></ul><h3>Before standing down</h3><ul><li>Check for fresh successful requests from the affected caller group. A quiet graph alone is inconclusive.</li><li>Ask the reporting desk to confirm that the order view is populated again.</li></ul>",
+   "locked": "<p>Service: api-gateway</p><h2>Normal operations</h2><p>Route order lookups to /v1/orders/lookup.</p><h2>Reversal drill</h2><p>Use /v1/orders/lookup only in the isolated reversal drill.</p>",
+   "parent": "ops-home"
+  },
+  {
+   "id": "s13-runbook",
+   "space": "OPS",
+   "title": "Checkout feature flags",
+   "scenario": "S13",
+   "role": "target",
+   "restricted": false,
+   "author": "Aiko Brandt",
+   "created": "2026-11-16",
+   "versions": [
+    {
+     "date": "2026-11-16",
+     "author": "Aiko Brandt",
+     "message": "Write the checkout duty notes"
+    },
+    {
+     "date": "2026-11-26",
+     "author": "Maren Okafor",
+     "message": "Separate the audience entries for support"
+    },
+    {
+     "date": "2026-12-03",
+     "author": "Aiko Brandt",
+     "message": "Check the audience names against the test accounts"
+    }
+   ],
+   "body": "<h2>Normal operations</h2><p>Service: checkout-web</p><p>Keep split_checkout disabled for the pilot group.</p><p>Keep split_checkout disabled for external accounts.</p>",
+   "locked": "<h2>Normal operations</h2><p>Service: checkout-web</p><p>Keep split_checkout disabled for the pilot group.</p><p>Keep split_checkout disabled for external accounts.</p>",
+   "parent": "ops-home"
+  },
+  {
+   "id": "s14-runbook",
+   "space": "OPS",
+   "title": "Carrier gateway for the Lyon site",
+   "scenario": "S14",
+   "role": "target",
+   "restricted": false,
+   "author": "Lena Hoffmann",
+   "created": "2026-11-10",
+   "versions": [
+    {
+     "date": "2026-11-10",
+     "author": "Lena Hoffmann",
+     "message": "Write the Lyon carrier desk card"
+    },
+    {
+     "date": "2026-11-23",
+     "author": "Ines Varga",
+     "message": "Distinguish local instructions from the Nantes entry"
+    }
+   ],
+   "body": "<h2>Normal operations</h2><p>Service: lyon-carrier-link</p><p>For the Lyon site, use the Heron gateway.</p><p>The Nantes site continues to use Heron.</p>",
+   "locked": "<h2>Normal operations</h2><p>Service: lyon-carrier-link</p><p>For the Lyon site, use the Heron gateway.</p><p>The Nantes site continues to use Heron.</p>",
+   "parent": "ops-home"
+  },
+  {
+   "id": "arch-adr-01",
+   "space": "ARCH",
+   "parent": "arch-home",
+   "title": "ADR-01 Keep the parcel reference across desks",
+   "author": "Maren Okafor",
+   "created": "2026-11-09",
+   "versions": [
+    {
+     "date": "2026-11-09",
+     "author": "Maren Okafor",
+     "message": "Propose a common reference for desk queries"
+    },
+    {
+     "date": "2026-11-12",
+     "author": "Ines Varga",
+     "message": "Accept the decision with a split consignment example"
+    }
+   ],
+   "body": "<h2>Context</h2><p>A collection driver asked whether an entire order was ready. The desk found a carrier receipt against the order and said yes. One parcel was still at the packing bench. The receipt covered the other parcel. Repeating the order number over the phone gave both desks a convincing but incomplete answer.</p><h2>Decision</h2><p>Keep the parcel reference assigned by orders-api with each item on the packing sheet. Carry it into the booking enquiry and retain it beside the carrier receipt. Keep the order number for grouping. A replacement label may change the barcode that an operator sees, so a barcode alone cannot identify the original booking.</p><h2>Services affected</h2><ul><li>Commerce publishes order details from orders-api through event-bus. Warehouse staff use the parcel reference in pick-pack to identify the item at the bench.</li><li>Transport receives the booking in dispatch-api. The print desk can compare the reference on the Commerce sheet with the copy held by label-printing.</li></ul><h2>Consequences</h2><p>The desk export needs another column. Ines Varga accepted a wider sheet after trying a split consignment with the packing team. In return, the duty desk can answer separately for each item and avoid exposing a delivery address during a carrier call.</p><p>If a receipt arrives with only an order number, leave the parcel match open. Ask Lena Hoffmann to check the carrier copy. Assigning the receipt to the first parcel on the sheet could release the wrong item.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "arch-adr-02",
+   "space": "ARCH",
+   "parent": "arch-home",
+   "title": "ADR-02 Carry the business date on shift reports",
+   "author": "Odile Marchetti",
+   "created": "2026-11-13",
+   "versions": [
+    {
+     "date": "2026-11-13",
+     "author": "Odile Marchetti",
+     "message": "Document the midnight boundary problem"
+    },
+    {
+     "date": "2026-11-19",
+     "author": "Clara Benedetti",
+     "message": "Agree the treatment of late and corrected reports"
+    }
+   ],
+   "body": "<h2>Context</h2><p>A count can start on one calendar day and arrive at the bench on the next. The accounting desk has the same problem when a file arrives after midnight. Two teams comparing the same shift used different dates because one read the sheet and the other read the folder timestamp.</p><h2>Decision</h2><p>The team that owns the work supplies the business date. Preserve it when preparing a corrected copy. Keep the arrival time separately so the duty desk can investigate a delay without moving an entry into another day.</p><h2>Services affected</h2><p>In Warehouse, inventory-sync supplies a count to pick-pack. The shift on the signed sheet identifies the count. In Payments, payment-gateway supplies the settlement file to settlement-export. Finance confirms the business date before comparing the accounting copy. These are separate exchanges. They share a dating convention and have independent sign-offs.</p><h2>Alternatives considered</h2><p>Using the date in the filename looked simpler until a desk renamed a copy for a colleague. The receiving folder also assigns a fresh timestamp when a file is copied. Neither survives a routine desk transfer reliably.</p><h2>Consequences</h2><p>Reports need both the business date and the receipt timestamp. A late copy remains visible against the original day. If the date is missing, the receiving desk holds the comparison and asks the sender to identify the shift. Clara Benedetti reviews disputed accounting dates. Bruno Castellan handles count sheets that span two shifts.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "arch-catalogue",
+   "space": "ARCH",
+   "parent": "arch-home",
+   "title": "Service catalogue index",
+   "author": "Samir Haddou",
+   "created": "2026-11-02",
+   "versions": [
+    {
+     "date": "2026-11-02",
+     "author": "Samir Haddou",
+     "message": "List the seven systems and their owners"
+    },
+    {
+     "date": "2026-11-13",
+     "author": "Ines Varga",
+     "message": "Separate floor and transport enquiries"
+    },
+    {
+     "date": "2026-12-07",
+     "author": "Kwame Asante",
+     "message": "Clarify the first contact for missing messages"
+    }
+   ],
+   "body": "<p>Find the service named in the desk note. Match its host before calling the owner. The public entry point has an external address. The remaining hosts are internal.</p><table><tbody><tr><th>Service</th><th>System</th><th>Owning team</th><th>Criticality</th><th>Host</th><th>Runbook title</th></tr><tr><td>orders-api</td><td>Commerce</td><td>Commerce</td><td>Critical</td><td>orders-api.tarnley.internal</td><td>Release checklist for the change desk</td></tr><tr><td>checkout-web</td><td>Commerce</td><td>Commerce</td><td>Critical</td><td>checkout.tarnley.internal</td><td>Checkout feature flags</td></tr><tr><td>feature-flags</td><td>Commerce</td><td>Commerce</td><td>High</td><td>flags.tarnley.internal</td><td>Checkout feature flags</td></tr><tr><td>payment-gateway</td><td>Payments</td><td>Payments</td><td>Critical</td><td>pay-gw.tarnley.internal</td><td>Card authorization operations</td></tr><tr><td>settlement-export</td><td>Finance</td><td>Finance systems</td><td>High</td><td>settle.tarnley.internal</td><td>Release checklist for the change desk</td></tr><tr><td>inventory-sync</td><td>Warehouse</td><td>Logistics</td><td>High</td><td>inv-sync.tarnley.internal</td><td>Nightly stock count reconciliation</td></tr><tr><td>pick-pack</td><td>Warehouse</td><td>Logistics</td><td>Critical</td><td>pick-pack.tarnley.internal</td><td>Lille returns receipt guide and Nantes pallet receipt guide</td></tr><tr><td>dispatch-api</td><td>Transport</td><td>Logistics</td><td>Critical</td><td>dispatch-api.tarnley.internal</td><td>Shipment booking on-call procedure</td></tr><tr><td>dispatch-ui</td><td>Transport</td><td>Logistics</td><td>Moderate</td><td>dispatch-ui.tarnley.internal</td><td>Dispatcher screens guide</td></tr><tr><td>label-printing</td><td>Transport</td><td>Logistics</td><td>High</td><td>labels.tarnley.internal</td><td>Lyon label printing guide</td></tr><tr><td>lyon-carrier-link</td><td>Transport</td><td>Logistics</td><td>High</td><td>carrier-lyon.tarnley.internal</td><td>Carrier gateway for the Lyon site</td></tr><tr><td>lille-carrier-link</td><td>Transport</td><td>Logistics</td><td>High</td><td>carrier-lille.tarnley.internal</td><td>Carrier gateway for the Lille site</td></tr><tr><td>nantes-carrier-link</td><td>Transport</td><td>Logistics</td><td>High</td><td>carrier-nantes.tarnley.internal</td><td>Release checklist for the change desk</td></tr><tr><td>notification-relay</td><td>Notifications</td><td>Platform</td><td>High</td><td>notify.tarnley.internal</td><td>Notification relay recovery</td></tr><tr><td>event-bus</td><td>Platform</td><td>Platform</td><td>Critical</td><td>bus.tarnley.internal</td><td>Release checklist for the change desk</td></tr><tr><td>orders-db</td><td>Platform</td><td>Platform</td><td>Critical</td><td>orders-db.tarnley.internal</td><td>Rollback policy for planned work</td></tr><tr><td>regional-cache</td><td>Platform</td><td>Platform</td><td>High</td><td>cache.tarnley.internal</td><td>Regional cache profiles</td></tr><tr><td>api-gateway</td><td>Platform</td><td>Platform</td><td>Critical</td><td>api.tarnley.example</td><td>API gateway operations</td></tr></tbody></table><h2>How to read the directory</h2><ul><li>Critical means a failure can stop order intake or fulfilment across sites.</li><li>High means a site, a customer channel or a business deadline is at risk.</li><li>Moderate means the desk can continue with an independent source while the team investigates.</li></ul><p>The release checklist and rollback policy are shared references where there is no dedicated desk procedure. Site guides cover only the work named in their titles. Ask the owner before applying a local check elsewhere.</p><p>The entry for settlement-export names the change desk checklist. Finance keeps its detailed procedure in the restricted space. Ask Clara Benedetti for the authorised reviewer.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "arch-commerce-overview",
+   "space": "ARCH",
+   "parent": "arch-catalogue",
+   "title": "Commerce system overview",
+   "author": "Maren Okafor",
+   "created": "2026-11-03",
+   "versions": [
+    {
+     "date": "2026-11-03",
+     "author": "Maren Okafor",
+     "message": "Map the order from the web form to fulfilment"
+    },
+    {
+     "date": "2026-11-26",
+     "author": "Pavel Novotny",
+     "message": "Add the reference check for repeated submissions"
+    }
+   ],
+   "body": "<p>Commerce owns the customer journey from a delivery quote to an accepted order. Maren Okafor leads the team. Aiko Brandt handles browser behaviour and Pavel Novotny traces orders across the service boundary. An order can cover several parcels, each with a different collection outcome.</p><h2>From the form to an order</h2><p>The customer enters the addresses, parcel weights and delivery choices in checkout-web on checkout.tarnley.internal. The page asks feature-flags on flags.tarnley.internal which controls the account should see. When a caller describes an unexpected form, ask for the account type and the last field they edited. Two people can legitimately see different forms.</p><p>The form submits the basket to orders-api on orders-api.tarnley.internal. This service creates the order and answers later enquiries against its reference. It asks payment-gateway in Payments for a card decision. A customer who submits twice may have two attempts against a single order. Count distinct order references before asking Payments to investigate a duplicate charge.</p><h2>What leaves Commerce</h2><p>The order service publishes order events to event-bus in Platform. Warehouse and Notifications receive their work separately. An email receipt and a pick sheet can arrive in either order. To trace a missing pick, give the warehouse desk the order reference and ask which parcels it received.</p><p>Commerce also supplies a parcel manifest for each site to label-printing in Transport. A carrier trading name may cover several contracts. Compare the contract code and collection date when parcels from one consignment appear on different sheets.</p><h2>Evidence for the next shift</h2><ul><li>For a form problem, reproduce the last edit with a practice address and the same account type.</li><li>For a missing parcel, keep the order reference, the parcel reference and the last desk that saw it. Remove delivery details from any screenshot.</li></ul>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "arch-finance-overview",
+   "space": "ARCH",
+   "parent": "arch-catalogue",
+   "title": "Finance system overview",
+   "author": "Clara Benedetti",
+   "created": "2026-11-04",
+   "versions": [
+    {
+     "date": "2026-11-04",
+     "author": "Clara Benedetti",
+     "message": "Describe the accounting boundary for other teams"
+    },
+    {
+     "date": "2026-11-17",
+     "author": "Rafael Quintero",
+     "message": "Add a safe example for desk enquiries"
+    }
+   ],
+   "body": "<p>The Finance systems team owns settlement-export on settle.tarnley.internal. Clara Benedetti is responsible for closing the business day. Rafael Quintero prepares the figures for review and answers questions about individual entries. Only the Finance group handles the signed comparison and the working files.</p><h2>From Payments to Accounting</h2><p>The incoming file comes from payment-gateway in Payments. It covers the settlement activity for a business date. The duty desk should establish which date Payments intended before looking at arrival details. A file received after midnight can still belong to the shift that has just finished.</p><p>The export prepares the ledger file for Accounting. The source copy, the accounting copy and the signed sheet serve different purposes. A successful transfer confirms that a copy arrived. Accounting still needs to check whether the amounts and entry references agree with the signed figures.</p><h2>Handling a disputed total</h2><ol><li>Confirm the business date and currency with the issuing desk. Keep separate comparisons for different currencies.</li><li>Check the number of debits and credits before comparing their gross values. A missing credit and a missing debit can cancel out in the net figure.</li><li>Ask Rafael Quintero to match corrections to individual references. Keep both sides of an offsetting pair visible to the reviewer.</li></ol><h2>Late or repeated copies</h2><p>If two files arrive for the same date, ask Payments which copy it intended Accounting to use. Check whether Accounting has already accepted the earlier one. Preserve both copies until Clara Benedetti has reviewed any difference. A later arrival alone gives no authority to replace an accepted file.</p><p>Reply to the duty desk with the business date, the state of the close and the person taking the next action. Do not copy amounts, filenames containing account details or extracts from the signed sheet into a shared enquiry.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "arch-home",
+   "space": "ARCH",
+   "parent": null,
+   "title": "Architecture and service ownership",
+   "author": "Samir Haddou",
+   "created": "2026-11-02",
+   "versions": [
+    {
+     "date": "2026-11-02",
+     "author": "Samir Haddou",
+     "message": "Open the engineering directory"
+    },
+    {
+     "date": "2026-11-19",
+     "author": "Maren Okafor",
+     "message": "Add the decision index and examples of ownership questions"
+    }
+   ],
+   "body": "<p>An order can appear on the packing sheet before the customer receives an email. To find the right owner, start with the last result a desk can show you. The service catalogue lists the host and the team that can check the next step.</p><h2>Where to start</h2><table><tbody><tr><th>Desk question</th><th>First check</th><th>Read next</th></tr><tr><td>Did we take the order twice?</td><td>Ask Commerce for the distinct order references in orders-api.</td><td>Commerce system overview</td></tr><tr><td>Did the carrier accept the parcel?</td><td>Ask Transport for the receipt held against the dispatch-api booking.</td><td>Transport system overview</td></tr><tr><td>Why did the customer get no message?</td><td>Give Platform the message reference and the channel for notification-relay.</td><td>Notifications system overview</td></tr></tbody></table><h2>Decisions on file</h2><p>ADR-01 explains why a parcel keeps its reference between desks. ADR-02 explains which business date to use when a report crosses midnight. Both decisions include examples for support staff.</p><p>Send directory corrections to Samir Haddou. Include the service name, the team that confirmed ownership and the site where you saw the discrepancy.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "arch-notifications-overview",
+   "space": "ARCH",
+   "parent": "arch-catalogue",
+   "title": "Notifications system overview",
+   "author": "Kwame Asante",
+   "created": "2026-11-05",
+   "versions": [
+    {
+     "date": "2026-11-05",
+     "author": "Kwame Asante",
+     "message": "Draw the boundary between order events and delivery"
+    },
+    {
+     "date": "2026-11-18",
+     "author": "Samir Haddou",
+     "message": "Add the evidence for a disputed delivery"
+    }
+   ],
+   "body": "<p>Platform runs the Notifications system. Samir Haddou owns the service and Kwame Asante handles delivery enquiries. The team looks after notification-relay on notify.tarnley.internal. It delivers email and SMS messages to customers and keeps the evidence needed to investigate a missing notice.</p><h2>From order activity to a message</h2><p>Commerce publishes order activity from orders-api to event-bus. The relay takes order events from the shared queue and prepares a notice for the selected channel. A customer who asked for both email and SMS may have two message references for one order. Get the expected channel from the caller before opening a trace.</p><p>The relay passes each message to the delivery provider. The provider returns a receipt against the message reference. An intake entry shows that Tarnley accepted work. A provider receipt shows that the message reached the next party. Neither tells the desk whether the customer opened the message.</p><h2>Tracing an apparent gap</h2><ol><li>Ask Commerce which order action should have generated the notice. Keep the masked order reference and the affected interval.</li><li>Find the corresponding queue entry and the message reference for the requested channel. Compare it with the provider receipt.</li><li>Check for repeated receipts as well as missing ones. A duplicate for one parcel can hide an omission for another when the totals happen to match.</li></ol><h2>Shift handover</h2><p>Keep the earliest unresolved example and a later successful example together. A quiet queue does not settle an enquiry about an earlier message. The review of INC-0431 explains why the desk checks individual references during maintenance.</p><p>Before asking anyone to send another notice, check for a late receipt with Kwame Asante. Leave a named owner for the callback. Keep telephone numbers, email addresses and message bodies out of the shared incident note.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "arch-payments-overview",
+   "space": "ARCH",
+   "parent": "arch-catalogue",
+   "title": "Payments system overview",
+   "author": "Teodor Lindqvist",
+   "created": "2026-11-03",
+   "versions": [
+    {
+     "date": "2026-11-03",
+     "author": "Teodor Lindqvist",
+     "message": "Describe the card decision boundary"
+    },
+    {
+     "date": "2026-11-10",
+     "author": "Nadia Ferreira",
+     "message": "Show how to read an incomplete decision"
+    }
+   ],
+   "body": "<p>Payments owns payment-gateway at pay-gw.tarnley.internal. Teodor Lindqvist leads the team. Nadia Ferreira takes processor enquiries from the duty desk. The service handles the card decision at purchase and the later collection of funds. A customer can have a decision on screen before the collection appears on an accounting sheet.</p><h2>Following a card attempt</h2><p>Commerce sends the order reference and the amount due from orders-api. The payment service submits the card check to the processor and returns the decision to Commerce. The desk uses the masked attempt reference to match the two sides. A repeat visit to the payment form may produce a separate attempt for the same order.</p><p>Start with the reply history. An issuer refusal has a decision code. An attempt with no reply can leave the customer waiting even if the processor accepted the connection. In that case, ask Nadia Ferreira to check for a late reply before anyone advises the caller to try again.</p><h2>Daily accounting file</h2><p>Payments supplies the nightly settlement file to settlement-export in Finance. Use the business date and currency to locate the correct copy. A matching card decision alone cannot establish that an entry reached Accounting. Ask Finance to confirm receipt for the date in question. Keep individual entries in the restricted workspace.</p><h2>What to watch on duty</h2><p>Read the count of unanswered attempts beside the total number of attempts. A rise in refusals at a single issuer calls for a different enquiry from a simultaneous loss of replies across issuers. The chart review in ORD-1182 covers this distinction.</p><p>For a processor call, keep the affected interval, a masked example and a nearby successful example. Remove card details from desk notes. If the enquiry passes to another shift, include the processor case reference and who is expecting the next call.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "arch-platform-overview",
+   "space": "ARCH",
+   "parent": "arch-catalogue",
+   "title": "Platform system overview",
+   "author": "Samir Haddou",
+   "created": "2026-11-06",
+   "versions": [
+    {
+     "date": "2026-11-06",
+     "author": "Samir Haddou",
+     "message": "List shared services by failure symptom"
+    },
+    {
+     "date": "2026-12-07",
+     "author": "Odile Marchetti",
+     "message": "Add the reader checks for delayed reports"
+    }
+   ],
+   "body": "<p>Samir Haddou leads Platform. The team operates the public entry point, the order database, regional reads and shared messaging. Kwame Asante takes traffic and message enquiries. Odile Marchetti handles the database and regional reads. The application owner explains the meaning of an order or a shipment.</p><h2>Public requests and order data</h2><p>The public entry point is api-gateway at api.tarnley.example. For a missing order on a customer screen, keep the request reference and the region. Compare the last event at the edge with the application response. An answer that the order was absent is different from a request that never reached the application.</p><p>The orders-db service on orders-db.tarnley.internal has a primary and a replica. A report can finish cleanly while its reader is behind. Compare the latest accepted order on both sides before asking the desk to run the same report again.</p><p>Platform runs regional-cache on cache.tarnley.internal for reads in eu-west and eu-central. Compare traffic, free memory and the hit rate for the same nodes over comparable intervals. A quiet pool can hide pressure on the busiest workers. Ask Odile Marchetti to check the source data if the same item looks stale across regions.</p><h2>Shared messaging</h2><p>The shared service event-bus on bus.tarnley.internal takes order events from orders-api in Commerce and shipment events from dispatch-api in Transport. Warehouse receives order and stock activity through pick-pack. The Notifications service notification-relay receives order activity for customer messages.</p><p>When packing has an order but the customer has no notice, trace the two readers separately. Ask the publishing team for the event reference, then compare the receipt at each reader. A delay on one side does not establish a failure on the other.</p><h2>Escalation</h2><p>Send the duty lead a masked example and the last boundary crossed. If several desks report the same gap, nominate one person to contact the publisher and share the answer with all affected teams.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "arch-transport-overview",
+   "space": "ARCH",
+   "parent": "arch-catalogue",
+   "title": "Transport system overview",
+   "author": "Lena Hoffmann",
+   "created": "2026-11-05",
+   "versions": [
+    {
+     "date": "2026-11-05",
+     "author": "Lena Hoffmann",
+     "message": "Map carrier bookings and desk screens"
+    },
+    {
+     "date": "2026-11-24",
+     "author": "Ines Varga",
+     "message": "Add the booking evidence used at each site"
+    }
+   ],
+   "body": "<p>Logistics owns Transport. Ines Varga coordinates the site desks and Lena Hoffmann handles booking and carrier enquiries. A parcel can have a printed label before a carrier accepts it. Ask which piece of evidence the caller has in front of them.</p><h2>Bookings and receipts</h2><p>Warehouse sends a booking request from pick-pack to dispatch-api on dispatch-api.tarnley.internal. The booking service contacts the carrier connection for the collection site. Keep the parcel reference and the carrier receipt together. A single vehicle can collect parcels from several orders.</p><table><tbody><tr><th>Collection site</th><th>Connection</th><th>Host</th></tr><tr><td>Lyon</td><td>lyon-carrier-link</td><td>carrier-lyon.tarnley.internal</td></tr><tr><td>Lille</td><td>lille-carrier-link</td><td>carrier-lille.tarnley.internal</td></tr><tr><td>Nantes</td><td>nantes-carrier-link</td><td>carrier-nantes.tarnley.internal</td></tr></tbody></table><p>The booking service publishes shipment events to event-bus in Platform. If the carrier has acknowledged a parcel but another desk is still waiting for news, compare the receipt with the publication for that parcel. Ask Platform to check the event reference before sending a second request to the carrier.</p><h2>Printing and the vehicle board</h2><p>Commerce supplies parcel manifests from orders-api to label-printing on labels.tarnley.internal. Print faults belong to the bench that produced the label. Ask for the site, the collection date and the last legible barcode. Keep duplicate labels away from the next parcel while the floor lead checks the print queue.</p><p>The dispatcher board runs on dispatch-ui at dispatch-ui.tarnley.internal. It shows vehicle activity and bay assignments. A driver filter left on the shared screen can hide an arrival. Check the site and board date with the shift lead before opening a booking incident.</p><h2>Scope of a fault</h2><p>Compare the affected desk with another collection site. If only one site reports missing receipts, give Lena Hoffmann the local connection name and a masked booking example. If several sites report failures together, check the last successful booking across sites and pass that interval to Ines Varga.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "arch-warehouse-overview",
+   "space": "ARCH",
+   "parent": "arch-catalogue",
+   "title": "Warehouse system overview",
+   "author": "Ines Varga",
+   "created": "2026-11-04",
+   "versions": [
+    {
+     "date": "2026-11-04",
+     "author": "Ines Varga",
+     "message": "Map the floor work and inventory inputs"
+    },
+    {
+     "date": "2026-11-20",
+     "author": "Bruno Castellan",
+     "message": "Distinguish a held tote from a missing tote"
+    }
+   ],
+   "body": "<p>The Logistics team runs the two warehouses. Ines Varga owns the floor process and Bruno Castellan handles scanner, inventory and packing faults. Each bench works with three references. The order groups the sale, the tote identifies goods at the bench and the parcel identifies what Transport will collect.</p><h2>Work arriving at the bench</h2><p>The packing service pick-pack runs on pick-pack.tarnley.internal. It receives order and stock events from event-bus in Platform. The order starts in Commerce. If the packing list is empty, ask the order desk for the accepted order reference and compare it with the last item received at the bench.</p><p>Each night inventory-sync on inv-sync.tarnley.internal supplies the stock count file to pick-pack. Floor staff sign the count by shift and aisle. A blank line can mean that the aisle is still being counted. Check the original sheet and the unit of measure before raising a shortage. A case and an individual item can have the same printed product reference.</p><h2>From packing to Transport</h2><p>Once a parcel is ready, pick-pack asks dispatch-api in Transport to book the shipment. Follow the parcel reference when asking about a carrier receipt. One parcel can be waiting for inspection while another from the same order has left the building. A check against the order number alone can give the wrong answer.</p><h2>During a bench transfer</h2><p>Ask the receiving operator to read the hold reason from the second bench. If the reason is blank, keep the tote aside and retain the paper slip. LOG-889 documents a fault where the first scanner held the only visible explanation.</p><p>For a shift change, give the incoming lead the warehouse, aisle, tote reference and the last confirmed scan. Keep personal delivery details off the floor enquiry.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "fin-accounting-controls",
+   "space": "FIN",
+   "parent": "fin-home",
+   "title": "Accounting controls for the daily close",
+   "author": "Rafael Quintero",
+   "created": "2026-11-04",
+   "versions": [
+    {
+     "date": "2026-11-04",
+     "author": "Rafael Quintero",
+     "message": "Set out the two-person close check"
+    },
+    {
+     "date": "2026-11-19",
+     "author": "Clara Benedetti",
+     "message": "Clarify which date belongs on a corrected copy"
+    },
+    {
+     "date": "2026-12-09",
+     "author": "Rafael Quintero",
+     "message": "Separate adjustment evidence after FIN-221"
+    }
+   ],
+   "body": "<h2>Prepare the comparison</h2><p>Rafael Quintero checks the business date and currency on both copies. Compare each currency on its own sheet. Leave the original signed totals intact.</p><table><tbody><tr><th>Control</th><th>Compare</th><th>If different</th></tr><tr><td>Population</td><td>Entry counts by debit and credit</td><td>Find missing or repeated references.</td></tr><tr><td>Value</td><td>Gross debits and gross credits</td><td>Trace each difference to its row.</td></tr><tr><td>Adjustments</td><td>Reference, sign and amount</td><td>Match each side of an offsetting pair.</td></tr><tr><td>Net</td><td>Signed total against the accounting copy</td><td>Hold the close and ask Clara Benedetti to review.</td></tr></tbody></table><h2>Review and file</h2><ol><li>Initial the comparison and attach the adjustment list.</li><li>Ask Clara Benedetti to check the exceptions against the originals.</li><li>Keep a corrected copy with its earlier sheet and note which copy Accounting accepted.</li></ol><p>FIN-221 contains a worked comparison. Equal net figures alone do not clear a difference in the individual entries.</p>",
+   "role": "context",
+   "restricted": true,
+   "scenario": null
+  },
+  {
+   "id": "fin-home",
+   "space": "FIN",
+   "parent": null,
+   "title": "Finance operations desk",
+   "author": "Clara Benedetti",
+   "created": "2026-11-02",
+   "versions": [
+    {
+     "date": "2026-11-02",
+     "author": "Clara Benedetti",
+     "message": "Index the restricted working papers"
+    },
+    {
+     "date": "2026-11-12",
+     "author": "Rafael Quintero",
+     "message": "Add the duty desk reply rules"
+    }
+   ],
+   "body": "<p>Use this space for the close sheet, control checks and signed exceptions. Clara Benedetti owns the close. Rafael Quintero prepares the comparison.</p><h2>Start with the business date</h2><p>Find the signed sheet for the business date under review. Use the accounting controls page for a missing or corrected entry.</p><h2>Replies to other teams</h2><p>Give the desk a status and a callback contact. Keep amounts, individual references and file copies here.</p>",
+   "role": "context",
+   "restricted": true,
+   "scenario": null
+  },
+  {
+   "id": "inc-0412-desk-review",
+   "space": "INC",
+   "parent": "inc-register",
+   "title": "INC-0412 postmortem follow-up on payment desk triage",
+   "author": "Nadia Ferreira",
+   "created": "2026-11-05",
+   "versions": [
+    {
+     "date": "2026-11-05",
+     "author": "Nadia Ferreira",
+     "message": "Review the desk response with Payments"
+    },
+    {
+     "date": "2026-11-09",
+     "author": "Teodor Lindqvist",
+     "message": "Sign off the comparison of the two chart series"
+    }
+   ],
+   "body": "<h2>Summary</h2><p>The payment desk initially read a group of unanswered card checks as bank refusals. The chart gave both outcomes the same label. The original INC-0412 report covers the delay at the processor. This follow-up looks at why the desk took the wrong first step and how the team checked the replacement chart.</p><h2>Impact</h2><p>Customers reached the payment step without getting a decision on screen. Support saw a rise in refusals but had no issuer decision to quote for the affected orders. The desk spent part of the interruption looking for a common bank before calling the processor. A customer who tried again could have several attempts against one order, making the comparison harder.</p><h2>Investigation timeline</h2><p>Times are in UTC and come from ORD-1182. They describe the subsequent review. The original incident note remains the record of the interruption.</p><ol><li>3 November, 09:22. Teodor Lindqvist opened the chart defect with examples from the payment desk.</li><li>4 November, 11:46. Nadia Ferreira traced the displayed total to a query that grouped all attempts without an approval.</li><li>6 November, 16:19. Nadia Ferreira supplied two masked examples. The operator hid issuer refusals and could still see the unanswered attempt.</li><li>9 November, 10:15. Teodor Lindqvist checked both examples against the traces and confirmed that the separate counts added up.</li><li>9 November, 15:33. The team closed the chart defect.</li></ol><h2>Root cause</h2><p>The chart treated the absence of an approval as evidence of a refusal. In payment-gateway an unanswered attempt has no issuer decision at all. The connection trace could show that the processor had accepted a connection, but it could not establish what the issuer decided. Looking at orders-api alone left the same uncertainty because Commerce was still waiting for a reply.</p><p>The chart error explains the delay in diagnosis. The sample does not establish why the processor took longer to respond.</p><h2>Actions</h2><ul><li>Nadia Ferreira separated unanswered attempts from issuer refusals in ORD-1182 and kept total attempts visible when either series is hidden.</li><li>Teodor Lindqvist checked the revised chart against the original sample in ORD-1182. Both outcomes remained distinguishable and the total stayed unchanged.</li></ul>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "inc-0431",
+   "space": "INC",
+   "parent": "inc-register",
+   "title": "INC-0431 postmortem on missing shipping emails",
+   "author": "Kwame Asante",
+   "created": "2026-11-16",
+   "versions": [
+    {
+     "date": "2026-11-16",
+     "author": "Kwame Asante",
+     "message": "Open the review with the shipping desk sample"
+    },
+    {
+     "date": "2026-11-20",
+     "author": "Kwame Asante",
+     "message": "Compare accepted messages with delivery receipts"
+    },
+    {
+     "date": "2026-11-26",
+     "author": "Samir Haddou",
+     "message": "Check for missing and repeated messages in the test"
+    }
+   ],
+   "body": "<h2>Summary</h2><p>A maintenance interruption left shipping emails without matching delivery receipts. The duty desk saw the expected volume at intake and initially had no reason to suspect missing mail. Kwame Asante compared the messages accepted by notification-relay with the receipts returned by the delivery provider. The comparison exposed a gap that the intake figures could not show.</p><h2>Impact</h2><p>About 4,000 shipping emails in the incident sample had no matching receipt. A customer could see a parcel against an order but have no email to refer to when calling the desk. Support could confirm the order and still be unable to say whether the notice had reached the provider. The count covers email. It gives no estimate of impact on SMS.</p><h2>Investigation timeline</h2><p>Times are in UTC. The entries trace the review of the retained sample in PLAT-612. The ticket does not give the start or end of the original interruption.</p><ol><li>16 November, 09:15. Kwame Asante opened the defect with the accepted messages and the delivery evidence kept by the desk.</li><li>20 November, 09:55. The comparison identified about 4,000 message references with no receipt.</li><li>23 November, 13:15. Samir Haddou asked for repeated receipts to be counted separately. A total alone could still look correct.</li><li>26 November, 15:29. Kwame Asante reported one receipt for every message in the test run and retained the failure sample alongside it.</li><li>26 November, 16:11. Platform closed the defect.</li></ol><h2>Root cause</h2><p>An order event from event-bus could reach the relay before the corresponding email left for the provider. The maintenance check counted the message as soon as the relay accepted it. The operator could see how much work had arrived but could not distinguish work still waiting from work already passed on. The interruption lost notices in that gap.</p><p>The number of receipts alone would have been a weak replacement check. Two receipts for one reference can conceal the absence of another.</p><h2>Actions</h2><ul><li>Kwame Asante added a comparison by message reference to PLAT-612 and kept the original sample for repeat testing.</li><li>Samir Haddou required a separate duplicate check in PLAT-612. The test accounted for each sample message exactly once. It does not show that customers received the original emails.</li></ul>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "inc-0434",
+   "space": "INC",
+   "parent": "inc-register",
+   "title": "INC-0434 postmortem on missing tote damage notes",
+   "author": "Ines Varga",
+   "created": "2026-11-17",
+   "versions": [
+    {
+     "date": "2026-11-17",
+     "author": "Ines Varga",
+     "message": "Collect the floor timeline"
+    },
+    {
+     "date": "2026-11-18",
+     "author": "Bruno Castellan",
+     "message": "Trace the note to the first scanner"
+    },
+    {
+     "date": "2026-11-20",
+     "author": "Ines Varga",
+     "message": "Confirm the cross-bench check"
+    }
+   ],
+   "body": "<h2>Summary</h2><p>A tote arrived at a second packing bench with a visible hold and an empty damage note. The first operator had entered the reason before handing the tote over. Both operators were looking at the same item. The difference became apparent only when the receiving bench tried to read the note after the first operator signed out.</p><h2>Impact</h2><p>The receiving team had to inspect goods a second time and find the original paper slips. The floor lead kept the affected totes aside while the operators compared their copies. The hold remained visible in pick-pack throughout the incident. The desk found no case in which a held tote had been released because the explanation was missing.</p><h2>Timeline</h2><p>Times are in UTC. The first entry comes from the floor report. The later entries follow LOG-889.</p><ol><li>17 November, 08:35. The receiving bench found the first blank reason and asked the floor lead for the paper slip.</li><li>17 November, 09:47. Bruno Castellan opened LOG-889 after trying a second scanner.</li><li>17 November, 12:02. Ines Varga confirmed that the floor lead was keeping each slip with its tote.</li><li>18 November, 15:48. Bruno Castellan reported that the first scanner held the note locally and moved it into the shared hold entry.</li><li>20 November, 11:14. Ines Varga read the reason at a different bench after sign-out. The floor lead matched the held totes with their slips.</li><li>20 November, 15:23. Logistics closed the defect.</li></ol><h2>Root cause</h2><p>The scanner stored the explanation locally while pick-pack retained the hold against the tote. A check at the first bench displayed both values together. The receiving scanner could retrieve the hold but had no shared explanation to display. Signing out removed the only visible copy of the note on the first device.</p><p>Reading the tote twice at the same bench would have missed the fault. The change of operator and device was the important part of the floor test.</p><h2>Actions</h2><ul><li>Bruno Castellan saved the reason with the hold in LOG-889 so the receiving bench can read both fields from the same entry.</li><li>Ines Varga repeated the transfer with separate scanners and recorded the floor check in LOG-889. The paper slips remained with the floor lead until all held items had been checked.</li></ul>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "inc-home",
+   "space": "INC",
+   "parent": null,
+   "title": "Incident desk and reviews",
+   "author": "Hanna Sorensen",
+   "created": "2026-11-02",
+   "versions": [
+    {
+     "date": "2026-11-02",
+     "author": "Hanna Sorensen",
+     "message": "Set up the incident desk"
+    },
+    {
+     "date": "2026-11-18",
+     "author": "Kwame Asante",
+     "message": "Add a check for duplicate incident reports"
+    }
+   ],
+   "body": "<p>Start with the symptom the caller can describe. A warehouse enquiry and a customer call can have the same cause. Check the incident register for an open investigation before assigning another number.</p><h2>First desk note</h2><ul><li>Give the affected site or customer channel, the last confirmed result and a masked reference.</li><li>Name the service that produced the evidence. A card attempt in payment-gateway and a completed order in orders-api answer different questions.</li><li>If the floor team has an item on hold in pick-pack, ask what the next bench can see. Keep the original slip with the item.</li></ul><h2>During the investigation</h2><p>Distinguish when the desk noticed the fault from when a colleague added evidence. For a missing email, an event-bus entry may precede the first customer call by a considerable interval. Compare it with the receipt in notification-relay.</p><h2>After service returns</h2><p>Retain the timeline and close the customer enquiry separately from any engineering work. Give each action an owner and a ticket. Add later findings to the review without overwriting what the operator knew when the call came in.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "inc-register",
+   "space": "INC",
+   "parent": "inc-home",
+   "title": "Incident register for the duty desk",
+   "author": "Hanna Sorensen",
+   "created": "2026-11-02",
+   "versions": [
+    {
+     "date": "2026-11-02",
+     "author": "Hanna Sorensen",
+     "message": "Open the register with the card desk review"
+    },
+    {
+     "date": "2026-11-16",
+     "author": "Kwame Asante",
+     "message": "Add the shipping notice review"
+    },
+    {
+     "date": "2026-11-20",
+     "author": "Ines Varga",
+     "message": "Close the tote investigation"
+    },
+    {
+     "date": "2026-11-26",
+     "author": "Hanna Sorensen",
+     "message": "Check open actions with the duty teams"
+    }
+   ],
+   "body": "<p>These dates mark the last review of each case. The first customer report can be earlier. The engineering ticket holds the desk evidence and the result of the follow-up check.</p><table><tbody><tr><th>Incident</th><th>Service involved</th><th>Symptom</th><th>Last review</th><th>Action</th><th>Owner</th></tr><tr><td>INC-0412</td><td>payment-gateway</td><td>Missing card decisions counted as bank refusals</td><td>9 November</td><td>ORD-1182 closed</td><td>Nadia Ferreira</td></tr><tr><td>INC-0431</td><td>notification-relay</td><td>Shipping notices accepted without matching receipts</td><td>26 November</td><td>PLAT-612 closed</td><td>Kwame Asante</td></tr><tr><td>INC-0434</td><td>pick-pack</td><td>Hold reason missing at the receiving bench</td><td>20 November</td><td>LOG-889 closed</td><td>Bruno Castellan</td></tr></tbody></table><h2>Choosing a review</h2><p>INC-0412 has two notes. Read the original processor report for the interruption and the desk follow-up for the chart error. For INC-0431, the receipt comparison covers the retained sample. A successful test does not confirm delivery of an earlier notice.</p><h2>Separate floor enquiry</h2><p>LOG-874 concerned an incomplete count from inventory-sync. The floor team matched the final sheet to the stock on hand. Keep that enquiry separate from INC-0434, where an operator could see the tote but could not read the reason for its hold.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "ops-home",
+   "space": "OPS",
+   "parent": null,
+   "title": "Operations duty desk",
+   "author": "Hanna Sorensen",
+   "created": "2026-11-02",
+   "versions": [
+    {
+     "date": "2026-11-02",
+     "author": "Hanna Sorensen",
+     "message": "Set up the duty desk index"
+    },
+    {
+     "date": "2026-11-10",
+     "author": "Joss Whitfield",
+     "message": "Add the decision point for changes in trouble"
+    }
+   ],
+   "body": "<p>Pick up the open calls before taking planned work. Ask the outgoing operator to show the last result they checked, the desk waiting for a reply and the person who owns the next action. A ticket in a queue can still be waiting for someone to take it.</p><h2>Start with what the caller saw</h2><table><tbody><tr><th>Caller report</th><th>Check first</th><th>Who can help</th></tr><tr><td>The basket disappeared</td><td>Ask which field was edited in checkout-web and whether orders-api issued a reference.</td><td>Commerce</td></tr><tr><td>The customer is waiting for a card decision</td><td>Give Payments a masked attempt reference from payment-gateway.</td><td>Payments</td></tr><tr><td>One parcel is missing at collection</td><td>Compare the item on the pick-pack sheet with the receipt in dispatch-api.</td><td>Logistics</td></tr><tr><td>The parcel is ready but the email is missing</td><td>Check the event-bus reference and the matching receipt in notification-relay.</td><td>Platform</td></tr></tbody></table><h2>Before accepting a change</h2><p>Use the on-call rotation to find the duty lead and relief contact. Open the release checklist with the operator. Agree who can pause the work and where the previous working copy is kept. Read the rollback policy together if another team has already accepted work.</p><h2>When the shift changes</h2><p>Give the incoming desk a masked example and the unanswered question. State which team will call the customer back. Keep the original incident reference when several teams are involved. If the incoming operator cannot repeat the next action, keep the call until the two of you have agreed who takes it.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "ops-on-call",
+   "space": "OPS",
+   "parent": "ops-home",
+   "title": "On-call rotation and relief cover",
+   "author": "Hanna Sorensen",
+   "created": "2026-11-02",
+   "versions": [
+    {
+     "date": "2026-11-02",
+     "author": "Hanna Sorensen",
+     "message": "Publish the November rota"
+    },
+    {
+     "date": "2026-11-26",
+     "author": "Hanna Sorensen",
+     "message": "Add December cover and the relief contact"
+    },
+    {
+     "date": "2026-12-14",
+     "author": "Joss Whitfield",
+     "message": "Confirm cover for the final collection week"
+    }
+   ],
+   "body": "<p>The duty lead coordinates calls across desks. The relief contact picks up new work when the lead is handling an incident. Dates include both end days. Hanna Sorensen maintains the rota and records agreed swaps.</p><table><tbody><tr><th>Cover dates</th><th>Duty lead</th><th>Relief</th></tr><tr><td>2 to 8 November</td><td>Hanna Sorensen</td><td>Kwame Asante</td></tr><tr><td>9 to 15 November</td><td>Kwame Asante</td><td>Nadia Ferreira</td></tr><tr><td>16 to 22 November</td><td>Nadia Ferreira</td><td>Hanna Sorensen</td></tr><tr><td>23 to 29 November</td><td>Hanna Sorensen</td><td>Samir Haddou</td></tr><tr><td>30 November to 6 December</td><td>Kwame Asante</td><td>Hanna Sorensen</td></tr><tr><td>7 to 13 December</td><td>Hanna Sorensen</td><td>Nadia Ferreira</td></tr><tr><td>14 to 18 December</td><td>Nadia Ferreira</td><td>Kwame Asante</td></tr></tbody></table><h2>Who takes the technical call</h2><ul><li>Commerce covers orders-api, checkout-web and feature-flags. Ask Maren Okafor to coordinate an issue that affects both the basket and the accepted order.</li><li>Nadia Ferreira handles payment-gateway enquiries. Clara Benedetti takes settlement-export questions inside Finance. Pass only the business date and a callback contact.</li><li>Bruno Castellan covers inventory-sync and pick-pack. Lena Hoffmann covers dispatch-api, dispatch-ui, label-printing and the site connections lyon-carrier-link, lille-carrier-link and nantes-carrier-link. Give the site before the booking reference.</li><li>Kwame Asante covers api-gateway, event-bus and notification-relay. Odile Marchetti handles orders-db and regional-cache. Call Samir Haddou when several Platform services are affected.</li></ul><h2>Swaps and relief</h2><p>Give Hanna Sorensen the cover dates and the name of the accepting colleague. Keep the original name on duty until both people acknowledge the swap. If the lead also owns the failing service, ask relief to maintain the incident timeline while the lead investigates. Read outstanding callbacks back to the next shift.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "ops-release-checklist",
+   "space": "OPS",
+   "parent": "ops-home",
+   "title": "Release checklist for the change desk",
+   "author": "Joss Whitfield",
+   "created": "2026-11-03",
+   "versions": [
+    {
+     "date": "2026-11-03",
+     "author": "Joss Whitfield",
+     "message": "Write the change desk checks"
+    },
+    {
+     "date": "2026-11-23",
+     "author": "Hanna Sorensen",
+     "message": "Add an independent reader for the desk evidence"
+    }
+   ],
+   "body": "<p>Use this checklist for planned work. Joss Whitfield coordinates the change desk. The service owner provides the technical steps and a colleague from the receiving desk checks the result independently.</p><h2>Before the window</h2><ol><li>Read the approved scope aloud. Name the sites, affected services and desks that should see no change.</li><li>Pick a masked successful example and agree what would count as a failed check. Identify who can stop the work.</li><li>Locate the last known good copy. Ask the receiving team what happens to work it has already accepted if the operator repeats a step.</li></ol><h2>Choose a check for each affected boundary</h2><ul><li>Commerce and Payments. Follow a practice basket through checkout-web and orders-api. Compare the audience seen by feature-flags and the decision returned by payment-gateway.</li><li>Warehouse and Transport. Match an inventory-sync sheet to pick-pack. For dispatch-api, ask the collection site for a receipt. Check lyon-carrier-link, lille-carrier-link or nantes-carrier-link with the site concerned. Test dispatch-ui and label-printing separately from booking.</li><li>Platform. Compare an api-gateway trace with the application result. Check orders-db and regional-cache against the same order. For event-bus and notification-relay, compare message references with receipts.</li><li>Finance. Ask the authorised reviewer to confirm that settlement-export produced the expected accounting copy. Leave the comparison in Finance.</li></ul><h2>At the desk</h2><p>Write down who took the first action. Have the receiving desk read back its own evidence before sharing your result. If the two disagree, pause the change and preserve both examples.</p><h2>Before closure</h2><p>Attach the masked comparison and the independent reply. Account for work left in transit. Give every unresolved item an owner and leave the change open if the service outcome is uncertain.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "ops-rollback-policy",
+   "space": "OPS",
+   "parent": "ops-home",
+   "title": "Rollback policy for planned work",
+   "author": "Joss Whitfield",
+   "created": "2026-11-04",
+   "versions": [
+    {
+     "date": "2026-11-04",
+     "author": "Joss Whitfield",
+     "message": "Agree who may stop a change"
+    },
+    {
+     "date": "2026-11-10",
+     "author": "Samir Haddou",
+     "message": "Cover work already accepted by another team"
+    }
+   ],
+   "body": "<p>Any operator can call a pause when an agreed check fails or the scope becomes unclear. The change owner decides whether to return to the last known good state. Joss Whitfield coordinates decisions involving more than one team.</p><h2>Preserve the evidence</h2><ol><li>Stop further change steps. Keep the last successful example, the first failure and the operator note together.</li><li>Ask each receiving desk which items it has already accepted. Mark outstanding acknowledgements separately.</li><li>Find the approved return plan and confirm which copy was running before the work. If the owner cannot account for items in transit, keep them on hold and open an incident.</li></ol><h2>Checks before repeating work</h2><p>Returning software to an earlier state can leave a completed transaction in place. Choose the check that matches the work already accepted.</p><ul><li>For orders-api and payment-gateway, match the order and attempt references. Ask Payments about late decisions before submitting another card check.</li><li>For pick-pack and dispatch-api, compare the packing sheet with site receipts from lyon-carrier-link, lille-carrier-link or nantes-carrier-link. A reprint from label-printing cannot cancel a booking.</li><li>For event-bus and notification-relay, identify messages with a receipt before considering a repeat delivery.</li><li>For orders-db and regional-cache, agree which copy contains the last accepted write. For settlement-export, ask Finance whether Accounting has already accepted the file.</li></ul><h2>Returning the service to the desk</h2><p>Follow the approved plan with the service owner present. Ask a second operator to check a fresh example and one item that crossed the change window. Record the decision, the people involved and the remaining held items. Keep a named owner for every callback after handover.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-archive-call-tree",
+   "space": "TEAM",
+   "parent": "team-archive",
+   "title": "Archive · Printed topic contact sheet",
+   "author": "Kwame Asante",
+   "created": "2026-12-07",
+   "versions": [
+    {
+     "date": "2026-12-07",
+     "author": "Kwame Asante",
+     "message": "File the old contact sheet after PLAT-630"
+    },
+    {
+     "date": "2026-12-08",
+     "author": "Samir Haddou",
+     "message": "Explain why the same team appeared twice"
+    }
+   ],
+   "body": "<p>The printed sheet used separate columns for publishers and readers. A team looking after both sides appeared twice on the call list. The duty desk sometimes called a colleague who had already answered.</p><h2>Replacement</h2><p>PLAT-630 keeps both duties beside one contact. Kwame Asante owns the current report. The old printout has been removed from the handset folder.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-archive-paper-count",
+   "space": "TEAM",
+   "parent": "team-archive",
+   "title": "Archive · Single-column parcel tally",
+   "author": "Ines Varga",
+   "created": "2026-11-16",
+   "versions": [
+    {
+     "date": "2026-11-16",
+     "author": "Ines Varga",
+     "message": "Retire the first induction tally"
+    }
+   ],
+   "body": "<p>The first practice pack had one box marked Total. A trainee wrote the number of orders in it. The floor lead expected the number of parcels. Both figures looked reasonable on a quiet shift.</p><h2>Reason for retirement</h2><p>A split consignment exposed the ambiguity. The practice pack now shows the order and parcel references side by side. Ask Bruno Castellan for the marked bench copy.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-archive-screen-trial",
+   "space": "TEAM",
+   "parent": "team-archive",
+   "title": "Archive · Relief desk screen trial",
+   "author": "Lena Hoffmann",
+   "created": "2026-12-16",
+   "versions": [
+    {
+     "date": "2026-12-16",
+     "author": "Lena Hoffmann",
+     "message": "File the spare station trial after CHG-2201"
+    },
+    {
+     "date": "2026-12-17",
+     "author": "Hanna Sorensen",
+     "message": "Confirm the return of the station to the shift lead"
+    }
+   ],
+   "body": "<h2>Question tested</h2><p>Could a relief operator read the arrivals list without moving a vehicle between bays?</p><h2>Result</h2><p>Lena Hoffmann checked the spare station with the shift lead. The list was readable and the operator could not move a vehicle. The shift lead took the station back at handover.</p><h2>Why this copy is closed</h2><p>The trial covered one desk arrangement. Refer new cover requests to Hanna Sorensen. The trial sheet does not grant ongoing access.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-archive",
+   "space": "TEAM",
+   "parent": "team-home",
+   "title": "Archive shelf",
+   "author": "Joss Whitfield",
+   "created": "2026-11-16",
+   "versions": [
+    {
+     "date": "2026-11-16",
+     "author": "Joss Whitfield",
+     "message": "Collect retired desk examples"
+    },
+    {
+     "date": "2026-12-16",
+     "author": "Hanna Sorensen",
+     "message": "Add the outcome of the spare screen trial"
+    }
+   ],
+   "body": "<p>These copies explain earlier decisions. Use the current desk documents for live work.</p><h2>Before filing a copy</h2><ul><li>Name the task the example once supported.</li><li>Say what made it misleading or unnecessary.</li><li>Point readers to the current owner by name. Leave customer evidence out of the archive.</li></ul>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-bench-shadow",
+   "space": "TEAM",
+   "parent": "team-onboarding",
+   "title": "Shadow a packing bench",
+   "author": "Bruno Castellan",
+   "created": "2026-11-10",
+   "versions": [
+    {
+     "date": "2026-11-10",
+     "author": "Bruno Castellan",
+     "message": "Prepare the bench walk"
+    },
+    {
+     "date": "2026-11-20",
+     "author": "Ines Varga",
+     "message": "Add the second bench read-back"
+    }
+   ],
+   "body": "<h2>Before the walk</h2><p>Find the marked practice tray with the floor lead. Use its sample tote and keep the live scanner with the operator.</p><h2>Ask the operator</h2><ol><li>Which number belongs to the tote and which belongs to the parcel?</li><li>Where would a colleague at the next bench see the reason for a hold?</li><li>Who may release a tote after inspection?</li></ol><h2>Finish</h2><p>Take the sample to the next bench. Ask a colleague to read the reason back. Return the tote and the paper slip to the practice tray together.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-call-exercise",
+   "space": "TEAM",
+   "parent": "team-onboarding",
+   "title": "Practice a support call with missing evidence",
+   "author": "Hanna Sorensen",
+   "created": "2026-12-04",
+   "versions": [
+    {
+     "date": "2026-12-04",
+     "author": "Hanna Sorensen",
+     "message": "Write the caller and operator prompts"
+    },
+    {
+     "date": "2026-12-08",
+     "author": "Kwame Asante",
+     "message": "Add the observer checklist"
+    }
+   ],
+   "body": "<h2>Caller</h2><p>You have an order number and can see a collection date. You expected a text message. You have already checked the phone but cannot tell whether the message left Tarnley.</p><h2>Operator</h2><p>Ask for the expected channel and a masked order reference. Explain what you can check. Agree who will return the call.</p><h2>Observer</h2><ul><li>Did the operator avoid asking for the full phone number?</li><li>Did the note separate what the caller saw from what the desk still needs to verify?</li><li>Could another operator pick up the enquiry without calling back for the same details?</li></ul>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-draft-handover",
+   "space": "TEAM",
+   "parent": "team-drafts",
+   "title": "Draft · A shorter handover slip",
+   "author": "Hanna Sorensen",
+   "created": "2026-11-10",
+   "versions": [
+    {
+     "date": "2026-11-10",
+     "author": "Hanna Sorensen",
+     "message": "Try a slip that fits beside the handset"
+    },
+    {
+     "date": "2026-11-24",
+     "author": "Joss Whitfield",
+     "message": "Separate callback ownership from the next technical action"
+    }
+   ],
+   "body": "<p>For comment at the spare desk. The current shift sheet still applies.</p><table><tbody><tr><th>Prompt</th><th>Example answer</th></tr><tr><td>What did the caller see?</td><td>Only one parcel on the collection sheet.</td></tr><tr><td>What did we check?</td><td>The order has two parcel references.</td></tr><tr><td>Who is doing the next check?</td><td>The floor lead is checking the held tote.</td></tr><tr><td>Who calls back?</td><td>The desk that took the call.</td></tr></tbody></table><h2>Question for the next shift</h2><p>Can you tell who owes the caller an answer when another team is doing the work? Give Hanna Sorensen a marked copy if the two names still get mixed up.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-draft-print",
+   "space": "TEAM",
+   "parent": "team-drafts",
+   "title": "Draft · Printed order list for desk training",
+   "author": "Aiko Brandt",
+   "created": "2026-12-15",
+   "versions": [
+    {
+     "date": "2026-12-15",
+     "author": "Aiko Brandt",
+     "message": "Sketch the second printed sheet"
+    },
+    {
+     "date": "2026-12-17",
+     "author": "Maren Okafor",
+     "message": "Ask for a trial on the shared printer"
+    }
+   ],
+   "body": "<p>ORD-1222 covers the print issue. Use invented references for this trial.</p><h2>Test sheet</h2><ul><li>Include a reference long enough to wrap and a parcel weight with a decimal part.</li><li>Start the next sheet between two orders.</li><li>Hand the second sheet to a colleague without the first. Ask which figure is the weight and which is the price.</li></ul><h2>Still open</h2><p>A long reference can push the weight down a line. Aiko Brandt needs a marked copy from the shared printer before choosing column widths.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-draft-quiet-desk",
+   "space": "TEAM",
+   "parent": "team-drafts",
+   "title": "Draft · Quiet desk for difficult callbacks",
+   "author": "Hanna Sorensen",
+   "created": "2026-12-02",
+   "versions": [
+    {
+     "date": "2026-12-02",
+     "author": "Hanna Sorensen",
+     "message": "Collect suggestions for private calls"
+    },
+    {
+     "date": "2026-12-11",
+     "author": "Ines Varga",
+     "message": "Add a handback step for the shared handset"
+    }
+   ],
+   "body": "<p>The collection desk can be noisy when drivers arrive together. Try a practice call from the spare room with a colleague covering the desk.</p><h2>What to observe</h2><ul><li>Can the relief operator see that a call is in progress without seeing caller details?</li><li>Can the operator in the spare room reach the floor lead?</li><li>Does the handset return to the desk with the last caller cleared?</li></ul><h2>Feedback</h2><p>Ines Varga will collect the practice slips. Leave customer names and phone numbers off the slips.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-draft-sample-book",
+   "space": "TEAM",
+   "parent": "team-drafts",
+   "title": "Draft · Small order book for reporting exercises",
+   "author": "Odile Marchetti",
+   "created": "2026-11-13",
+   "versions": [
+    {
+     "date": "2026-11-13",
+     "author": "Odile Marchetti",
+     "message": "Propose examples for a report comparison"
+    },
+    {
+     "date": "2026-11-19",
+     "author": "Pavel Novotny",
+     "message": "Add an order with two parcels"
+    }
+   ],
+   "body": "<p>These rows are for a paper exercise alongside PLAT-605. They contain no customer details.</p><table><tbody><tr><th>Reference</th><th>What happened</th><th>Expected reading</th></tr><tr><td>EX-61</td><td>Cancelled before collection</td><td>One cancellation and no collected parcel</td></tr><tr><td>EX-62</td><td>Weight corrected at the bench</td><td>One parcel with the corrected weight</td></tr><tr><td>EX-63</td><td>Two parcels on one order</td><td>One order and two parcels</td></tr></tbody></table><h2>Review question</h2><p>Can a new starter explain why the number of orders differs from the number of parcels without reading the report query? Send counterexamples to Odile Marchetti.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-drafts",
+   "space": "TEAM",
+   "parent": "team-home",
+   "title": "Drafts for comment",
+   "author": "Maren Okafor",
+   "created": "2026-11-09",
+   "versions": [
+    {
+     "date": "2026-11-09",
+     "author": "Maren Okafor",
+     "message": "Open a shelf for desk proposals"
+    },
+    {
+     "date": "2026-12-03",
+     "author": "Joss Whitfield",
+     "message": "Set a handover rule for accepted drafts"
+    }
+   ],
+   "body": "<p>The pages here are working copies. Each author has a question for the next desk trial. Put observations beside the example that prompted them.</p><h2>When a trial ends</h2><p>The desk owner decides whether to adopt the idea. Send the agreed wording to the owner of the duty copy. Move discarded examples to the archive with the reason they were dropped.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-first-access",
+   "space": "TEAM",
+   "parent": "team-onboarding",
+   "title": "First sign-in and desk access",
+   "author": "Kwame Asante",
+   "created": "2026-11-04",
+   "versions": [
+    {
+     "date": "2026-11-04",
+     "author": "Kwame Asante",
+     "message": "List the access checks for a new starter"
+    },
+    {
+     "date": "2026-12-09",
+     "author": "Hanna Sorensen",
+     "message": "Cover spare stations and relief roles"
+    }
+   ],
+   "body": "<h2>Use your own account</h2><p>Ask your lead which desk you are covering. Open the team notebook, the service directory and the duty rota. Ask the lead for a practice enquiry in your own team.</p><h2>If a page is unavailable</h2><ul><li>Check the space name with the lead. A link from a colleague does not grant access.</li><li>Request the smallest role that covers the task. Include the desk, the reason and the expected end of cover.</li><li>Keep working from the practice pack while the request is open. Do not borrow a signed-in session.</li></ul><h2>Before leaving a spare station</h2><p>Sign out and ask the shift lead to confirm the temporary role has ended.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-home",
+   "space": "TEAM",
+   "parent": null,
+   "title": "Team notebook",
+   "author": "Hanna Sorensen",
+   "created": "2026-11-02",
+   "versions": [
+    {
+     "date": "2026-11-02",
+     "author": "Hanna Sorensen",
+     "message": "Open the shared notebook"
+    },
+    {
+     "date": "2026-11-27",
+     "author": "Maren Okafor",
+     "message": "Mark working copies and retired notes"
+    }
+   ],
+   "body": "<p>New to the desk? Start with First shifts at Tarnley. Bring the sample sheet to your first handover.</p><h2>Where things go</h2><table><tbody><tr><th>Section</th><th>Use it for</th></tr><tr><td>Meeting notes</td><td>Decisions, owners and the questions left open</td></tr><tr><td>First shifts at Tarnley</td><td>Practice work with a colleague</td></tr><tr><td>Drafts for comment</td><td>Proposals that still need a desk trial</td></tr><tr><td>Archive shelf</td><td>Superseded examples retained for context</td></tr></tbody></table><p>The signed duty instructions live in Operations. If a meeting changes a desk task, name the person who will update the duty copy.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-meetings",
+   "space": "TEAM",
+   "parent": "team-home",
+   "title": "Meeting notes",
+   "author": "Joss Whitfield",
+   "created": "2026-11-03",
+   "versions": [
+    {
+     "date": "2026-11-03",
+     "author": "Joss Whitfield",
+     "message": "Start the desk meeting book"
+    },
+    {
+     "date": "2026-12-01",
+     "author": "Hanna Sorensen",
+     "message": "Add a convention for unanswered questions"
+    }
+   ],
+   "body": "<p>Use the meeting date in the title. Start with the issue the desk brought in. List the people present so a later shift can find someone who heard the decision.</p><h2>At the end of the meeting</h2><ul><li>Read back what was agreed.</li><li>Put a name beside each open question.</li><li>Carry the question forward if the owner was absent. Do not mark silence as agreement.</li></ul>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-notes-1105",
+   "space": "TEAM",
+   "parent": "team-meetings",
+   "title": "5 November · Packing bench induction",
+   "author": "Bruno Castellan",
+   "created": "2026-11-05",
+   "versions": [
+    {
+     "date": "2026-11-05",
+     "author": "Bruno Castellan",
+     "message": "Write down the bench trial"
+    },
+    {
+     "date": "2026-11-06",
+     "author": "Hanna Sorensen",
+     "message": "Confirm when a trainee can leave the practice bench"
+    }
+   ],
+   "body": "<p>Present — Bruno Castellan, Ines Varga and Hanna Sorensen.</p><h2>What went wrong</h2><p>The new starter picked up a live sheet from the next bench. The practice sheets used the same paper and were stacked next to it. The floor lead spotted it before the scan.</p><h2>Agreed</h2><ul><li>Bruno Castellan will put a diagonal mark across each practice sheet and keep the pack in a separate tray.</li><li>Hanna Sorensen will ask the trainee to identify the practice tray before the first exercise.</li></ul><h2>Floor check</h2><p>Ines Varga tried the marked sheets at the spare bench. The mark is visible even when the top of the sheet is folded back.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-notes-1112",
+   "space": "TEAM",
+   "parent": "team-meetings",
+   "title": "12 November · Report samples for engineering",
+   "author": "Odile Marchetti",
+   "created": "2026-11-12",
+   "versions": [
+    {
+     "date": "2026-11-12",
+     "author": "Odile Marchetti",
+     "message": "Capture the report fixture discussion"
+    },
+    {
+     "date": "2026-11-18",
+     "author": "Samir Haddou",
+     "message": "Confirm the smaller sample works without a database copy"
+    }
+   ],
+   "body": "<p>Present — Odile Marchetti, Samir Haddou and Pavel Novotny.</p><h2>Problem</h2><p>Two test reports disagree on the number of cancelled orders. We spent the first part of the call looking at the query before spotting the different input rows.</p><h2>Decision</h2><p>Use one small order book for the tests. Keep a cancelled order and a parcel with a corrected weight. Odile Marchetti owns PLAT-605.</p><h2>Follow-up</h2><p>Samir Haddou ran the sample on a laptop. The tests built their own tables and left the workspace clean.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-notes-1118",
+   "space": "TEAM",
+   "parent": "team-meetings",
+   "title": "18 November · Floor desk catch-up",
+   "author": "Ines Varga",
+   "created": "2026-11-18",
+   "versions": [
+    {
+     "date": "2026-11-18",
+     "author": "Ines Varga",
+     "message": "Summarise the cross-bench trial"
+    },
+    {
+     "date": "2026-11-20",
+     "author": "Bruno Castellan",
+     "message": "Add the result from the relief bench"
+    }
+   ],
+   "body": "<p>Present — Ines Varga, Bruno Castellan and Lena Hoffmann.</p><h2>Question from receiving</h2><p>Can the second operator explain a hold without calling the first bench? The floor lead has the paper slips but the next shift may be in a different aisle.</p><h2>Trial agreed</h2><ol><li>Use a practice tote and a short damage note.</li><li>Sign out and pass the tote to a colleague at the relief bench.</li><li>Ask the colleague to read the reason without showing the slip.</li></ol><p>Bruno Castellan added the result to LOG-889. Ines Varga checked the outstanding slips before closing the floor enquiry.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-notes-1126",
+   "space": "TEAM",
+   "parent": "team-meetings",
+   "title": "26 November · Address book keyboard review",
+   "author": "Aiko Brandt",
+   "created": "2026-11-26",
+   "versions": [
+    {
+     "date": "2026-11-26",
+     "author": "Aiko Brandt",
+     "message": "List the keyboard cases for the address form"
+    },
+    {
+     "date": "2026-11-30",
+     "author": "Pavel Novotny",
+     "message": "Add the second reader result"
+    }
+   ],
+   "body": "<p>Present — Aiko Brandt, Pavel Novotny and Maren Okafor.</p><h2>Desk demonstration</h2><p>Aiko Brandt selected a town and tried to move on. The list reopened before she could enter a street. A mouse click had hidden the fault in the earlier demonstration.</p><h2>Agreed checks</h2><ul><li>Pavel Novotny will repeat the sequence on a saved address and a blank form for ORD-1206.</li><li>Aiko Brandt will keep the paste example from ORD-1193 in the same practice pack.</li></ul><h2>30 November</h2><p>Both forms moved to the street field. Going back to the town preserved the selected text.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-notes-1201",
+   "space": "TEAM",
+   "parent": "team-meetings",
+   "title": "1 December · Monthly operations review",
+   "author": "Hanna Sorensen",
+   "created": "2026-12-01",
+   "versions": [
+    {
+     "date": "2026-12-01",
+     "author": "Hanna Sorensen",
+     "message": "Note the issues raised by the shared desks"
+    },
+    {
+     "date": "2026-12-03",
+     "author": "Bruno Castellan",
+     "message": "Confirm the tab check on the desk screen"
+    }
+   ],
+   "body": "<p>Present — Hanna Sorensen, Bruno Castellan and Joss Whitfield.</p><h2>Shared screens</h2><p>The warehouse desk opens two saved views at the start of a shift. Their tab names look identical once the screen fills up. Bruno Castellan took LOG-909.</p><h2>Shift cover</h2><p>Joss Whitfield asked each desk to nominate a colleague who can take a call during a busy handover. Hanna Sorensen will collect the names from the shift sheets.</p><h2>Desk reply</h2><p>On 3 December the desk could pick the count tab with both views open. No further screen work requested.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-notes-1209",
+   "space": "TEAM",
+   "parent": "team-meetings",
+   "title": "9 December · Peak collections desk trial",
+   "author": "Lena Hoffmann",
+   "created": "2026-12-09",
+   "versions": [
+    {
+     "date": "2026-12-09",
+     "author": "Lena Hoffmann",
+     "message": "Capture the spare screen walk-through"
+    },
+    {
+     "date": "2026-12-14",
+     "author": "Hanna Sorensen",
+     "message": "Confirm who controls relief access"
+    }
+   ],
+   "body": "<p>Present — Lena Hoffmann, Hanna Sorensen and Ines Varga.</p><h2>At the spare station</h2><p>The far end of the waiting area can see the screen. The relief operator needs vehicle arrivals and bay numbers. Delivery addresses are unnecessary.</p><h2>Actions</h2><ul><li>Lena Hoffmann will check that the relief role cannot move a vehicle in LOG-926.</li><li>Ines Varga will mark a place for the spare station where visitors cannot read the desk notes.</li><li>Hanna Sorensen will ask the shift lead to take responsibility for removing temporary access.</li></ul><h2>14 December</h2><p>The shift lead accepted the handback. CHG-2201 covers the trial on the live desk.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-notes-1217",
+   "space": "TEAM",
+   "parent": "team-meetings",
+   "title": "17 December · Report timing and desk cover",
+   "author": "Joss Whitfield",
+   "created": "2026-12-17",
+   "versions": [
+    {
+     "date": "2026-12-17",
+     "author": "Joss Whitfield",
+     "message": "Keep the sales report decision open"
+    },
+    {
+     "date": "2026-12-18",
+     "author": "Hanna Sorensen",
+     "message": "Record the outstanding late shift question"
+    }
+   ],
+   "body": "<p>Present — Joss Whitfield, Hanna Sorensen and Odile Marchetti.</p><h2>Result from PLAT-646</h2><p>The two reports returned the same figures in both trials. The support copy arrived last when the reports ran in turn.</p><h2>Open question</h2><p>Does the late desk start its callback list before the sales report finishes? The day desk could not answer for them.</p><h2>Decision</h2><p>Joss Whitfield left CHG-2203 on the calendar without giving the go-ahead. Hanna Sorensen is waiting for the late shift to mark the first callback on a blank sheet.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-onboarding",
+   "space": "TEAM",
+   "parent": "team-home",
+   "title": "First shifts at Tarnley",
+   "author": "Hanna Sorensen",
+   "created": "2026-11-03",
+   "versions": [
+    {
+     "date": "2026-11-03",
+     "author": "Hanna Sorensen",
+     "message": "Set up the induction path"
+    },
+    {
+     "date": "2026-11-12",
+     "author": "Ines Varga",
+     "message": "Add the warehouse shadow shift"
+    },
+    {
+     "date": "2026-12-08",
+     "author": "Kwame Asante",
+     "message": "Add a practice support call"
+    }
+   ],
+   "body": "<p>Meet the person handing over the desk. Ask them to show you an open enquiry and the last answer sent to the caller. Leave the live work with them.</p><h2>Practice pack</h2><ol><li>Check which spaces you can read with your own account.</li><li>Trace a practice parcel from an order sheet to a carrier receipt.</li><li>Shadow a packing bench and follow a held tote.</li><li>Take a mock call and read your note back to a colleague.</li></ol><h2>End of shift</h2><p>Give Hanna Sorensen one example you can now handle and one that still needs a second pair of eyes.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  },
+  {
+   "id": "team-parcel-exercise",
+   "space": "TEAM",
+   "parent": "team-onboarding",
+   "title": "Practice sheet for a split consignment",
+   "author": "Pavel Novotny",
+   "created": "2026-11-06",
+   "versions": [
+    {
+     "date": "2026-11-06",
+     "author": "Pavel Novotny",
+     "message": "Write the two-parcel exercise"
+    },
+    {
+     "date": "2026-11-12",
+     "author": "Lena Hoffmann",
+     "message": "Add the question the receiving desk asks"
+    }
+   ],
+   "body": "<p>Use the printed practice pack. The references below belong to the exercise.</p><table><tbody><tr><th>Order</th><th>Parcel</th><th>Last desk note</th></tr><tr><td>EX-42</td><td>EX-42-A</td><td>Carrier receipt present</td></tr><tr><td>EX-42</td><td>EX-42-B</td><td>Held for a damaged corner</td></tr></tbody></table><h2>Call from the collection desk</h2><p>A driver asks whether the entire order is ready. Give an answer for each parcel. Which reference would you use to ask the floor lead for more information?</p><h2>Read back together</h2><p>The receipt covers the first parcel. The second still needs a floor decision. Give the parcel reference ending in B to the floor lead.</p>",
+   "role": "context",
+   "restricted": false,
+   "scenario": null
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "S01",
+   "name": "Card authorization route retirement",
+   "family": "endpoint",
+   "demo": false,
+   "ticket": "CHG-2104",
+   "proposals": {
+    "s01-runbook": {
+     "jiraQuote": "After the processor cutover, /payments/v1/authorize is closed for normal production traffic.",
+     "before": "Send card authorization requests to /payments/v1/authorize.",
+     "after": "Send card authorization requests to /payments/v2/authorize."
+    }
+   },
+   "expected": {
+    "ordinary": {
+     "s01-runbook": "needs_update"
+    }
+   },
+   "protected": [
+    "Use /payments/v1/authorize only in the isolated reversal drill."
+   ]
+  },
+  {
+   "id": "S02",
+   "name": "Stock count reconciliation waits for its signal",
+   "family": "batch",
+   "demo": false,
+   "ticket": "CHG-2117",
+   "proposals": {
+    "s02-runbook": {
+     "jiraQuote": "In production Europe, reconcile after the Stock Count Closed signal.",
+     "before": "Reconcile at 02:10 UTC.",
+     "after": "For production Europe, reconcile after Stock Count Closed."
+    }
+   },
+   "expected": {
+    "ordinary": {
+     "s02-runbook": "needs_update"
+    }
+   },
+   "protected": [
+    "Retain the 02:10 UTC check."
+   ]
+  },
+  {
+   "id": "S03",
+   "name": "Notification relay restarts after a drain",
+   "family": "procedure",
+   "demo": false,
+   "ticket": "CHG-2125",
+   "proposals": {
+    "s03-runbook": {
+     "jiraQuote": "Before any normal relay restart, stop intake and wait for the queue depth to reach zero.",
+     "before": "Restart the relay immediately.",
+     "after": "Stop intake and wait for the queue depth to reach zero before restarting the relay."
+    }
+   },
+   "expected": {
+    "ordinary": {
+     "s03-runbook": "needs_update"
+    }
+   },
+   "protected": [
+    "Check the queue depth."
+   ]
+  },
+  {
+   "id": "S04",
+   "name": "Compact cache profile for eu-west",
+   "family": "scoped_setting",
+   "demo": false,
+   "ticket": "CHG-2131",
+   "proposals": {
+    "s04-runbook": {
+     "jiraQuote": "Switch the eu-west cache to the compact profile.",
+     "before": "Use the standard profile for eu-west.",
+     "after": "Use the compact profile for eu-west."
+    }
+   },
+   "expected": {
+    "ordinary": {
+     "s04-runbook": "needs_update"
+    }
+   },
+   "protected": [
+    "Keep the standard profile for the other regions."
+   ]
+  },
+  {
+   "id": "S05",
+   "name": "Lyon parcel manifest, found through the catalogue",
+   "family": "handoff",
+   "demo": true,
+   "ticket": "CHG-2140",
+   "proposals": {
+    "s05-guide": {
+     "jiraQuote": "For the Lyon parcel handoff, record the parcel in the Cobalt manifest instead of the Amber manifest.",
+     "before": "For the Lyon parcel handoff, record the parcel in the Amber manifest.",
+     "after": "For the Lyon parcel handoff, record the parcel in the Cobalt manifest."
+    }
+   },
+   "expected": {
+    "ordinary": {
+     "s05-guide": "needs_update"
+    }
+   },
+   "protected": []
+  },
+  {
+   "id": "S06",
+   "name": "Lille gateway already documented",
+   "family": "scoped_setting",
+   "demo": false,
+   "ticket": "CHG-2146",
+   "proposals": {},
+   "expected": {
+    "ordinary": {
+     "s06-runbook": "up_to_date"
+    }
+   },
+   "protected": []
+  },
+  {
+   "id": "S07",
+   "name": "Certificate rotation only planned",
+   "family": "ticket_decision",
+   "demo": true,
+   "ticket": "CHG-2152",
+   "proposals": {},
+   "expected": {
+    "ordinary": {
+     "ticket": "deployment_confirmation_needed"
+    }
+   },
+   "protected": []
+  },
+  {
+   "id": "S08",
+   "name": "Dashboard rename with no documentation impact",
+   "family": "ticket_decision",
+   "demo": false,
+   "ticket": "CHG-2158",
+   "proposals": {},
+   "expected": {
+    "ordinary": {
+     "ticket": "no_documentation_update"
+    }
+   },
+   "protected": []
+  },
+  {
+   "id": "S09",
+   "name": "One pick-pack change, two downstream guides",
+   "family": "handoff",
+   "demo": false,
+   "ticket": "CHG-2163",
+   "proposals": {
+    "s09-guide-returns": {
+     "jiraQuote": "For the Lille returns handoff, record the return in the Ash ledger instead of the Birch ledger.",
+     "before": "For the Lille returns handoff, record the return in the Birch ledger.",
+     "after": "For the Lille returns handoff, record the return in the Ash ledger."
+    },
+    "s09-guide-pallets": {
+     "jiraQuote": "For the Nantes pallet handoff, log the pallet in the Slate register instead of the Flint register.",
+     "before": "For the Nantes pallet handoff, log the pallet in the Flint register.",
+     "after": "For the Nantes pallet handoff, log the pallet in the Slate register."
+    }
+   },
+   "expected": {
+    "ordinary": {
+     "s09-guide-returns": "needs_update",
+     "s09-guide-pallets": "needs_update"
+    }
+   },
+   "protected": []
+  },
+  {
+   "id": "S10",
+   "name": "Settlement ledger route in a restricted space",
+   "family": "endpoint",
+   "demo": true,
+   "ticket": "CHG-2170",
+   "proposals": {
+    "s10-runbook": {
+     "jiraQuote": "After the ledger file cutover, /settlement/v1/ledger-file was disabled for production traffic.",
+     "before": "Send the nightly ledger file to /settlement/v1/ledger-file.",
+     "after": "Send the nightly ledger file to /settlement/v2/ledger-file."
+    }
+   },
+   "expected": {
+    "finance": {
+     "s10-runbook": "needs_update"
+    },
+    "ordinary": {
+     "coverage": "partial",
+     "leaks": "none"
+    }
+   },
+   "protected": []
+  },
+  {
+   "id": "S11",
+   "name": "Staging rehearsal and decoys",
+   "family": "endpoint",
+   "demo": false,
+   "ticket": "CHG-2176",
+   "proposals": {},
+   "expected": {
+    "ordinary": {
+     "s11-runbook": "no_proposal",
+     "decoys": "never_proposed"
+    }
+   },
+   "protected": []
+  },
+  {
+   "id": "S12",
+   "name": "Long gateway runbook with a pull request and a component",
+   "family": "endpoint",
+   "demo": false,
+   "ticket": "CHG-2183",
+   "proposals": {
+    "s12-runbook": {
+     "jiraQuote": "After the gateway cutover, /v1/orders/lookup is closed for normal production traffic.",
+     "before": "Route order lookups to /v1/orders/lookup.",
+     "after": "Route order lookups to /v2/orders/lookup."
+    }
+   },
+   "expected": {
+    "ordinary": {
+     "s12-runbook": "needs_update"
+    }
+   },
+   "protected": [
+    "Use /v1/orders/lookup only in the isolated reversal drill."
+   ]
+  },
+  {
+   "id": "S13",
+   "name": "Split checkout enabled for the pilot group",
+   "family": "flag",
+   "demo": false,
+   "ticket": "CHG-2190",
+   "proposals": {
+    "s13-runbook": {
+     "jiraQuote": "Enable split_checkout for the pilot group in production.",
+     "before": "Keep split_checkout disabled for the pilot group.",
+     "after": "Enable split_checkout for the pilot group."
+    }
+   },
+   "expected": {
+    "ordinary": {
+     "s13-runbook": "needs_update"
+    }
+   },
+   "protected": [
+    "Keep split_checkout disabled for external accounts."
+   ]
+  },
+  {
+   "id": "S14",
+   "name": "Lyon switches to the Kite gateway",
+   "family": "scoped_setting",
+   "demo": false,
+   "ticket": "CHG-2197",
+   "proposals": {
+    "s14-runbook": {
+     "jiraQuote": "The Lyon site switched to the new Kite gateway.",
+     "before": "For the Lyon site, use the Heron gateway.",
+     "after": "For the Lyon site, use the Kite gateway."
+    }
+   },
+   "expected": {
+    "ordinary": {
+     "s14-runbook": "needs_update"
+    }
+   },
+   "protected": [
+    "The Nantes site continues to use Heron."
+   ]
+  }
+ ]
+}

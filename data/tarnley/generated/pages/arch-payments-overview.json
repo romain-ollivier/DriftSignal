@@ -1,0 +1,21 @@
+{
+  "id": "arch-payments-overview",
+  "space": "ARCH",
+  "parent": "arch-catalogue",
+  "title": "Payments system overview",
+  "author": "Teodor Lindqvist",
+  "created": "2026-11-03",
+  "versions": [
+    {
+      "date": "2026-11-03",
+      "author": "Teodor Lindqvist",
+      "message": "Describe the card decision boundary"
+    },
+    {
+      "date": "2026-11-10",
+      "author": "Nadia Ferreira",
+      "message": "Show how to read an incomplete decision"
+    }
+  ],
+  "body": "<p>Payments owns payment-gateway at pay-gw.tarnley.internal. Teodor Lindqvist leads the team. Nadia Ferreira takes processor enquiries from the duty desk. The service handles the card decision at purchase and the later collection of funds. A customer can have a decision on screen before the collection appears on an accounting sheet.</p><h2>Following a card attempt</h2><p>Commerce sends the order reference and the amount due from orders-api. The payment service submits the card check to the processor and returns the decision to Commerce. The desk uses the masked attempt reference to match the two sides. A repeat visit to the payment form may produce a separate attempt for the same order.</p><p>Start with the reply history. An issuer refusal has a decision code. An attempt with no reply can leave the customer waiting even if the processor accepted the connection. In that case, ask Nadia Ferreira to check for a late reply before anyone advises the caller to try again.</p><h2>Daily accounting file</h2><p>Payments supplies the nightly settlement file to settlement-export in Finance. Use the business date and currency to locate the correct copy. A matching card decision alone cannot establish that an entry reached Accounting. Ask Finance to confirm receipt for the date in question. Keep individual entries in the restricted workspace.</p><h2>What to watch on duty</h2><p>Read the count of unanswered attempts beside the total number of attempts. A rise in refusals at a single issuer calls for a different enquiry from a simultaneous loss of replies across issuers. The chart review in ORD-1182 covers this distinction.</p><p>For a processor call, keep the affected interval, a masked example and a nearby successful example. Remove card details from desk notes. If the enquiry passes to another shift, include the processor case reference and who is expecting the next call.</p>"
+}

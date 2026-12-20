@@ -1,0 +1,38 @@
+{
+  "key": "LOG-923",
+  "project": "LOG",
+  "type": "Task",
+  "status": "Done",
+  "summary": "Collect carrier acknowledgements for the booking rehearsal",
+  "reporter": "Ines Varga",
+  "assignee": "Lena Hoffmann",
+  "created": "2026-12-07T08:44:00Z",
+  "resolved": "2026-12-08T16:21:00Z",
+  "components": [
+    "dispatch-api"
+  ],
+  "labels": [
+    "transport",
+    "rehearsal",
+    "receipts"
+  ],
+  "description": "<p>Exercise the sample bookings with the test carrier. Match each acknowledgement to the request that produced it. Remove delivery addresses before attaching the receipts.</p><p>Keep the exercise separate from the live network approval.</p>",
+  "comments": [
+    {
+      "author": "Lena Hoffmann",
+      "created": "2026-12-08T10:21:00Z",
+      "body": "Attached a masked receipt for every sample. The booking references match the request sheet."
+    },
+    {
+      "author": "Joss Whitfield",
+      "created": "2026-12-08T15:23:00Z",
+      "body": "Closing the rehearsal evidence only. The network decision is still outstanding."
+    }
+  ],
+  "links": [
+    {
+      "type": "relates to",
+      "key": "CHG-2176"
+    }
+  ]
+}

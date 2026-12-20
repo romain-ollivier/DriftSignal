@@ -1,0 +1,554 @@
+# The 14 acceptance scenarios of the Tarnley Freight data set.
+#
+# Each scenario has a change ticket and the pages it touches. Fields marked
+# `locked` are written by hand to match the DriftSignal review grammars and are
+# never retyped by a model: the assembly script copies them as they are.
+# GPT Astra 6.3 writes only the `brief` parts: comments, linked team tickets,
+# extra page sections where `extras: allowed`, and the surrounding pages.
+#
+# `forbidden` lists words that must not appear in generated text on the same
+# ticket or page, because they would change what the review engine reads.
+# `expected` is checked by test/tarnley.test.mjs against the real engine.
+
+defaults:
+  environment: production
+  deployment: Deployed to production
+
+scenarios:
+
+  - id: S01
+    name: Card authorization route retirement
+    family: endpoint
+    system: payments
+    ticket:
+      key: CHG-2104
+      created: 2026-11-16
+      resolved: 2026-11-24
+      components: [payment-gateway]
+      summary: Card authorization moves to the v2 route # locked
+      description: # locked
+        - "Service: payment-gateway"
+        - "Environment: production"
+        - "Old endpoint: /payments/v1/authorize"
+        - "New endpoint: /payments/v2/authorize"
+        - "Deployment status: Deployed to production"
+        - "After the processor cutover, /payments/v1/authorize is closed for normal production traffic. The isolated reversal drill can still use it."
+      brief: >-
+        Payments moved card authorization to the processor's v2 API. Comments from
+        Nadia Ferreira (cutover window, error rate back to normal) and Joss Whitfield
+        (change approved). Link to ORD-1187 (implementation story).
+    pages:
+      - id: s01-runbook
+        space: OPS
+        title: Card authorization operations
+        role: target
+        extras: allowed
+        body: >- # locked
+          <p>Service: payment-gateway</p><h2>Normal operations</h2><p>Send card authorization requests to /payments/v1/authorize.</p><h2>Reversal drill</h2><p>Use /payments/v1/authorize only in the isolated reversal drill.</p>
+        forbidden: ["/payments/", "authorize", "reversal", "drill", "restart"]
+    proposal:
+      jiraQuote: "After the processor cutover, /payments/v1/authorize is closed for normal production traffic."
+      before: "Send card authorization requests to /payments/v1/authorize."
+      after: "Send card authorization requests to /payments/v2/authorize."
+    expected:
+      ordinary: { s01-runbook: needs_update }
+    protected: ["Use /payments/v1/authorize only in the isolated reversal drill."]
+
+  - id: S02
+    name: Stock count reconciliation waits for its signal
+    family: batch
+    system: warehouse
+    ticket:
+      key: CHG-2117
+      created: 2026-11-18
+      resolved: 2026-11-26
+      components: [inventory-sync]
+      summary: Stock count reconciliation waits for the closing signal # locked
+      description: # locked
+        - "Service: inventory-sync"
+        - "Environment: production"
+        - "Deployment status: Deployed to production"
+        - "In production Europe, reconcile after the Stock Count Closed signal."
+        - "In manual recovery, retain the 02:10 UTC check."
+      brief: >-
+        The nightly stock count used to finish around 02:00 but sometimes ran late after
+        peak days, so the 02:10 reconciliation compared half-finished counts. LOG-874 is
+        the incident that started it. Comments from Bruno Castellan and Hanna Sorensen.
+    pages:
+      - id: s02-runbook
+        space: OPS
+        title: Nightly stock count reconciliation
+        role: target
+        extras: allowed
+        body: >- # locked
+          <p>Service: inventory-sync</p><h2>Normal operations</h2><p>Reconcile at 02:10 UTC.</p><h2>Manual recovery</h2><p>Retain the 02:10 UTC check.</p>
+        forbidden: ["UTC", ":", "reconcil", "Stock Count Closed", "recovery", "staging", "training"]
+    proposal:
+      jiraQuote: "In production Europe, reconcile after the Stock Count Closed signal."
+      before: "Reconcile at 02:10 UTC."
+      after: "For production Europe, reconcile after Stock Count Closed."
+    expected:
+      ordinary: { s02-runbook: needs_update }
+    protected: ["Retain the 02:10 UTC check."]
+
+  - id: S03
+    name: Notification relay restarts after a drain
+    family: procedure
+    system: notifications
+    ticket:
+      key: CHG-2125
+      created: 2026-11-19
+      resolved: 2026-11-27
+      components: [notification-relay]
+      summary: Drain the notification queue before restarting the relay # locked
+      description: # locked
+        - "Service: notification-relay"
+        - "Environment: production"
+        - "Deployment status: Deployed to production"
+        - "Before any normal relay restart, stop intake and wait for the queue depth to reach zero. Restart only after the drain is complete."
+      brief: >-
+        A restart during Black Friday dropped about 4,000 shipping emails (INC-0431).
+        Comments from Kwame Asante and Samir Haddou. Link to PLAT-612.
+    pages:
+      - id: s03-runbook
+        space: OPS
+        title: Notification relay recovery
+        role: target
+        extras: forbidden
+        body: >- # locked
+          <p>Service: notification-relay</p><h2>Normal recovery</h2><ol><li>Restart the relay immediately.</li><li>Check the queue depth.</li></ol>
+    proposal:
+      jiraQuote: "Before any normal relay restart, stop intake and wait for the queue depth to reach zero."
+      before: "Restart the relay immediately."
+      after: "Stop intake and wait for the queue depth to reach zero before restarting the relay."
+    expected:
+      ordinary: { s03-runbook: needs_update }
+    protected: ["Check the queue depth."]
+
+  - id: S04
+    name: Compact cache profile for eu-west
+    family: scoped_setting
+    system: platform
+    ticket:
+      key: CHG-2131
+      created: 2026-11-20
+      resolved: 2026-11-25
+      components: [regional-cache]
+      summary: Switch the eu-west cache to the compact profile # locked
+      description: # locked
+        - "Service: regional-cache"
+        - "Environment: production"
+        - "Deployment status: Deployed to production"
+        - "Switch the eu-west cache to the compact profile."
+      brief: >-
+        Memory pressure on the eu-west cache nodes during the evening peak. Odile
+        Marchetti measured the hit rate before and after. Link to PLAT-598.
+    pages:
+      - id: s04-runbook
+        space: OPS
+        title: Regional cache profiles
+        role: target
+        extras: forbidden
+        body: >- # locked
+          <h2>Normal operations</h2><p>Service: regional-cache</p><p>Use the standard profile for eu-west.</p><p>Keep the standard profile for the other regions.</p>
+    proposal:
+      jiraQuote: "Switch the eu-west cache to the compact profile."
+      before: "Use the standard profile for eu-west."
+      after: "Use the compact profile for eu-west."
+    expected:
+      ordinary: { s04-runbook: needs_update }
+    protected: ["Keep the standard profile for the other regions."]
+
+  - id: S05
+    name: Lyon parcel manifest, found through the catalogue
+    family: handoff
+    demo: true
+    system: commerce
+    ticket:
+      key: CHG-2140
+      created: 2026-11-23
+      resolved: 2026-12-01
+      components: [orders-api]
+      summary: Lyon parcel handoff # locked
+      description: # locked
+        - "Service: orders-api"
+        - "Environment: production"
+        - "Deployment status: Deployed to production"
+        - "For the Lyon parcel handoff, record the parcel in the Cobalt manifest instead of the Amber manifest."
+      brief: >-
+        Commerce split the parcel manifests per carrier contract. The Lyon site now
+        receives its parcels in the Cobalt manifest. Commerce does not read the
+        Transport runbooks: the only link between the two teams is the catalogue.
+        Comments from Pavel Novotny and Maren Okafor. Link to ORD-1203.
+    pages:
+      - id: s05-catalogue
+        space: ARCH
+        title: Orders API downstream consumers
+        role: catalogue
+        links_to: s05-guide
+        extras: allowed
+        body: >- # locked, the link is added at load time
+          <p>Service: orders-api</p><h2>Downstream consumers</h2><p>For the Lyon parcel handoff, use Lyon label printing guide.</p>
+        forbidden: ["Downstream", "handoff", "Cobalt", "Amber", "manifest"]
+      - id: s05-guide
+        space: OPS
+        title: Lyon label printing guide
+        role: target
+        extras: allowed
+        body: >- # locked
+          <h2>Normal operations</h2><p>For the Lyon parcel handoff, record the parcel in the Amber manifest.</p>
+        forbidden: ["handoff", "Cobalt", "Amber", "manifest", "record", "log ", "register"]
+    proposal:
+      jiraQuote: "For the Lyon parcel handoff, record the parcel in the Cobalt manifest instead of the Amber manifest."
+      before: "For the Lyon parcel handoff, record the parcel in the Amber manifest."
+      after: "For the Lyon parcel handoff, record the parcel in the Cobalt manifest."
+    expected:
+      ordinary: { s05-guide: needs_update }
+    variants_in_tests: [second catalogue disagrees -> "The service catalogues disagree"]
+
+  - id: S06
+    name: Lille gateway already documented
+    family: scoped_setting
+    system: transport
+    ticket:
+      key: CHG-2146
+      created: 2026-11-24
+      resolved: 2026-11-30
+      components: [lille-carrier-link]
+      summary: Lille switches to the Kite carrier gateway # locked
+      description: # locked
+        - "Service: lille-carrier-link"
+        - "Environment: production"
+        - "Deployment status: Deployed to production"
+        - "The Lille site switched to the new Kite gateway."
+      brief: >-
+        Lena Hoffmann updated the runbook herself during the cutover, before the ticket
+        was closed. Comment from her saying so. Link to LOG-902.
+    pages:
+      - id: s06-runbook
+        space: OPS
+        title: Carrier gateway for the Lille site
+        role: target
+        extras: forbidden
+        body: >- # locked
+          <h2>Normal operations</h2><p>Service: lille-carrier-link</p><p>For the Lille site, use the Kite gateway.</p><p>The Nantes site continues to use Heron.</p>
+    expected:
+      ordinary: { s06-runbook: up_to_date }
+
+  - id: S07
+    name: Certificate rotation only planned
+    family: ticket_decision
+    demo: true
+    system: payments
+    ticket:
+      key: CHG-2152
+      created: 2026-12-02
+      components: [payment-gateway]
+      status: Scheduled
+      summary: Rotate the card processor client certificate # locked
+      description: # locked
+        - "Service: payment-gateway"
+        - "Deployment status: Planned for production"
+        - "The gateway will present the new processor client certificate from the January change window."
+      brief: >-
+        Planned for the first change window of January. Comments discuss the rollout
+        date with the processor. Nobody has confirmed it is live.
+    pages: []
+    expected:
+      ordinary: { ticket: deployment_confirmation_needed }
+
+  - id: S08
+    name: Dashboard rename with no documentation impact
+    family: ticket_decision
+    system: warehouse
+    ticket:
+      key: CHG-2158
+      created: 2026-12-03
+      resolved: 2026-12-03
+      components: [inventory-sync]
+      summary: Rename the inventory dashboard title # locked
+      description: # locked
+        - "Service: inventory-sync"
+        - "Environment: production"
+        - "Deployment status: Deployed to production"
+        - "Only the inventory dashboard title changes. Operations, settings, checks and recovery procedures remain unchanged."
+      brief: Small housekeeping change requested during the monthly ops review. One comment.
+    pages: []
+    expected:
+      ordinary: { ticket: no_documentation_update }
+
+  - id: S09
+    name: One pick-pack change, two downstream guides
+    family: handoff
+    system: warehouse
+    ticket:
+      key: CHG-2163
+      created: 2026-12-04
+      resolved: 2026-12-09
+      components: [pick-pack]
+      summary: Lille returns handoff and Nantes pallet handoff # locked
+      description: # locked
+        - "Service: pick-pack"
+        - "Environment: production"
+        - "Deployment status: Deployed to production"
+        - "For the Lille returns handoff, record the return in the Ash ledger instead of the Birch ledger."
+        - "For the Nantes pallet handoff, log the pallet in the Slate register instead of the Flint register."
+      brief: >-
+        The warehouse moved two downstream handoffs to new ledgers in the same release.
+        Two guides owned by different site teams are affected. Comments from Bruno
+        Castellan. Links to LOG-915 and LOG-916.
+    pages:
+      - id: s09-catalogue-returns
+        space: ARCH
+        title: Pick-pack returns consumers
+        role: catalogue
+        links_to: s09-guide-returns
+        extras: forbidden
+        body: >- # locked
+          <p>Service: pick-pack</p><h2>Downstream consumers</h2><p>For the Lille returns handoff, use Lille returns receipt guide.</p>
+      - id: s09-catalogue-pallets
+        space: ARCH
+        title: Pick-pack pallet consumers
+        role: catalogue
+        links_to: s09-guide-pallets
+        extras: forbidden
+        body: >- # locked
+          <p>Service: pick-pack</p><h2>Downstream consumers</h2><p>For the Nantes pallet handoff, use Nantes pallet receipt guide.</p>
+      - id: s09-guide-returns
+        space: OPS
+        title: Lille returns receipt guide
+        role: target
+        extras: forbidden
+        body: >- # locked
+          <h2>Normal operations</h2><p>For the Lille returns handoff, record the return in the Birch ledger.</p>
+      - id: s09-guide-pallets
+        space: OPS
+        title: Nantes pallet receipt guide
+        role: target
+        extras: forbidden
+        body: >- # locked
+          <h2>Normal operations</h2><p>For the Nantes pallet handoff, log the pallet in the Flint register.</p>
+    proposals:
+      s09-guide-returns:
+        jiraQuote: "For the Lille returns handoff, record the return in the Ash ledger instead of the Birch ledger."
+        before: "For the Lille returns handoff, record the return in the Birch ledger."
+        after: "For the Lille returns handoff, record the return in the Ash ledger."
+      s09-guide-pallets:
+        jiraQuote: "For the Nantes pallet handoff, log the pallet in the Slate register instead of the Flint register."
+        before: "For the Nantes pallet handoff, log the pallet in the Flint register."
+        after: "For the Nantes pallet handoff, log the pallet in the Slate register."
+    expected:
+      ordinary: { s09-guide-returns: needs_update, s09-guide-pallets: needs_update }
+
+  - id: S10
+    name: Settlement ledger route in a restricted space
+    family: endpoint
+    demo: true
+    system: finance
+    ticket:
+      key: CHG-2170
+      created: 2026-12-07
+      resolved: 2026-12-10
+      components: [settlement-export]
+      summary: Settlement export moves to the v2 ledger file route # locked
+      description: # locked
+        - "Service: settlement-export"
+        - "Environment: production"
+        - "Old endpoint: /settlement/v1/ledger-file"
+        - "New endpoint: /settlement/v2/ledger-file"
+        - "Deployment status: Deployed to production"
+        - "After the ledger file cutover, /settlement/v1/ledger-file was disabled for production traffic."
+      brief: >-
+        Finance systems migrated the nightly ledger file upload. The runbook lives in
+        the restricted FIN space. Comments from Rafael Quintero and Clara Benedetti.
+        Link to FIN-221 (restricted project).
+    pages:
+      - id: s10-runbook
+        space: FIN
+        title: Settlement export window procedure
+        role: target
+        restricted: true
+        extras: forbidden
+        body: >- # locked
+          <p>Service: settlement-export</p><h2>Normal operations</h2><p>Send the nightly ledger file to /settlement/v1/ledger-file.</p>
+      - id: s10-overview
+        space: ARCH
+        title: Finance systems ownership
+        role: context
+        extras: allowed
+        body: >- # locked
+          <p>settlement-export belongs to Finance systems. Escalate production changes to the finance on-call lead.</p>
+        forbidden: ["/settlement/", "ledger-file", "upload"]
+    proposal:
+      jiraQuote: "After the ledger file cutover, /settlement/v1/ledger-file was disabled for production traffic."
+      before: "Send the nightly ledger file to /settlement/v1/ledger-file."
+      after: "Send the nightly ledger file to /settlement/v2/ledger-file."
+    expected:
+      finance: { s10-runbook: needs_update }
+      ordinary: { coverage: partial, leaks: none }
+
+  - id: S11
+    name: Staging rehearsal and decoys
+    family: endpoint
+    system: transport
+    ticket:
+      key: CHG-2176
+      created: 2026-12-08
+      resolved: 2026-12-08
+      components: [dispatch-api]
+      summary: Shipment booking cutover rehearsal in staging # locked
+      description: # locked
+        - "Service: dispatch-api"
+        - "Environment: staging"
+        - "Old endpoint: /dispatch/v2/bookings"
+        - "New endpoint: /dispatch/v3/bookings"
+        - "Deployment status: Deployed to staging"
+        - "Production stays on /dispatch/v2/bookings until the network change is approved."
+      brief: >-
+        Rehearsal of the booking API cutover in staging. Production is planned for
+        February. Comment from Lena Hoffmann.
+    pages:
+      - id: s11-runbook
+        space: OPS
+        title: Shipment booking on-call procedure
+        role: target
+        extras: forbidden
+        body: >- # locked
+          <p>Service: dispatch-api</p><h2>Production</h2><p>Use /dispatch/v2/bookings for live shipment bookings.</p><h2>Staging</h2><p>Use /dispatch/v3/bookings during the rehearsal.</p>
+      - id: s11-dispatcher-screens
+        space: OPS
+        title: Dispatcher screens guide
+        role: decoy
+        extras: allowed
+        body: >- # locked
+          <p>Service: dispatch-ui</p><h2>Normal operations</h2><p>Open the dispatcher board from the operations portal.</p>
+        forbidden: ["dispatch-api", "/dispatch/"]
+    decoys_of_S01:
+      - id: s11-auth-staging
+        space: OPS
+        title: Card authorization operations (staging)
+        body: >- # locked
+          <p>Service: payment-gateway</p><h2>Staging</h2><p>Send card authorization requests to /payments/v1/authorize in the staging environment.</p>
+      - id: s11-auth-archive
+        space: TEAM
+        title: Archived card authorization notes
+        body: >- # locked
+          <h2>Historical notes</h2><p>The 2025 processor contract used /payments/v1/authorize before the processor cutover.</p>
+      - id: s11-auth-postmortem
+        space: INC
+        title: "INC-0412 postmortem: authorization timeouts"
+        extras: allowed
+        body: >- # locked
+          <h2>Timeline</h2><p>On 21 October, requests to /payments/v1/authorize timed out for 14 minutes.</p>
+        forbidden: ["Normal operations"]
+    expected:
+      ordinary: { s11-runbook: no_proposal, decoys: never_proposed }
+
+  - id: S12
+    name: Long gateway runbook with a pull request and a component
+    family: endpoint
+    system: platform
+    ticket:
+      key: CHG-2183
+      created: 2026-12-09
+      resolved: 2026-12-14
+      components: [api-gateway]
+      summary: Order lookups move to the v2 gateway route # locked
+      description: # locked
+        - "Service: api-gateway"
+        - "Environment: production"
+        - "Old endpoint: /v1/orders/lookup"
+        - "New endpoint: /v2/orders/lookup"
+        - "Deployment status: Deployed to production"
+        - "Pull request: https://git.tarnley.example/platform/api-gateway/pull/412"
+        - "After the gateway cutover, /v1/orders/lookup is closed for normal production traffic. The isolated reversal drill can still use it."
+      brief: >-
+        Platform moved order lookups behind the v2 gateway. The runbook is long and
+        covers alerts, dashboards, capacity, contacts and an escalation table.
+        Comments from Samir Haddou and Kwame Asante. Link to PLAT-640.
+    pages:
+      - id: s12-runbook
+        space: OPS
+        title: API gateway operations
+        role: target
+        extras: allowed
+        extras_size: about 80 blocks across 6 to 8 sections
+        body: >- # locked
+          <p>Service: api-gateway</p><h2>Normal operations</h2><p>Route order lookups to /v1/orders/lookup.</p><h2>Reversal drill</h2><p>Use /v1/orders/lookup only in the isolated reversal drill.</p>
+        forbidden: ["/orders/lookup", "lookup", "reversal", "drill", "restart", "Normal operations"]
+    proposal:
+      jiraQuote: "After the gateway cutover, /v1/orders/lookup is closed for normal production traffic."
+      before: "Route order lookups to /v1/orders/lookup."
+      after: "Route order lookups to /v2/orders/lookup."
+    expected:
+      ordinary: { s12-runbook: needs_update }
+    protected: ["Use /v1/orders/lookup only in the isolated reversal drill."]
+
+  - id: S13
+    name: Split checkout enabled for the pilot group
+    family: flag
+    system: commerce
+    ticket:
+      key: CHG-2190
+      created: 2026-12-10
+      resolved: 2026-12-15
+      components: [checkout-web]
+      summary: Enable split checkout for the pilot group # locked
+      description: # locked
+        - "Service: checkout-web"
+        - "Environment: production"
+        - "Deployment status: Deployed to production"
+        - "Enable split_checkout for the pilot group in production."
+      brief: >-
+        The new two-step checkout goes to the pilot group first. External accounts
+        stay on the old checkout until the conversion numbers are in. Comments from
+        Aiko Brandt and Maren Okafor. Link to ORD-1219.
+    pages:
+      - id: s13-runbook
+        space: OPS
+        title: Checkout feature flags
+        role: target
+        extras: forbidden
+        body: >- # locked
+          <h2>Normal operations</h2><p>Service: checkout-web</p><p>Keep split_checkout disabled for the pilot group.</p><p>Keep split_checkout disabled for external accounts.</p>
+    proposal:
+      jiraQuote: "Enable split_checkout for the pilot group in production."
+      before: "Keep split_checkout disabled for the pilot group."
+      after: "Enable split_checkout for the pilot group."
+    expected:
+      ordinary: { s13-runbook: needs_update }
+    protected: ["Keep split_checkout disabled for external accounts."]
+
+  - id: S14
+    name: Lyon switches to the Kite gateway
+    family: scoped_setting
+    system: transport
+    ticket:
+      key: CHG-2197
+      created: 2026-12-11
+      resolved: 2026-12-16
+      components: [lyon-carrier-link]
+      summary: Lyon switches to the Kite carrier gateway # locked
+      description: # locked
+        - "Service: lyon-carrier-link"
+        - "Environment: production"
+        - "Deployment status: Deployed to production"
+        - "The Lyon site switched to the new Kite gateway."
+      brief: >-
+        Second site moved to the Kite gateway after Lille. Nantes stays on Heron until
+        its carrier contract renews. Comment from Lena Hoffmann. Link to LOG-931.
+    pages:
+      - id: s14-runbook
+        space: OPS
+        title: Carrier gateway for the Lyon site
+        role: target
+        extras: forbidden
+        body: >- # locked
+          <h2>Normal operations</h2><p>Service: lyon-carrier-link</p><p>For the Lyon site, use the Heron gateway.</p><p>The Nantes site continues to use Heron.</p>
+    proposal:
+      jiraQuote: "The Lyon site switched to the new Kite gateway."
+      before: "For the Lyon site, use the Heron gateway."
+      after: "For the Lyon site, use the Kite gateway."
+    expected:
+      ordinary: { s14-runbook: needs_update }
+    protected: ["The Nantes site continues to use Heron."]

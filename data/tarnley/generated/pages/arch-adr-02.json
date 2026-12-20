@@ -1,0 +1,21 @@
+{
+  "id": "arch-adr-02",
+  "space": "ARCH",
+  "parent": "arch-home",
+  "title": "ADR-02 Carry the business date on shift reports",
+  "author": "Odile Marchetti",
+  "created": "2026-11-13",
+  "versions": [
+    {
+      "date": "2026-11-13",
+      "author": "Odile Marchetti",
+      "message": "Document the midnight boundary problem"
+    },
+    {
+      "date": "2026-11-19",
+      "author": "Clara Benedetti",
+      "message": "Agree the treatment of late and corrected reports"
+    }
+  ],
+  "body": "<h2>Context</h2><p>A count can start on one calendar day and arrive at the bench on the next. The accounting desk has the same problem when a file arrives after midnight. Two teams comparing the same shift used different dates because one read the sheet and the other read the folder timestamp.</p><h2>Decision</h2><p>The team that owns the work supplies the business date. Preserve it when preparing a corrected copy. Keep the arrival time separately so the duty desk can investigate a delay without moving an entry into another day.</p><h2>Services affected</h2><p>In Warehouse, inventory-sync supplies a count to pick-pack. The shift on the signed sheet identifies the count. In Payments, payment-gateway supplies the settlement file to settlement-export. Finance confirms the business date before comparing the accounting copy. These are separate exchanges. They share a dating convention and have independent sign-offs.</p><h2>Alternatives considered</h2><p>Using the date in the filename looked simpler until a desk renamed a copy for a colleague. The receiving folder also assigns a fresh timestamp when a file is copied. Neither survives a routine desk transfer reliably.</p><h2>Consequences</h2><p>Reports need both the business date and the receipt timestamp. A late copy remains visible against the original day. If the date is missing, the receiving desk holds the comparison and asks the sender to identify the shift. Clara Benedetti reviews disputed accounting dates. Bruno Castellan handles count sheets that span two shifts.</p>"
+}

@@ -1,0 +1,21 @@
+{
+  "id": "ops-home",
+  "space": "OPS",
+  "parent": null,
+  "title": "Operations duty desk",
+  "author": "Hanna Sorensen",
+  "created": "2026-11-02",
+  "versions": [
+    {
+      "date": "2026-11-02",
+      "author": "Hanna Sorensen",
+      "message": "Set up the duty desk index"
+    },
+    {
+      "date": "2026-11-10",
+      "author": "Joss Whitfield",
+      "message": "Add the decision point for changes in trouble"
+    }
+  ],
+  "body": "<p>Pick up the open calls before taking planned work. Ask the outgoing operator to show the last result they checked, the desk waiting for a reply and the person who owns the next action. A ticket in a queue can still be waiting for someone to take it.</p><h2>Start with what the caller saw</h2><table><tbody><tr><th>Caller report</th><th>Check first</th><th>Who can help</th></tr><tr><td>The basket disappeared</td><td>Ask which field was edited in checkout-web and whether orders-api issued a reference.</td><td>Commerce</td></tr><tr><td>The customer is waiting for a card decision</td><td>Give Payments a masked attempt reference from payment-gateway.</td><td>Payments</td></tr><tr><td>One parcel is missing at collection</td><td>Compare the item on the pick-pack sheet with the receipt in dispatch-api.</td><td>Logistics</td></tr><tr><td>The parcel is ready but the email is missing</td><td>Check the event-bus reference and the matching receipt in notification-relay.</td><td>Platform</td></tr></tbody></table><h2>Before accepting a change</h2><p>Use the on-call rotation to find the duty lead and relief contact. Open the release checklist with the operator. Agree who can pause the work and where the previous working copy is kept. Read the rollback policy together if another team has already accepted work.</p><h2>When the shift changes</h2><p>Give the incoming desk a masked example and the unanswered question. State which team will call the customer back. Keep the original incident reference when several teams are involved. If the incoming operator cannot repeat the next action, keep the call until the two of you have agreed who takes it.</p>"
+}

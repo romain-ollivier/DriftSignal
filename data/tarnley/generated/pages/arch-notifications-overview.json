@@ -1,0 +1,21 @@
+{
+  "id": "arch-notifications-overview",
+  "space": "ARCH",
+  "parent": "arch-catalogue",
+  "title": "Notifications system overview",
+  "author": "Kwame Asante",
+  "created": "2026-11-05",
+  "versions": [
+    {
+      "date": "2026-11-05",
+      "author": "Kwame Asante",
+      "message": "Draw the boundary between order events and delivery"
+    },
+    {
+      "date": "2026-11-18",
+      "author": "Samir Haddou",
+      "message": "Add the evidence for a disputed delivery"
+    }
+  ],
+  "body": "<p>Platform runs the Notifications system. Samir Haddou owns the service and Kwame Asante handles delivery enquiries. The team looks after notification-relay on notify.tarnley.internal. It delivers email and SMS messages to customers and keeps the evidence needed to investigate a missing notice.</p><h2>From order activity to a message</h2><p>Commerce publishes order activity from orders-api to event-bus. The relay takes order events from the shared queue and prepares a notice for the selected channel. A customer who asked for both email and SMS may have two message references for one order. Get the expected channel from the caller before opening a trace.</p><p>The relay passes each message to the delivery provider. The provider returns a receipt against the message reference. An intake entry shows that Tarnley accepted work. A provider receipt shows that the message reached the next party. Neither tells the desk whether the customer opened the message.</p><h2>Tracing an apparent gap</h2><ol><li>Ask Commerce which order action should have generated the notice. Keep the masked order reference and the affected interval.</li><li>Find the corresponding queue entry and the message reference for the requested channel. Compare it with the provider receipt.</li><li>Check for repeated receipts as well as missing ones. A duplicate for one parcel can hide an omission for another when the totals happen to match.</li></ol><h2>Shift handover</h2><p>Keep the earliest unresolved example and a later successful example together. A quiet queue does not settle an enquiry about an earlier message. The review of INC-0431 explains why the desk checks individual references during maintenance.</p><p>Before asking anyone to send another notice, check for a late receipt with Kwame Asante. Leave a named owner for the callback. Keep telephone numbers, email addresses and message bodies out of the shared incident note.</p>"
+}

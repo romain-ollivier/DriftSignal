@@ -1,0 +1,48 @@
+{
+  "key": "PLAT-640",
+  "project": "PLAT",
+  "type": "Story",
+  "status": "Done",
+  "summary": "Compare order responses across gateway adapters",
+  "reporter": "Samir Haddou",
+  "assignee": "Kwame Asante",
+  "created": "2026-12-08T13:32:00Z",
+  "resolved": "2026-12-11T16:02:00Z",
+  "components": [
+    "api-gateway"
+  ],
+  "labels": [
+    "platform",
+    "order-reads",
+    "compatibility"
+  ],
+  "description": "<p>Commerce needs the same order reference and client error meaning from either adapter. Compare what the caller sees alongside the edge traces.</p><h2>Comparison sheet</h2><ul><li>One known order and one reference absent from the sample book.</li><li>A failed request with no application response.</li><li>Keep the request reference and the outcome for each case.</li></ul>",
+  "comments": [
+    {
+      "author": "Kwame Asante",
+      "created": "2026-12-09T16:38:00Z",
+      "body": "The existing order matches. I have a failed request but still need a clean absent reference."
+    },
+    {
+      "author": "Pavel Novotny",
+      "created": "2026-12-10T10:27:00Z",
+      "body": "Sent a reference that is absent from both samples."
+    },
+    {
+      "author": "Kwame Asante",
+      "created": "2026-12-10T16:23:00Z",
+      "body": "The absent order and the failed request produce distinct client results. Added both rows."
+    },
+    {
+      "author": "Kwame Asante",
+      "created": "2026-12-11T14:34:00Z",
+      "body": "Commerce checked the matching traces with me. No unexpected errors on the chart."
+    }
+  ],
+  "links": [
+    {
+      "type": "implements",
+      "key": "CHG-2183"
+    }
+  ]
+}

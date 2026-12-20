@@ -1,0 +1,21 @@
+{
+  "id": "team-notes-1201",
+  "space": "TEAM",
+  "parent": "team-meetings",
+  "title": "1 December · Monthly operations review",
+  "author": "Hanna Sorensen",
+  "created": "2026-12-01",
+  "versions": [
+    {
+      "date": "2026-12-01",
+      "author": "Hanna Sorensen",
+      "message": "Note the issues raised by the shared desks"
+    },
+    {
+      "date": "2026-12-03",
+      "author": "Bruno Castellan",
+      "message": "Confirm the tab check on the desk screen"
+    }
+  ],
+  "body": "<p>Present — Hanna Sorensen, Bruno Castellan and Joss Whitfield.</p><h2>Shared screens</h2><p>The warehouse desk opens two saved views at the start of a shift. Their tab names look identical once the screen fills up. Bruno Castellan took LOG-909.</p><h2>Shift cover</h2><p>Joss Whitfield asked each desk to nominate a colleague who can take a call during a busy handover. Hanna Sorensen will collect the names from the shift sheets.</p><h2>Desk reply</h2><p>On 3 December the desk could pick the count tab with both views open. No further screen work requested.</p>"
+}

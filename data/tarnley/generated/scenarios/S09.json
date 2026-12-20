@@ -1,0 +1,109 @@
+{
+  "scenario": "S09",
+  "ticket": {
+    "reporter": "Ines Varga",
+    "assignee": "Bruno Castellan",
+    "labels": [
+      "warehouse",
+      "site-acceptance"
+    ],
+    "comments": [
+      {
+        "author": "Bruno Castellan",
+        "created": "2026-12-07T08:41:00Z",
+        "body": "I split the samples by site. The Lille desk needs the return slip for LOG-915. Nantes has the pallet tags for LOG-916."
+      },
+      {
+        "author": "Bruno Castellan",
+        "created": "2026-12-08T15:27:00Z",
+        "body": "Both desks have checked their samples. I kept the sign-offs separate so each shift can find its own figures."
+      }
+    ],
+    "links": [
+      {
+        "type": "is implemented by",
+        "key": "LOG-915",
+        "summary": "Match Lille return slips to the warehouse intake sheet"
+      },
+      {
+        "type": "is implemented by",
+        "key": "LOG-916",
+        "summary": "Match Nantes pallet tags to the receiving sheet"
+      }
+    ]
+  },
+  "pages": {
+    "s09-catalogue-returns": {
+      "author": "Bruno Castellan",
+      "created": "2026-11-12",
+      "versions": [
+        {
+          "date": "2026-11-12",
+          "author": "Bruno Castellan",
+          "message": "List readers of the returns feed"
+        },
+        {
+          "date": "2026-11-24",
+          "author": "Ines Varga",
+          "message": "Check the site reference with the returns desk"
+        }
+      ],
+      "before": [],
+      "after": []
+    },
+    "s09-catalogue-pallets": {
+      "author": "Bruno Castellan",
+      "created": "2026-11-13",
+      "versions": [
+        {
+          "date": "2026-11-13",
+          "author": "Bruno Castellan",
+          "message": "Add the pallet feed to the warehouse index"
+        },
+        {
+          "date": "2026-11-25",
+          "author": "Lena Hoffmann",
+          "message": "Point the entry at the receiving desk copy"
+        }
+      ],
+      "before": [],
+      "after": []
+    },
+    "s09-guide-returns": {
+      "author": "Bruno Castellan",
+      "created": "2026-11-04",
+      "versions": [
+        {
+          "date": "2026-11-04",
+          "author": "Bruno Castellan",
+          "message": "Write the Lille returns desk card"
+        },
+        {
+          "date": "2026-11-20",
+          "author": "Ines Varga",
+          "message": "Use the wording printed on the return slip"
+        }
+      ],
+      "before": [],
+      "after": []
+    },
+    "s09-guide-pallets": {
+      "author": "Lena Hoffmann",
+      "created": "2026-11-09",
+      "versions": [
+        {
+          "date": "2026-11-09",
+          "author": "Lena Hoffmann",
+          "message": "Add the Nantes receiving instructions"
+        },
+        {
+          "date": "2026-11-26",
+          "author": "Lena Hoffmann",
+          "message": "Align the heading with the shift folder"
+        }
+      ],
+      "before": [],
+      "after": []
+    }
+  }
+}

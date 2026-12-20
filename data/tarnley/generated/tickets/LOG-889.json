@@ -1,0 +1,38 @@
+{
+  "key": "LOG-889",
+  "project": "LOG",
+  "type": "Bug",
+  "status": "Done",
+  "summary": "Damage reason disappears when a held tote moves to another bench",
+  "reporter": "Bruno Castellan",
+  "assignee": "Bruno Castellan",
+  "created": "2026-11-17T09:47:00Z",
+  "resolved": "2026-11-20T15:23:00Z",
+  "components": [
+    "pick-pack"
+  ],
+  "labels": [
+    "warehouse",
+    "scanner",
+    "damage"
+  ],
+  "description": "<p>A scanner loses the damage reason when the operator changes benches during a tote check. The tote remains on hold but the next bench sees an empty reason.</p><h2>Reproduce</h2><ol><li>Place a sample tote on hold with a reason.</li><li>Sign out at the first bench.</li><li>Read the same tote at the next bench before entering anything.</li></ol>",
+  "comments": [
+    {
+      "author": "Ines Varga",
+      "created": "2026-11-17T12:02:00Z",
+      "body": "INC-0434 is the desk report. The floor lead is keeping the paper slips with the held totes."
+    },
+    {
+      "author": "Bruno Castellan",
+      "created": "2026-11-18T15:48:00Z",
+      "body": "The hold is saved against the tote. The reason was being kept on the scanner. I moved it onto the same entry as the hold."
+    },
+    {
+      "author": "Ines Varga",
+      "created": "2026-11-20T11:14:00Z",
+      "body": "Read the reason at a different bench after sign-out. The floor lead matched all held totes to their slips."
+    }
+  ],
+  "links": []
+}

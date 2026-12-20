@@ -1,0 +1,56 @@
+{
+  "scenario": "S04",
+  "ticket": {
+    "reporter": "Samir Haddou",
+    "assignee": "Odile Marchetti",
+    "labels": [
+      "cache",
+      "memory",
+      "evening-peak"
+    ],
+    "comments": [
+      {
+        "author": "Odile Marchetti",
+        "created": "2026-11-23T09:38:00Z",
+        "body": "The memory chart peaks with the evening orders. I saved the hit rate for the same interval so we can compare like for like."
+      },
+      {
+        "author": "Samir Haddou",
+        "created": "2026-11-23T11:07:00Z",
+        "body": "Keep the quiet nodes out of the average. They hid the pressure on the busy ones last time."
+      },
+      {
+        "author": "Odile Marchetti",
+        "created": "2026-11-24T20:16:00Z",
+        "body": "Added the before and after hit rates by node to PLAT-598. The busy nodes have more free memory and the hit rate held steady."
+      }
+    ],
+    "links": [
+      {
+        "type": "is implemented by",
+        "key": "PLAT-598",
+        "summary": "Reduce memory pressure on the busiest western cache nodes"
+      }
+    ]
+  },
+  "pages": {
+    "s04-runbook": {
+      "author": "Odile Marchetti",
+      "created": "2026-11-05",
+      "versions": [
+        {
+          "date": "2026-11-05",
+          "author": "Odile Marchetti",
+          "message": "Document the regional cache defaults"
+        },
+        {
+          "date": "2026-11-13",
+          "author": "Kwame Asante",
+          "message": "Make the region labels explicit"
+        }
+      ],
+      "before": [],
+      "after": []
+    }
+  }
+}

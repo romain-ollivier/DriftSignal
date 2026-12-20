@@ -1,0 +1,26 @@
+{
+  "id": "fin-accounting-controls",
+  "space": "FIN",
+  "parent": "fin-home",
+  "title": "Accounting controls for the daily close",
+  "author": "Rafael Quintero",
+  "created": "2026-11-04",
+  "versions": [
+    {
+      "date": "2026-11-04",
+      "author": "Rafael Quintero",
+      "message": "Set out the two-person close check"
+    },
+    {
+      "date": "2026-11-19",
+      "author": "Clara Benedetti",
+      "message": "Clarify which date belongs on a corrected copy"
+    },
+    {
+      "date": "2026-12-09",
+      "author": "Rafael Quintero",
+      "message": "Separate adjustment evidence after FIN-221"
+    }
+  ],
+  "body": "<h2>Prepare the comparison</h2><p>Rafael Quintero checks the business date and currency on both copies. Compare each currency on its own sheet. Leave the original signed totals intact.</p><table><tbody><tr><th>Control</th><th>Compare</th><th>If different</th></tr><tr><td>Population</td><td>Entry counts by debit and credit</td><td>Find missing or repeated references.</td></tr><tr><td>Value</td><td>Gross debits and gross credits</td><td>Trace each difference to its row.</td></tr><tr><td>Adjustments</td><td>Reference, sign and amount</td><td>Match each side of an offsetting pair.</td></tr><tr><td>Net</td><td>Signed total against the accounting copy</td><td>Hold the close and ask Clara Benedetti to review.</td></tr></tbody></table><h2>Review and file</h2><ol><li>Initial the comparison and attach the adjustment list.</li><li>Ask Clara Benedetti to check the exceptions against the originals.</li><li>Keep a corrected copy with its earlier sheet and note which copy Accounting accepted.</li></ol><p>FIN-221 contains a worked comparison. Equal net figures alone do not clear a difference in the individual entries.</p>"
+}

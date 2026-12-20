@@ -1,0 +1,21 @@
+{
+  "id": "team-archive",
+  "space": "TEAM",
+  "parent": "team-home",
+  "title": "Archive shelf",
+  "author": "Joss Whitfield",
+  "created": "2026-11-16",
+  "versions": [
+    {
+      "date": "2026-11-16",
+      "author": "Joss Whitfield",
+      "message": "Collect retired desk examples"
+    },
+    {
+      "date": "2026-12-16",
+      "author": "Hanna Sorensen",
+      "message": "Add the outcome of the spare screen trial"
+    }
+  ],
+  "body": "<p>These copies explain earlier decisions. Use the current desk documents for live work.</p><h2>Before filing a copy</h2><ul><li>Name the task the example once supported.</li><li>Say what made it misleading or unnecessary.</li><li>Point readers to the current owner by name. Leave customer evidence out of the archive.</li></ul>"
+}

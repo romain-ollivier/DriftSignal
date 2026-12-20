@@ -1,0 +1,21 @@
+{
+  "id": "team-notes-1126",
+  "space": "TEAM",
+  "parent": "team-meetings",
+  "title": "26 November · Address book keyboard review",
+  "author": "Aiko Brandt",
+  "created": "2026-11-26",
+  "versions": [
+    {
+      "date": "2026-11-26",
+      "author": "Aiko Brandt",
+      "message": "List the keyboard cases for the address form"
+    },
+    {
+      "date": "2026-11-30",
+      "author": "Pavel Novotny",
+      "message": "Add the second reader result"
+    }
+  ],
+  "body": "<p>Present — Aiko Brandt, Pavel Novotny and Maren Okafor.</p><h2>Desk demonstration</h2><p>Aiko Brandt selected a town and tried to move on. The list reopened before she could enter a street. A mouse click had hidden the fault in the earlier demonstration.</p><h2>Agreed checks</h2><ul><li>Pavel Novotny will repeat the sequence on a saved address and a blank form for ORD-1206.</li><li>Aiko Brandt will keep the paste example from ORD-1193 in the same practice pack.</li></ul><h2>30 November</h2><p>Both forms moved to the street field. Going back to the town preserved the selected text.</p>"
+}

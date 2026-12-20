@@ -1,0 +1,21 @@
+{
+  "id": "arch-warehouse-overview",
+  "space": "ARCH",
+  "parent": "arch-catalogue",
+  "title": "Warehouse system overview",
+  "author": "Ines Varga",
+  "created": "2026-11-04",
+  "versions": [
+    {
+      "date": "2026-11-04",
+      "author": "Ines Varga",
+      "message": "Map the floor work and inventory inputs"
+    },
+    {
+      "date": "2026-11-20",
+      "author": "Bruno Castellan",
+      "message": "Distinguish a held tote from a missing tote"
+    }
+  ],
+  "body": "<p>The Logistics team runs the two warehouses. Ines Varga owns the floor process and Bruno Castellan handles scanner, inventory and packing faults. Each bench works with three references. The order groups the sale, the tote identifies goods at the bench and the parcel identifies what Transport will collect.</p><h2>Work arriving at the bench</h2><p>The packing service pick-pack runs on pick-pack.tarnley.internal. It receives order and stock events from event-bus in Platform. The order starts in Commerce. If the packing list is empty, ask the order desk for the accepted order reference and compare it with the last item received at the bench.</p><p>Each night inventory-sync on inv-sync.tarnley.internal supplies the stock count file to pick-pack. Floor staff sign the count by shift and aisle. A blank line can mean that the aisle is still being counted. Check the original sheet and the unit of measure before raising a shortage. A case and an individual item can have the same printed product reference.</p><h2>From packing to Transport</h2><p>Once a parcel is ready, pick-pack asks dispatch-api in Transport to book the shipment. Follow the parcel reference when asking about a carrier receipt. One parcel can be waiting for inspection while another from the same order has left the building. A check against the order number alone can give the wrong answer.</p><h2>During a bench transfer</h2><p>Ask the receiving operator to read the hold reason from the second bench. If the reason is blank, keep the tote aside and retain the paper slip. LOG-889 documents a fault where the first scanner held the only visible explanation.</p><p>For a shift change, give the incoming lead the warehouse, aisle, tote reference and the last confirmed scan. Keep personal delivery details off the floor enquiry.</p>"
+}

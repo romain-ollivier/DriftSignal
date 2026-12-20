@@ -1,0 +1,61 @@
+{
+  "scenario": "S13",
+  "ticket": {
+    "reporter": "Maren Okafor",
+    "assignee": "Aiko Brandt",
+    "labels": [
+      "commerce",
+      "checkout",
+      "pilot"
+    ],
+    "comments": [
+      {
+        "author": "Aiko Brandt",
+        "created": "2026-12-11T10:06:00Z",
+        "body": "I tested a pilot account and an external account in separate browser sessions. The external session still shows a single form."
+      },
+      {
+        "author": "Maren Okafor",
+        "created": "2026-12-11T11:45:00Z",
+        "body": "Please keep the conversion figures for those groups separate. We need the comparison before we discuss a wider release."
+      },
+      {
+        "author": "Aiko Brandt",
+        "created": "2026-12-14T15:23:00Z",
+        "body": "Done. I also checked the back button from the address step. The basket contents survived the round trip."
+      }
+    ],
+    "links": [
+      {
+        "type": "is implemented by",
+        "key": "ORD-1219",
+        "summary": "Keep the basket intact between address entry and payment"
+      }
+    ]
+  },
+  "pages": {
+    "s13-runbook": {
+      "author": "Aiko Brandt",
+      "created": "2026-11-16",
+      "versions": [
+        {
+          "date": "2026-11-16",
+          "author": "Aiko Brandt",
+          "message": "Write the checkout duty notes"
+        },
+        {
+          "date": "2026-11-26",
+          "author": "Maren Okafor",
+          "message": "Separate the audience entries for support"
+        },
+        {
+          "date": "2026-12-03",
+          "author": "Aiko Brandt",
+          "message": "Check the audience names against the test accounts"
+        }
+      ],
+      "before": [],
+      "after": []
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "id": "arch-transport-overview",
+  "space": "ARCH",
+  "parent": "arch-catalogue",
+  "title": "Transport system overview",
+  "author": "Lena Hoffmann",
+  "created": "2026-11-05",
+  "versions": [
+    {
+      "date": "2026-11-05",
+      "author": "Lena Hoffmann",
+      "message": "Map carrier bookings and desk screens"
+    },
+    {
+      "date": "2026-11-24",
+      "author": "Ines Varga",
+      "message": "Add the booking evidence used at each site"
+    }
+  ],
+  "body": "<p>Logistics owns Transport. Ines Varga coordinates the site desks and Lena Hoffmann handles booking and carrier enquiries. A parcel can have a printed label before a carrier accepts it. Ask which piece of evidence the caller has in front of them.</p><h2>Bookings and receipts</h2><p>Warehouse sends a booking request from pick-pack to dispatch-api on dispatch-api.tarnley.internal. The booking service contacts the carrier connection for the collection site. Keep the parcel reference and the carrier receipt together. A single vehicle can collect parcels from several orders.</p><table><tbody><tr><th>Collection site</th><th>Connection</th><th>Host</th></tr><tr><td>Lyon</td><td>lyon-carrier-link</td><td>carrier-lyon.tarnley.internal</td></tr><tr><td>Lille</td><td>lille-carrier-link</td><td>carrier-lille.tarnley.internal</td></tr><tr><td>Nantes</td><td>nantes-carrier-link</td><td>carrier-nantes.tarnley.internal</td></tr></tbody></table><p>The booking service publishes shipment events to event-bus in Platform. If the carrier has acknowledged a parcel but another desk is still waiting for news, compare the receipt with the publication for that parcel. Ask Platform to check the event reference before sending a second request to the carrier.</p><h2>Printing and the vehicle board</h2><p>Commerce supplies parcel manifests from orders-api to label-printing on labels.tarnley.internal. Print faults belong to the bench that produced the label. Ask for the site, the collection date and the last legible barcode. Keep duplicate labels away from the next parcel while the floor lead checks the print queue.</p><p>The dispatcher board runs on dispatch-ui at dispatch-ui.tarnley.internal. It shows vehicle activity and bay assignments. A driver filter left on the shared screen can hide an arrival. Check the site and board date with the shift lead before opening a booking incident.</p><h2>Scope of a fault</h2><p>Compare the affected desk with another collection site. If only one site reports missing receipts, give Lena Hoffmann the local connection name and a masked booking example. If several sites report failures together, check the last successful booking across sites and pass that interval to Ines Varga.</p>"
+}

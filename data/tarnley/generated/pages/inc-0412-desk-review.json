@@ -1,0 +1,21 @@
+{
+  "id": "inc-0412-desk-review",
+  "space": "INC",
+  "parent": "inc-register",
+  "title": "INC-0412 postmortem follow-up on payment desk triage",
+  "author": "Nadia Ferreira",
+  "created": "2026-11-05",
+  "versions": [
+    {
+      "date": "2026-11-05",
+      "author": "Nadia Ferreira",
+      "message": "Review the desk response with Payments"
+    },
+    {
+      "date": "2026-11-09",
+      "author": "Teodor Lindqvist",
+      "message": "Sign off the comparison of the two chart series"
+    }
+  ],
+  "body": "<h2>Summary</h2><p>The payment desk initially read a group of unanswered card checks as bank refusals. The chart gave both outcomes the same label. The original INC-0412 report covers the delay at the processor. This follow-up looks at why the desk took the wrong first step and how the team checked the replacement chart.</p><h2>Impact</h2><p>Customers reached the payment step without getting a decision on screen. Support saw a rise in refusals but had no issuer decision to quote for the affected orders. The desk spent part of the interruption looking for a common bank before calling the processor. A customer who tried again could have several attempts against one order, making the comparison harder.</p><h2>Investigation timeline</h2><p>Times are in UTC and come from ORD-1182. They describe the subsequent review. The original incident note remains the record of the interruption.</p><ol><li>3 November, 09:22. Teodor Lindqvist opened the chart defect with examples from the payment desk.</li><li>4 November, 11:46. Nadia Ferreira traced the displayed total to a query that grouped all attempts without an approval.</li><li>6 November, 16:19. Nadia Ferreira supplied two masked examples. The operator hid issuer refusals and could still see the unanswered attempt.</li><li>9 November, 10:15. Teodor Lindqvist checked both examples against the traces and confirmed that the separate counts added up.</li><li>9 November, 15:33. The team closed the chart defect.</li></ol><h2>Root cause</h2><p>The chart treated the absence of an approval as evidence of a refusal. In payment-gateway an unanswered attempt has no issuer decision at all. The connection trace could show that the processor had accepted a connection, but it could not establish what the issuer decided. Looking at orders-api alone left the same uncertainty because Commerce was still waiting for a reply.</p><p>The chart error explains the delay in diagnosis. The sample does not establish why the processor took longer to respond.</p><h2>Actions</h2><ul><li>Nadia Ferreira separated unanswered attempts from issuer refusals in ORD-1182 and kept total attempts visible when either series is hidden.</li><li>Teodor Lindqvist checked the revised chart against the original sample in ORD-1182. Both outcomes remained distinguishable and the total stayed unchanged.</li></ul>"
+}

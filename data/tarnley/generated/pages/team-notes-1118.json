@@ -1,0 +1,21 @@
+{
+  "id": "team-notes-1118",
+  "space": "TEAM",
+  "parent": "team-meetings",
+  "title": "18 November · Floor desk catch-up",
+  "author": "Ines Varga",
+  "created": "2026-11-18",
+  "versions": [
+    {
+      "date": "2026-11-18",
+      "author": "Ines Varga",
+      "message": "Summarise the cross-bench trial"
+    },
+    {
+      "date": "2026-11-20",
+      "author": "Bruno Castellan",
+      "message": "Add the result from the relief bench"
+    }
+  ],
+  "body": "<p>Present — Ines Varga, Bruno Castellan and Lena Hoffmann.</p><h2>Question from receiving</h2><p>Can the second operator explain a hold without calling the first bench? The floor lead has the paper slips but the next shift may be in a different aisle.</p><h2>Trial agreed</h2><ol><li>Use a practice tote and a short damage note.</li><li>Sign out and pass the tote to a colleague at the relief bench.</li><li>Ask the colleague to read the reason without showing the slip.</li></ol><p>Bruno Castellan added the result to LOG-889. Ines Varga checked the outstanding slips before closing the floor enquiry.</p>"
+}

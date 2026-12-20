@@ -1,0 +1,127 @@
+# Tarnley Freight: the fictional company behind the DriftSignal acceptance data.
+# Every name, host, address and person here is invented. Hosts use the reserved
+# .internal suffix, public examples use .example, and IP addresses come only from
+# the documentation ranges of RFC 5737.
+
+company:
+  name: Tarnley Freight
+  business: >-
+    Parcel carrier. Sells delivery online, takes card payments, prepares parcels in
+    two warehouses, ships them through carriers from three sites (Lyon, Lille, Nantes)
+    and notifies customers by email and SMS.
+  site: tarnley.example
+  internal_domain: tarnley.internal
+  ip_ranges: [192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24]
+  timeline: { start: 2026-11-02, end: 2026-12-18 }
+
+teams:
+  commerce:   { name: Commerce,      jira: ORD,  lead: Maren Okafor }
+  payments:   { name: Payments,      jira: ORD,  lead: Teodor Lindqvist }
+  logistics:  { name: Logistics,     jira: LOG,  lead: Ines Varga }
+  platform:   { name: Platform,      jira: PLAT, lead: Samir Haddou }
+  finance:    { name: Finance systems, jira: FIN, lead: Clara Benedetti }
+  operations: { name: Operations,    jira: CHG,  lead: Joss Whitfield }
+
+# People who appear as reporters, assignees, commenters and page authors.
+# Generated content may only use these names.
+people:
+  - { name: Maren Okafor,      team: commerce,   role: Engineering lead }
+  - { name: Pavel Novotny,     team: commerce,   role: Backend engineer }
+  - { name: Aiko Brandt,       team: commerce,   role: Frontend engineer }
+  - { name: Teodor Lindqvist,  team: payments,   role: Engineering lead }
+  - { name: Nadia Ferreira,    team: payments,   role: Site reliability engineer }
+  - { name: Ines Varga,        team: logistics,  role: Engineering lead }
+  - { name: Bruno Castellan,   team: logistics,  role: Warehouse systems engineer }
+  - { name: Lena Hoffmann,     team: logistics,  role: Transport systems engineer }
+  - { name: Samir Haddou,      team: platform,   role: Engineering lead }
+  - { name: Odile Marchetti,   team: platform,   role: Database engineer }
+  - { name: Kwame Asante,      team: platform,   role: Site reliability engineer }
+  - { name: Clara Benedetti,   team: finance,    role: Engineering lead }
+  - { name: Rafael Quintero,   team: finance,    role: Finance operations analyst }
+  - { name: Joss Whitfield,    team: operations, role: Change manager }
+  - { name: Hanna Sorensen,    team: operations, role: On-call coordinator }
+
+# The seven information systems and how they talk to each other.
+systems:
+  commerce:
+    owner: commerce
+    services:
+      orders-api:    { purpose: Order intake and order lookups, host: orders-api.tarnley.internal }
+      checkout-web:  { purpose: Customer checkout pages, host: checkout.tarnley.internal }
+      feature-flags: { purpose: Flag evaluation for web and API, host: flags.tarnley.internal }
+  payments:
+    owner: payments
+    services:
+      payment-gateway: { purpose: Card authorization and capture, host: pay-gw.tarnley.internal }
+  finance:
+    owner: finance
+    restricted: true
+    services:
+      settlement-export: { purpose: Nightly ledger file for accounting, host: settle.tarnley.internal }
+  warehouse:
+    owner: logistics
+    services:
+      inventory-sync: { purpose: Nightly stock count reconciliation, host: inv-sync.tarnley.internal }
+      pick-pack:      { purpose: Picking and packing orders, host: pick-pack.tarnley.internal }
+  transport:
+    owner: logistics
+    services:
+      dispatch-api:     { purpose: Shipment booking with carriers, host: dispatch-api.tarnley.internal }
+      dispatch-ui:      { purpose: Dispatcher screens (decoy name, unrelated to dispatch-api changes), host: dispatch-ui.tarnley.internal }
+      label-printing:   { purpose: Parcel label printing per site, host: labels.tarnley.internal }
+      lyon-carrier-link:  { purpose: Lyon site connection to carrier networks, host: carrier-lyon.tarnley.internal }
+      lille-carrier-link: { purpose: Lille site connection to carrier networks, host: carrier-lille.tarnley.internal }
+      nantes-carrier-link: { purpose: Nantes site connection to carrier networks, host: carrier-nantes.tarnley.internal }
+  notifications:
+    owner: platform
+    services:
+      notification-relay: { purpose: Email and SMS relay fed by a message queue, host: notify.tarnley.internal }
+  platform:
+    owner: platform
+    services:
+      event-bus:      { purpose: Shared event topics between systems, host: bus.tarnley.internal }
+      orders-db:      { purpose: Orders database, primary and replica, host: orders-db.tarnley.internal }
+      regional-cache: { purpose: Read cache per region (eu-west, eu-central), host: cache.tarnley.internal }
+      api-gateway:    { purpose: Public API entry point, host: api.tarnley.example }
+
+flows:
+  - { from: checkout-web, to: orders-api, kind: api, what: order creation }
+  - { from: orders-api, to: payment-gateway, kind: api, what: card authorization }
+  - { from: orders-api, to: event-bus, kind: event, what: order events }
+  - { from: event-bus, to: pick-pack, kind: event, what: order and stock events }
+  - { from: event-bus, to: notification-relay, kind: event, what: order events }
+  - { from: pick-pack, to: dispatch-api, kind: api, what: shipment booking }
+  - { from: dispatch-api, to: event-bus, kind: event, what: shipment events }
+  - { from: dispatch-api, to: lyon-carrier-link, kind: api, what: carrier bookings for Lyon }
+  - { from: dispatch-api, to: lille-carrier-link, kind: api, what: carrier bookings for Lille }
+  - { from: dispatch-api, to: nantes-carrier-link, kind: api, what: carrier bookings for Nantes }
+  - { from: orders-api, to: label-printing, kind: handoff, what: parcel manifests per site }
+  - { from: payment-gateway, to: settlement-export, kind: file, what: nightly settlement file }
+  - { from: inventory-sync, to: pick-pack, kind: file, what: nightly stock count }
+  - { from: feature-flags, to: checkout-web, kind: api, what: flag evaluation }
+
+jira:
+  projects:
+    CHG:  { name: Changes, purpose: Change requests from every team. Carries the acceptance scenarios. }
+    ORD:  { name: Commerce, purpose: Commerce and Payments stories and bugs }
+    LOG:  { name: Logistics, purpose: Warehouse and transport stories, bugs and incidents }
+    PLAT: { name: Platform, purpose: Event bus, databases, caches, gateway }
+    FIN:  { name: Finance systems, purpose: Settlement and accounting exports, restricted to the finance group }
+  change_fields: [Service component, Environment, Deployment status, Change window, Risk, Rollback plan]
+
+confluence:
+  spaces:
+    OPS:  { name: Operations, purpose: One runbook per service, on-call pages, rollback procedures, release checklists }
+    ARCH: { name: Architecture, purpose: Service catalogue, flow diagrams, architecture decisions }
+    INC:  { name: Incidents, purpose: Postmortems and the incident register }
+    FIN:  { name: Finance operations, purpose: Settlement runbooks and accounting controls, restricted to the finance group }
+    TEAM: { name: Team notes, purpose: Meeting notes, onboarding, archives and drafts }
+
+# Reading profiles for the final acceptance.
+accounts:
+  ordinary: { jira: [CHG, ORD, LOG, PLAT], confluence: [OPS, ARCH, INC, TEAM] }
+  finance:  { jira: [CHG, ORD, LOG, PLAT, FIN], confluence: [OPS, ARCH, INC, TEAM, FIN] }
+  restricted:
+    jira: []
+    confluence: [OPS, ARCH, INC, TEAM]
+    note: Reads Confluence but not the Jira projects. Checks that the byline never shows an issue key or title it cannot read.

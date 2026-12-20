@@ -1,0 +1,26 @@
+{
+  "id": "inc-0431",
+  "space": "INC",
+  "parent": "inc-register",
+  "title": "INC-0431 postmortem on missing shipping emails",
+  "author": "Kwame Asante",
+  "created": "2026-11-16",
+  "versions": [
+    {
+      "date": "2026-11-16",
+      "author": "Kwame Asante",
+      "message": "Open the review with the shipping desk sample"
+    },
+    {
+      "date": "2026-11-20",
+      "author": "Kwame Asante",
+      "message": "Compare accepted messages with delivery receipts"
+    },
+    {
+      "date": "2026-11-26",
+      "author": "Samir Haddou",
+      "message": "Check for missing and repeated messages in the test"
+    }
+  ],
+  "body": "<h2>Summary</h2><p>A maintenance interruption left shipping emails without matching delivery receipts. The duty desk saw the expected volume at intake and initially had no reason to suspect missing mail. Kwame Asante compared the messages accepted by notification-relay with the receipts returned by the delivery provider. The comparison exposed a gap that the intake figures could not show.</p><h2>Impact</h2><p>About 4,000 shipping emails in the incident sample had no matching receipt. A customer could see a parcel against an order but have no email to refer to when calling the desk. Support could confirm the order and still be unable to say whether the notice had reached the provider. The count covers email. It gives no estimate of impact on SMS.</p><h2>Investigation timeline</h2><p>Times are in UTC. The entries trace the review of the retained sample in PLAT-612. The ticket does not give the start or end of the original interruption.</p><ol><li>16 November, 09:15. Kwame Asante opened the defect with the accepted messages and the delivery evidence kept by the desk.</li><li>20 November, 09:55. The comparison identified about 4,000 message references with no receipt.</li><li>23 November, 13:15. Samir Haddou asked for repeated receipts to be counted separately. A total alone could still look correct.</li><li>26 November, 15:29. Kwame Asante reported one receipt for every message in the test run and retained the failure sample alongside it.</li><li>26 November, 16:11. Platform closed the defect.</li></ol><h2>Root cause</h2><p>An order event from event-bus could reach the relay before the corresponding email left for the provider. The maintenance check counted the message as soon as the relay accepted it. The operator could see how much work had arrived but could not distinguish work still waiting from work already passed on. The interruption lost notices in that gap.</p><p>The number of receipts alone would have been a weak replacement check. Two receipts for one reference can conceal the absence of another.</p><h2>Actions</h2><ul><li>Kwame Asante added a comparison by message reference to PLAT-612 and kept the original sample for repeat testing.</li><li>Samir Haddou required a separate duplicate check in PLAT-612. The test accounted for each sample message exactly once. It does not show that customers received the original emails.</li></ul>"
+}

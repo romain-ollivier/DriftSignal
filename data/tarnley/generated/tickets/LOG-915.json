@@ -1,0 +1,38 @@
+{
+  "key": "LOG-915",
+  "project": "LOG",
+  "type": "Story",
+  "status": "Done",
+  "summary": "Match Lille return slips to the warehouse intake sheet",
+  "reporter": "Ines Varga",
+  "assignee": "Bruno Castellan",
+  "created": "2026-12-03T13:51:00Z",
+  "resolved": "2026-12-08T15:34:00Z",
+  "components": [
+    "pick-pack"
+  ],
+  "labels": [
+    "warehouse",
+    "lille",
+    "returns"
+  ],
+  "description": "<p>The returns desk files slips by return reference. Use the reference on the paper slip to find the matching receipt, even when the original order covered several parcels.</p><p>Leave the signed comparison with the Lille shift lead. Keep it separate from the pallet check.</p>",
+  "comments": [
+    {
+      "author": "Bruno Castellan",
+      "created": "2026-12-07T08:23:00Z",
+      "body": "Sent the Lille desk a sample with two returns against one order. The slips have distinct references."
+    },
+    {
+      "author": "Bruno Castellan",
+      "created": "2026-12-08T13:52:00Z",
+      "body": "The desk found a separate receipt for each slip and signed the Lille sheet."
+    }
+  ],
+  "links": [
+    {
+      "type": "implements",
+      "key": "CHG-2163"
+    }
+  ]
+}

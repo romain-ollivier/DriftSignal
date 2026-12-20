@@ -1,0 +1,21 @@
+{
+  "id": "fin-home",
+  "space": "FIN",
+  "parent": null,
+  "title": "Finance operations desk",
+  "author": "Clara Benedetti",
+  "created": "2026-11-02",
+  "versions": [
+    {
+      "date": "2026-11-02",
+      "author": "Clara Benedetti",
+      "message": "Index the restricted working papers"
+    },
+    {
+      "date": "2026-11-12",
+      "author": "Rafael Quintero",
+      "message": "Add the duty desk reply rules"
+    }
+  ],
+  "body": "<p>Use this space for the close sheet, control checks and signed exceptions. Clara Benedetti owns the close. Rafael Quintero prepares the comparison.</p><h2>Start with the business date</h2><p>Find the signed sheet for the business date under review. Use the accounting controls page for a missing or corrected entry.</p><h2>Replies to other teams</h2><p>Give the desk a status and a callback contact. Keep amounts, individual references and file copies here.</p>"
+}

@@ -1,0 +1,42 @@
+{
+  "key": "LOG-902",
+  "project": "LOG",
+  "type": "Story",
+  "status": "Done",
+  "summary": "Connect the Lille booking client to the contracted carrier",
+  "reporter": "Ines Varga",
+  "assignee": "Lena Hoffmann",
+  "created": "2026-11-23T11:21:00Z",
+  "resolved": "2026-11-27T15:54:00Z",
+  "components": [
+    "lille-carrier-link"
+  ],
+  "labels": [
+    "transport",
+    "lille",
+    "receipts"
+  ],
+  "description": "<p>The Lille desk needs to match the booking on screen to the receipt supplied by the carrier. Use a collection from the site sample book and have the desk read the reference back.</p><p>Keep the carrier acknowledgement with the test sheet. Review the desk instructions while the shift lead is present.</p>",
+  "comments": [
+    {
+      "author": "Lena Hoffmann",
+      "created": "2026-11-25T11:43:00Z",
+      "body": "I put a blank receipt column next to the booking reference. The desk will fill it from its own copy."
+    },
+    {
+      "author": "Lena Hoffmann",
+      "created": "2026-11-27T15:05:00Z",
+      "body": "Both columns agree. The site lead read the updated instructions back to me."
+    }
+  ],
+  "links": [
+    {
+      "type": "implements",
+      "key": "CHG-2146"
+    },
+    {
+      "type": "relates to",
+      "key": "LOG-931"
+    }
+  ]
+}

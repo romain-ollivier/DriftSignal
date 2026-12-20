@@ -1,0 +1,21 @@
+{
+  "id": "arch-platform-overview",
+  "space": "ARCH",
+  "parent": "arch-catalogue",
+  "title": "Platform system overview",
+  "author": "Samir Haddou",
+  "created": "2026-11-06",
+  "versions": [
+    {
+      "date": "2026-11-06",
+      "author": "Samir Haddou",
+      "message": "List shared services by failure symptom"
+    },
+    {
+      "date": "2026-12-07",
+      "author": "Odile Marchetti",
+      "message": "Add the reader checks for delayed reports"
+    }
+  ],
+  "body": "<p>Samir Haddou leads Platform. The team operates the public entry point, the order database, regional reads and shared messaging. Kwame Asante takes traffic and message enquiries. Odile Marchetti handles the database and regional reads. The application owner explains the meaning of an order or a shipment.</p><h2>Public requests and order data</h2><p>The public entry point is api-gateway at api.tarnley.example. For a missing order on a customer screen, keep the request reference and the region. Compare the last event at the edge with the application response. An answer that the order was absent is different from a request that never reached the application.</p><p>The orders-db service on orders-db.tarnley.internal has a primary and a replica. A report can finish cleanly while its reader is behind. Compare the latest accepted order on both sides before asking the desk to run the same report again.</p><p>Platform runs regional-cache on cache.tarnley.internal for reads in eu-west and eu-central. Compare traffic, free memory and the hit rate for the same nodes over comparable intervals. A quiet pool can hide pressure on the busiest workers. Ask Odile Marchetti to check the source data if the same item looks stale across regions.</p><h2>Shared messaging</h2><p>The shared service event-bus on bus.tarnley.internal takes order events from orders-api in Commerce and shipment events from dispatch-api in Transport. Warehouse receives order and stock activity through pick-pack. The Notifications service notification-relay receives order activity for customer messages.</p><p>When packing has an order but the customer has no notice, trace the two readers separately. Ask the publishing team for the event reference, then compare the receipt at each reader. A delay on one side does not establish a failure on the other.</p><h2>Escalation</h2><p>Send the duty lead a masked example and the last boundary crossed. If several desks report the same gap, nominate one person to contact the publisher and share the answer with all affected teams.</p>"
+}

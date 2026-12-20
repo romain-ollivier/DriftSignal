@@ -1,0 +1,21 @@
+{
+  "id": "ops-rollback-policy",
+  "space": "OPS",
+  "parent": "ops-home",
+  "title": "Rollback policy for planned work",
+  "author": "Joss Whitfield",
+  "created": "2026-11-04",
+  "versions": [
+    {
+      "date": "2026-11-04",
+      "author": "Joss Whitfield",
+      "message": "Agree who may stop a change"
+    },
+    {
+      "date": "2026-11-10",
+      "author": "Samir Haddou",
+      "message": "Cover work already accepted by another team"
+    }
+  ],
+  "body": "<p>Any operator can call a pause when an agreed check fails or the scope becomes unclear. The change owner decides whether to return to the last known good state. Joss Whitfield coordinates decisions involving more than one team.</p><h2>Preserve the evidence</h2><ol><li>Stop further change steps. Keep the last successful example, the first failure and the operator note together.</li><li>Ask each receiving desk which items it has already accepted. Mark outstanding acknowledgements separately.</li><li>Find the approved return plan and confirm which copy was running before the work. If the owner cannot account for items in transit, keep them on hold and open an incident.</li></ol><h2>Checks before repeating work</h2><p>Returning software to an earlier state can leave a completed transaction in place. Choose the check that matches the work already accepted.</p><ul><li>For orders-api and payment-gateway, match the order and attempt references. Ask Payments about late decisions before submitting another card check.</li><li>For pick-pack and dispatch-api, compare the packing sheet with site receipts from lyon-carrier-link, lille-carrier-link or nantes-carrier-link. A reprint from label-printing cannot cancel a booking.</li><li>For event-bus and notification-relay, identify messages with a receipt before considering a repeat delivery.</li><li>For orders-db and regional-cache, agree which copy contains the last accepted write. For settlement-export, ask Finance whether Accounting has already accepted the file.</li></ul><h2>Returning the service to the desk</h2><p>Follow the approved plan with the service owner present. Ask a second operator to check a fresh example and one item that crossed the change window. Record the decision, the people involved and the remaining held items. Keep a named owner for every callback after handover.</p>"
+}

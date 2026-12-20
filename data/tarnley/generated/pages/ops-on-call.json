@@ -1,0 +1,26 @@
+{
+  "id": "ops-on-call",
+  "space": "OPS",
+  "parent": "ops-home",
+  "title": "On-call rotation and relief cover",
+  "author": "Hanna Sorensen",
+  "created": "2026-11-02",
+  "versions": [
+    {
+      "date": "2026-11-02",
+      "author": "Hanna Sorensen",
+      "message": "Publish the November rota"
+    },
+    {
+      "date": "2026-11-26",
+      "author": "Hanna Sorensen",
+      "message": "Add December cover and the relief contact"
+    },
+    {
+      "date": "2026-12-14",
+      "author": "Joss Whitfield",
+      "message": "Confirm cover for the final collection week"
+    }
+  ],
+  "body": "<p>The duty lead coordinates calls across desks. The relief contact picks up new work when the lead is handling an incident. Dates include both end days. Hanna Sorensen maintains the rota and records agreed swaps.</p><table><tbody><tr><th>Cover dates</th><th>Duty lead</th><th>Relief</th></tr><tr><td>2 to 8 November</td><td>Hanna Sorensen</td><td>Kwame Asante</td></tr><tr><td>9 to 15 November</td><td>Kwame Asante</td><td>Nadia Ferreira</td></tr><tr><td>16 to 22 November</td><td>Nadia Ferreira</td><td>Hanna Sorensen</td></tr><tr><td>23 to 29 November</td><td>Hanna Sorensen</td><td>Samir Haddou</td></tr><tr><td>30 November to 6 December</td><td>Kwame Asante</td><td>Hanna Sorensen</td></tr><tr><td>7 to 13 December</td><td>Hanna Sorensen</td><td>Nadia Ferreira</td></tr><tr><td>14 to 18 December</td><td>Nadia Ferreira</td><td>Kwame Asante</td></tr></tbody></table><h2>Who takes the technical call</h2><ul><li>Commerce covers orders-api, checkout-web and feature-flags. Ask Maren Okafor to coordinate an issue that affects both the basket and the accepted order.</li><li>Nadia Ferreira handles payment-gateway enquiries. Clara Benedetti takes settlement-export questions inside Finance. Pass only the business date and a callback contact.</li><li>Bruno Castellan covers inventory-sync and pick-pack. Lena Hoffmann covers dispatch-api, dispatch-ui, label-printing and the site connections lyon-carrier-link, lille-carrier-link and nantes-carrier-link. Give the site before the booking reference.</li><li>Kwame Asante covers api-gateway, event-bus and notification-relay. Odile Marchetti handles orders-db and regional-cache. Call Samir Haddou when several Platform services are affected.</li></ul><h2>Swaps and relief</h2><p>Give Hanna Sorensen the cover dates and the name of the accepting colleague. Keep the original name on duty until both people acknowledge the swap. If the lead also owns the failing service, ask relief to maintain the incident timeline while the lead investigates. Read outstanding callbacks back to the next shift.</p>"
+}

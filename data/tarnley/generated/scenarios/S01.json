@@ -1,0 +1,75 @@
+{
+  "scenario": "S01",
+  "ticket": {
+    "reporter": "Teodor Lindqvist",
+    "assignee": "Nadia Ferreira",
+    "labels": [
+      "payments",
+      "processor",
+      "cutover"
+    ],
+    "comments": [
+      {
+        "author": "Nadia Ferreira",
+        "created": "2026-11-17T09:14:00Z",
+        "body": "The processor has our window. I have the error chart open with issuer declines filtered out."
+      },
+      {
+        "author": "Joss Whitfield",
+        "created": "2026-11-18T14:32:00Z",
+        "body": "Approved for the agreed window. Please leave the comparison on the change for handover."
+      },
+      {
+        "author": "Nadia Ferreira",
+        "created": "2026-11-23T16:08:00Z",
+        "body": "Error rate is back to normal. I attached the before and after charts to ORD-1187."
+      }
+    ],
+    "links": [
+      {
+        "type": "is implemented by",
+        "key": "ORD-1187",
+        "summary": "Wire card checks into the new processor client"
+      },
+      {
+        "type": "relates to",
+        "key": "ORD-1182",
+        "summary": "Separate processor timeouts from issuer declines in payment charts"
+      }
+    ]
+  },
+  "pages": {
+    "s01-runbook": {
+      "author": "Nadia Ferreira",
+      "created": "2026-11-02",
+      "versions": [
+        {
+          "date": "2026-11-02",
+          "author": "Nadia Ferreira",
+          "message": "Start the card desk notes"
+        },
+        {
+          "date": "2026-11-06",
+          "author": "Teodor Lindqvist",
+          "message": "Separate issuer replies from transport errors"
+        },
+        {
+          "date": "2026-11-12",
+          "author": "Nadia Ferreira",
+          "message": "Add the processor desk handover fields"
+        }
+      ],
+      "before": [],
+      "after": [
+        {
+          "heading": "Reading the error chart",
+          "html": "<p>Open Card traffic and group replies by issuer. Compare request volume with the same trading period on the previous working day.</p><table><tbody><tr><th>Symptom</th><th>First check</th></tr><tr><td>Declines concentrated at one issuer</td><td>Check the reply codes for that issuer before paging the gateway team.</td></tr><tr><td>No reply from the processor</td><td>Compare connection errors with the wait for the first byte.</td></tr><tr><td>Missing points on the chart</td><td>Check the last collection stamp against the gateway counters.</td></tr></tbody></table>"
+        },
+        {
+          "heading": "Processor desk handover",
+          "html": "<ul><li>Give Nadia Ferreira the affected period and a masked transaction reference.</li><li>Include the processor case number if the desk has already taken the call.</li><li>Keep card details and request bodies out of the ticket.</li></ul>"
+        }
+      ]
+    }
+  }
+}

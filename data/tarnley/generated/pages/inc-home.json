@@ -1,0 +1,21 @@
+{
+  "id": "inc-home",
+  "space": "INC",
+  "parent": null,
+  "title": "Incident desk and reviews",
+  "author": "Hanna Sorensen",
+  "created": "2026-11-02",
+  "versions": [
+    {
+      "date": "2026-11-02",
+      "author": "Hanna Sorensen",
+      "message": "Set up the incident desk"
+    },
+    {
+      "date": "2026-11-18",
+      "author": "Kwame Asante",
+      "message": "Add a check for duplicate incident reports"
+    }
+  ],
+  "body": "<p>Start with the symptom the caller can describe. A warehouse enquiry and a customer call can have the same cause. Check the incident register for an open investigation before assigning another number.</p><h2>First desk note</h2><ul><li>Give the affected site or customer channel, the last confirmed result and a masked reference.</li><li>Name the service that produced the evidence. A card attempt in payment-gateway and a completed order in orders-api answer different questions.</li><li>If the floor team has an item on hold in pick-pack, ask what the next bench can see. Keep the original slip with the item.</li></ul><h2>During the investigation</h2><p>Distinguish when the desk noticed the fault from when a colleague added evidence. For a missing email, an event-bus entry may precede the first customer call by a considerable interval. Compare it with the receipt in notification-relay.</p><h2>After service returns</h2><p>Retain the timeline and close the customer enquiry separately from any engineering work. Give each action an owner and a ticket. Add later findings to the review without overwriting what the operator knew when the call came in.</p>"
+}

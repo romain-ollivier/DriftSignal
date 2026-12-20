@@ -1,0 +1,32 @@
+{
+  "key": "ORD-1193",
+  "project": "ORD",
+  "type": "Bug",
+  "status": "Done",
+  "summary": "Pasted postcode fails validation with a trailing space",
+  "reporter": "Aiko Brandt",
+  "assignee": "Pavel Novotny",
+  "created": "2026-11-13T10:19:00Z",
+  "resolved": "2026-11-18T15:42:00Z",
+  "components": [
+    "checkout-web"
+  ],
+  "labels": [
+    "addresses",
+    "paste"
+  ],
+  "description": "<p>Paste a postcode from a saved address with a space at the end. The form rejects it. Typing the same characters by hand works.</p><p>Trim spaces at the edges on entry. Keep spaces inside a postcode. Confirm that the saved address still displays correctly.</p>",
+  "comments": [
+    {
+      "author": "Pavel Novotny",
+      "created": "2026-11-16T10:25:00Z",
+      "body": "Reproduced from a copied table cell. The trailing space survives the paste."
+    },
+    {
+      "author": "Aiko Brandt",
+      "created": "2026-11-18T13:44:00Z",
+      "body": "Checked plain text and a table cell. Both save, and the space in the middle stays put."
+    }
+  ],
+  "links": []
+}
