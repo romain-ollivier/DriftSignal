@@ -74,8 +74,12 @@ function pageJson(id, page, format) {
   };
 }
 
-// Real search ranks by text relevance, not by what DriftSignal needs: put the scenario pages last.
-const searchRank = page => page.scenario ? 1 : 0;
+// Real search ranks by text relevance, not by what DriftSignal needs. Replay the ranking the
+// production site returned where it was recorded; elsewhere put the scenario pages last.
+const recorded = JSON.parse(readFileSync(new URL('../../data/tarnley/search-ranking.json', import.meta.url))).rankings;
+const searchRank = (page, term) => recorded[term]
+  ? (recorded[term].includes(page.title) ? recorded[term].indexOf(page.title) : recorded[term].length + (page.scenario ? 1 : 0))
+  : (page.scenario ? 1 : 0);
 
 const transport = {
   async requestJira(path) {
@@ -91,7 +95,7 @@ const transport = {
       const term = /^type=page AND text ~ "([^"]+)"$/u.exec(url.searchParams.get('cql') ?? '')?.[1]?.toLowerCase();
       const limit = Number(url.searchParams.get('limit') ?? 20);
       const hits = !term ? [] : [...pageById].filter(([, page]) => canReadPage(actor, page) &&
-        plainText(page.title + ' ' + page.body).includes(term)).sort(([, a], [, b]) => searchRank(a) - searchRank(b));
+        plainText(page.title + ' ' + page.body).includes(term)).sort(([, a], [, b]) => searchRank(a, term) - searchRank(b, term));
       // Like Confluence, each hit carries a highlighted excerpt around the matched text.
       const excerpt = page => {
         const text = plainText(page.body).trim();
