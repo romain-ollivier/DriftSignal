@@ -3521,7 +3521,8 @@
     "s03-runbook": {
      "jiraQuote": "Before any normal relay restart, stop intake and wait for the queue depth to reach zero.",
      "before": "Restart the relay immediately.",
-     "after": "Stop intake and wait for the queue depth to reach zero before restarting the relay."
+     "after": "Stop intake and wait for the queue depth to reach zero before restarting the relay.",
+     "model_after": "Stop intake, wait for the queue depth to reach zero, then restart the relay."
     }
    },
    "expected": {
@@ -3714,7 +3715,8 @@
     "s13-runbook": {
      "jiraQuote": "Enable split_checkout for the pilot group in production.",
      "before": "Keep split_checkout disabled for the pilot group.",
-     "after": "Enable split_checkout for the pilot group."
+     "after": "Enable split_checkout for the pilot group.",
+     "model_after": "Enable split_checkout for the pilot group in production."
     }
    },
    "expected": {

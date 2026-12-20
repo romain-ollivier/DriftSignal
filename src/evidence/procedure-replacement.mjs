@@ -41,3 +41,22 @@ export function procedureReplacementStatus(draft, jira) {
   return context.environment === 'production' && context.deploymentState === 'deployed'
     ? 'qualified' : 'procedure_prerequisite_unverified';
 }
+
+/**
+ * The correction a normal drain declaration fixes by itself: one declaration for a component
+ * and one immediate restart of that component in a normal procedure. The result still goes
+ * through procedureReplacementStatus.
+ */
+export function procedureRuleProposal(jira, blocks) {
+  const statements = jira.split(/\r?\n|(?<=[.!?])\s+/u).map(normalizeEvidenceText);
+  const declared = statements.filter(text => NORMAL_DRAIN.test(text));
+  if (declared.length !== 1) return null;
+  const component = declared[0].match(NORMAL_DRAIN).groups.component;
+  const restarts = blocks.filter(block => isNormalProcedureBlock(block) &&
+    normalizeEvidenceText(block.text).match(IMMEDIATE_RESTART)?.groups.component.toLowerCase() === component.toLowerCase());
+  if (restarts.length !== 1) return null;
+  return {
+    jiraQuote: declared[0], before: restarts[0].text,
+    after: `Stop intake and wait for the queue depth to reach zero before restarting the ${component}.`,
+  };
+}

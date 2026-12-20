@@ -1842,7 +1842,7 @@ test('A model abstention yields a source-based preview only for an unchanged, pr
   const f = setup({ description, pageBody });
   const outcomes = [];
   const preview = await f.engine.suggest(config, 'account-a', viewed, async () => null, code => outcomes.push(code));
-  assert.deepEqual(outcomes, ['preview_ready_scoped_fallback']);
+  assert.deepEqual(outcomes, ['preview_ready_source_rule']);
   assert.equal(preview.proposedBy, 'source_rule');
   assert.deepEqual(preview.draft, { jiraQuote, before, after });
   assert.ok(preview.impact.retained.some(passage => passage.quote === retained));

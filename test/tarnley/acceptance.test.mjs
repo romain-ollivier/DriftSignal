@@ -93,7 +93,9 @@ async function chat(request) {
     assert.equal(name, 'review_instruction');
     const match = proposals.find(item => String(evidence.confluence ?? '').includes(item.before) &&
       String(evidence.jira ?? '').includes(item.jiraQuote));
-    args = match ? { decision: 'replace', ...match } : { decision: 'abstain' };
+    // model_after replays a wording the production model chose instead of the expected one.
+    args = match ? { decision: 'replace', jiraQuote: match.jiraQuote, before: match.before,
+      after: match.model_after ?? match.after } : { decision: 'abstain' };
   }
   return { choices: [{ finish_reason: 'tool_use', message: { role: 'assistant',
     tool_calls: [{ type: 'function', function: { name, arguments: args } }] } }] };

@@ -121,6 +121,8 @@ scenarios:
       jiraQuote: "Before any normal relay restart, stop intake and wait for the queue depth to reach zero."
       before: "Restart the relay immediately."
       after: "Stop intake and wait for the queue depth to reach zero before restarting the relay."
+      # What the production model proposed instead: the engine must fall back to its source rule.
+      model_after: "Stop intake, wait for the queue depth to reach zero, then restart the relay."
     expected:
       ordinary: { s03-runbook: needs_update }
     protected: ["Check the queue depth."]
@@ -515,6 +517,8 @@ scenarios:
       jiraQuote: "Enable split_checkout for the pilot group in production."
       before: "Keep split_checkout disabled for the pilot group."
       after: "Enable split_checkout for the pilot group."
+      # What the production model proposed instead: the engine must fall back to its source rule.
+      model_after: "Enable split_checkout for the pilot group in production."
     expected:
       ordinary: { s13-runbook: needs_update }
     protected: ["Keep split_checkout disabled for external accounts."]
