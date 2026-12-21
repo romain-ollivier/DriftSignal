@@ -10,9 +10,12 @@ const displaySummary = /^(?:rename|change) the (?:inventory dashboard|dashboard)
 const titleOnly = /^only the (?:inventory dashboard|dashboard) title changes$/iu;
 const unchangedOperations = /^operations, settings, checks and recovery procedures remain unchanged$/iu;
 
+// Line breaks inside a paragraph are plain text too: Jira's CSV import and Shift+Enter write a
+// description as one paragraph with a hard break between lines.
 function isPlainParagraph(block) {
-  return block?.type === 'paragraph' && (block.content ?? []).every(node => node?.type === 'text' &&
-    typeof node.text === 'string' && (node.marks ?? []).every(mark => ['strong', 'em'].includes(mark?.type)));
+  return block?.type === 'paragraph' && (block.content ?? []).every(node => node?.type === 'hardBreak' ||
+    (node?.type === 'text' && typeof node.text === 'string' &&
+      (node.marks ?? []).every(mark => ['strong', 'em'].includes(mark?.type))));
 }
 
 function plainDescription(description) {

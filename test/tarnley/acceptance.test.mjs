@@ -50,6 +50,13 @@ function plainText(html) {
   return html.replace(/<[^>]+>/gu, ' ').replace(/&nbsp;/gu, ' ').replace(/\s+/gu, ' ').toLowerCase();
 }
 
+// Jira stores a description as one paragraph per line when typed with Enter, and as one paragraph
+// with hard breaks after a CSV import or Shift+Enter. Every scenario runs with both.
+let descriptionStyle = 'paragraphs';
+const adfDescription = lines => descriptionStyle === 'paragraphs'
+  ? lines.map(text => ({ type: 'paragraph', content: [{ type: 'text', text }] }))
+  : [{ type: 'paragraph', content: lines.flatMap((text, i) => i ? [{ type: 'hardBreak' }, { type: 'text', text }] : [{ type: 'text', text }]) }];
+
 function issueJson(ticket) {
   const id = issueId.get(ticket.key);
   const lines = ticket.description ?? [];
@@ -57,7 +64,7 @@ function issueJson(ticket) {
     id, key: ticket.key, self: origin + '/rest/api/3/issue/' + id,
     fields: {
       summary: ticket.summary,
-      description: { version: 1, type: 'doc', content: lines.map(text => ({ type: 'paragraph', content: [{ type: 'text', text }] })) },
+      description: { version: 1, type: 'doc', content: adfDescription(lines) },
       status: { name: ticket.status }, components: (ticket.components ?? []).map(name => ({ name })),
       updated: (ticket.resolved ?? ticket.created) + 'T12:00:00.000+0000',
     },
@@ -203,13 +210,14 @@ const ticketOutcome = { deployment_confirmation_needed: decision => decision?.ac
 const summary = [];
 test.after(() => console.log('\nTarnley acceptance\n' + summary.join('\n')));
 
-for (const scenario of corpus.scenarios) {
-  test(`${scenario.id} ${scenario.name}`, { timeout: 120_000 }, async () => {
+for (const style of ['paragraphs', 'line breaks']) for (const scenario of corpus.scenarios) {
+  test(`${scenario.id} ${scenario.name} (description in ${style})`, { timeout: 120_000 }, async () => {
+    descriptionStyle = style;
     for (const [actor, expected] of Object.entries(scenario.expected)) {
       const result = await check(actor, scenario.ticket);
       const shown = [...result.cards].map(([id, card]) => id + '=' + card.status +
         (card.question || card.reason ? ' (' + (card.question ?? card.reason) + ')' : '')).join(', ') || 'no card';
-      summary.push(`${scenario.id} ${actor}: ${result.error ?? shown}` +
+      summary.push(`${scenario.id} ${actor} [${style}]: ${result.error ?? shown}` +
         (result.report?.ticketDecision ? ` [ticket: ${result.report.ticketDecision.code}]` : '') +
         (process.env.TARNLEY_DEBUG && result.report ? ' coverage=' + JSON.stringify(result.report.coverage) : '') +
         ` | found: ${(result.found ?? []).join(', ') || 'none'}`);
