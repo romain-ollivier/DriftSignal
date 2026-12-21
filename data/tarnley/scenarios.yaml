@@ -387,7 +387,9 @@ scenarios:
       after: "Send the nightly ledger file to /settlement/v2/ledger-file."
     expected:
       finance: { s10-runbook: needs_update }
-      ordinary: { coverage: partial, leaks: none }
+      # Confluence search never returns the restricted page to this account, so it sees no card
+      # for the change and nothing of the guide's title or text.
+      ordinary: { leaks: none }
 
   - id: S11
     name: Staging rehearsal and decoys
