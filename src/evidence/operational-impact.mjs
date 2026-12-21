@@ -43,11 +43,14 @@ function declarationLines(description) {
   if (typeof description === 'string') {
     return description.split(/\r?\n/u).map(line => line.trim()).filter(Boolean);
   }
+  // A hard break ends a line as a new paragraph does: Jira's CSV import and Shift+Enter use it.
   if (description?.type !== 'doc' || !Array.isArray(description.content) ||
       !description.content.every(block => block.type === 'paragraph' && Array.isArray(block.content) &&
-        block.content.every(node => node.type === 'text' && typeof node.text === 'string' &&
-          !/\r|\n/u.test(node.text) && (node.marks ?? []).every(mark => ['strong', 'em'].includes(mark.type))))) return [];
-  return description.content.map(block => block.content.map(node => node.text).join('').trim()).filter(Boolean);
+        block.content.every(node => node.type === 'hardBreak' || (node.type === 'text' && typeof node.text === 'string' &&
+          !/\r|\n/u.test(node.text) && (node.marks ?? []).every(mark => ['strong', 'em'].includes(mark.type)))))) return [];
+  return description.content.flatMap(block => block.content
+    .map(node => node.type === 'hardBreak' ? '\n' : node.text).join('').split('\n'))
+    .map(line => line.trim()).filter(Boolean);
 }
 
 function scopeLabel(scope) {

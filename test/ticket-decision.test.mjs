@@ -64,3 +64,12 @@ test('a planned rollout stops proposals even when the Jira prose says the change
   assert.match(visible.question, /intended environment/u);
   assert.deepEqual(visible.jiraQuotes, ['Deployment status: Planned']);
 });
+
+test('A planned deployment written with hard breaks still asks for the deployment record', () => {
+  const lines = ['Service: payment-gateway', 'Deployment status: Planned for production',
+    'The gateway will present the new processor client certificate from the January change window.'];
+  const issue = { key: 'CHG-7', fields: { summary: 'Rotate the card processor client certificate', description: {
+    type: 'doc', version: 1, content: [{ type: 'paragraph',
+      content: lines.flatMap((text, i) => i ? [{ type: 'hardBreak' }, { type: 'text', text }] : [{ type: 'text', text }]) }] } } };
+  assert.equal(ticketDecision(issue)?.code, 'deployment_planned');
+});

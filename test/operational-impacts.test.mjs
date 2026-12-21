@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inspectCatalogue } from '../src/discovery/catalogue-link.mjs';
+import { explicitOperationalDeclarations } from '../src/evidence/operational-impact.mjs';
 import { profileJiraChange } from '../src/discovery/change-profiler.mjs';
 import { planDiscoveryQueries } from '../src/discovery/query-planner.mjs';
 import { runInvestigation } from '../src/investigation/run-investigation.mjs';
@@ -252,4 +253,14 @@ test('scope mentions outside a visible affirmative relation do not authorize a h
   first.catalogue.body.storage.value = '<p style="text-decoration:line-through">Service: ' + service +
     '</p><h2>Downstream consumers</h2><p>For the Rouen crate handoff, use ' + link + '.</p>';
   assert.equal((await investigate(input)).reads.includes('42'), false);
+});
+
+test('Handoff declarations separated by hard breaks read as separate lines', () => {
+  const lines = ['Service: pick-pack', 'Environment: production', 'Deployment status: Deployed to production',
+    'For the Lille returns handoff, record the return in the Ash ledger instead of the Birch ledger.'];
+  const asParagraphs = { type: 'doc', version: 1, content: lines.map(text => ({ type: 'paragraph', content: [{ type: 'text', text }] })) };
+  const asBreaks = { type: 'doc', version: 1, content: [{ type: 'paragraph',
+    content: lines.flatMap((text, i) => i ? [{ type: 'hardBreak' }, { type: 'text', text }] : [{ type: 'text', text }]) }] };
+  assert.deepEqual(explicitOperationalDeclarations(asBreaks), explicitOperationalDeclarations(asParagraphs));
+  assert.equal(explicitOperationalDeclarations(asBreaks).length, 1);
 });
