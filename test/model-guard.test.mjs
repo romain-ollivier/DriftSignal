@@ -11,6 +11,11 @@ function memory() {
   return {
     records, writes,
     async get(key) { return records.get(key); },
+    async claim(key, days) {
+      if (records.has(key)) throw new Error('Already reserved');
+      writes.push({ key, days });
+      records.set(key, true);
+    },
     async set(key, value, days) {
       writes.push({ key, days });
       records.set(key, structuredClone(value));
@@ -114,6 +119,7 @@ test('Cache read and write failures fall back to a model call', async () => {
   const llm = model();
   const storage = memory();
   const broken = {
+    claim: storage.claim,
     get: async key => {
       if (key.startsWith(MODEL_CACHE_PREFIX)) throw new Error('Storage unavailable');
       return storage.get(key);
@@ -152,4 +158,49 @@ test('An explicit retry asks the model again, counts against the budget and refr
   await retry(request('evidence'));
   await assert.rejects(retry(request('evidence')), ModelBudgetExceeded);
   assert.equal((await automatic(request('evidence'))).choices[0].message.content, 'answer 3');
+});
+
+test('Concurrent reviewers across two guard instances share the installation budget', async () => {
+  const storage = memory();
+  const llm = model();
+  const guards = [0, 1].map(() => createModelGuard({ storage, limit: 3, now: () => day }));
+  const attempts = await Promise.allSettled(Array.from({ length: 10 }, (_, i) =>
+    guards[i % 2].wrap(llm.chat, { actor: 'reviewer-' + i, purpose: 'discovery' })(request('ticket ' + i))));
+  assert.equal(llm.requests.length, 3);
+  assert.equal(attempts.filter(result => result.status === 'fulfilled').length, 3);
+  for (const result of attempts.filter(result => result.status === 'rejected')) {
+    assert.ok(result.reason instanceof ModelBudgetExceeded);
+  }
+  assert.equal(storage.writes.filter(write => write.key.startsWith(MODEL_CALLS_PREFIX + '2026-12-09:')
+    && write.days === 2).length, 3);
+});
+
+test('Failed reservations, corrupt counters and a used legacy budget prevent a paid call', async () => {
+  const storage = memory();
+  const llm = model();
+  const key = MODEL_CALLS_PREFIX + '2026-12-09';
+  const chat = createModelGuard({ storage, limit: 2, now: () => day })
+    .wrap(llm.chat, { actor: 'reader', purpose: 'suggestion' });
+  for (const used of [2, -1, '1']) {
+    storage.records.set(key, used);
+    await assert.rejects(chat(request('ticket')), ModelBudgetExceeded);
+  }
+  storage.records.set(key, 1);
+  storage.claim = async () => { throw new Error('Storage unavailable'); };
+  await assert.rejects(chat(request('ticket')), /Storage unavailable/);
+  assert.equal(llm.requests.length, 0);
+});
+
+test('Cached responses expire even when KVS has not collected the record', async () => {
+  const storage = memory();
+  const llm = model();
+  let time = day;
+  const chat = createModelGuard({ storage, now: () => time })
+    .wrap(llm.chat, { actor: 'reader', purpose: 'suggestion' });
+  const first = await chat(request('same evidence'));
+  time += MODEL_CACHE_DAYS * 86_400_000 - 1;
+  assert.deepEqual(await chat(request('same evidence')), first);
+  time++;
+  assert.notDeepEqual(await chat(request('same evidence')), first);
+  assert.equal(llm.requests.length, 2);
 });

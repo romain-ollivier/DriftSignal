@@ -8,6 +8,13 @@ test('A production installation reviews, saves and isolates a draft without conf
   const { scenario, title, records, usage, models, searches } = tenant;
   assert.equal(Object.keys(process.env).some(name => name.startsWith('DRIFTSIGNAL_') && name !== 'DRIFTSIGNAL_BROWSER'), false);
 
+  for (const actor of [undefined, '   ']) {
+    const refused = await tenant.invoke(actor, 'startInvestigation', { issueKey: scenario.key, reviewOnly: true });
+    assert.equal(refused.ok, false);
+  }
+  assert.equal(models.length, 0);
+  assert.equal(searches.length, 0);
+
   const started = await tenant.invoke('A', 'startInvestigation', { issueKey: scenario.key, reviewOnly: true });
   assert.equal(started.ok, true);
   assert.equal(started.data.engine, 'ASSISTED');
@@ -31,7 +38,8 @@ test('A production installation reviews, saves and isolates a draft without conf
   assert.equal(suggestion.data.draft.after, scenario.after);
   // Nothing is recorded before the explicit approval, apart from the installation key.
   assert.equal(records.size, 0);
-  assert.ok(usage.has('driftsignal:review-seal:v1'));
+  assert.ok(tenant.secrets.has('driftsignal:review-seal:v1:secret'));
+  assert.ok(!usage.has('driftsignal:review-seal:v1'));
 
   const saved = await tenant.invoke('A', 'saveReviewDraft', {
     viewed, confirmation: suggestion.data.confirmation, draft: suggestion.data.draft,
@@ -51,7 +59,7 @@ test('A production installation reviews, saves and isolates a draft without conf
 
   // Reopening the panel reuses A's model answers without spending the budget.
   assert.deepEqual(models.filter(name => name === 'review_instruction'), ['review_instruction']);
-  const counter = [...usage.keys()].find(key => key.startsWith('driftsignal:model-calls:'));
+  const counter = [...usage.keys()].find(key => /^driftsignal:model-calls:[^:]+$/u.test(key));
   const spent = usage.get(counter);
   const calls = models.length;
   const reopened = await tenant.invoke('A', 'startInvestigation', { issueKey: scenario.key, reviewOnly: true });

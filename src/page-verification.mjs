@@ -5,9 +5,9 @@ import { validIssueKey, validPageId } from './core.mjs';
 // open the issue themselves.
 export const pageVerificationKey = pageId => 'review:page:v1:' + pageId;
 
-export function pageVerificationRecord({ issueKey, pageId, pageVersion }, confirmedAt) {
+function pageVerificationRecord({ issueKey, pageId, pageVersion }, confirmedAt) {
   if (!validIssueKey(issueKey) || !validPageId(pageId) || !Number.isSafeInteger(pageVersion) || pageVersion < 1 ||
-      !Number.isSafeInteger(confirmedAt)) return null;
+      !Number.isSafeInteger(confirmedAt) || confirmedAt < 0 || !Number.isFinite(new Date(confirmedAt).getTime())) return null;
   return { schemaVersion: 1, issueKey, pageVersion, confirmedAt };
 }
 
@@ -29,15 +29,24 @@ const formatDate = time => new Date(time).toLocaleDateString('en-US', { month: '
  */
 export async function pageVerificationView({ pageId, storage, currentVersion, canReadIssue }) {
   if (!validPageId(pageId)) return { verified: false };
+  // A stored confirmation does not grant access to either product.
+  const version = await currentVersion(pageId);
+  if (!Number.isSafeInteger(version) || version < 1) return { verified: false };
   const record = await storage.get(pageVerificationKey(pageId));
-  if (record?.schemaVersion !== 1 || !validIssueKey(record.issueKey)) return { verified: false };
-  const [version, visible] = await Promise.all([currentVersion(pageId), canReadIssue(record.issueKey)]);
+  if (record?.schemaVersion !== 1 || !pageVerificationRecord({ ...record, pageId }, record.confirmedAt)
+      || record.pageVersion > version) return { verified: false };
+  let visible = false;
+  try {
+    visible = await canReadIssue(record.issueKey) === true;
+  } catch {
+    // Confluence-only readers can still see the verification without a Jira reference.
+  }
   return {
     verified: true,
     ...(visible ? { issueKey: record.issueKey } : {}),
     verifiedVersion: record.pageVersion,
     confirmedAt: record.confirmedAt,
-    current: Number.isSafeInteger(version) && version === record.pageVersion,
+    current: version === record.pageVersion,
   };
 }
 

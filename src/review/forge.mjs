@@ -14,18 +14,22 @@ import {
   ReviewDecisionConflict, ReviewQuestionOnly, ReviewSourceUnavailable,
 } from './engine.mjs';
 
-const installationKeys = new Map();
+// Share only concurrent reads. Do not retain tenant keys in warm function instances.
+const pendingKeys = new Map();
 
-function installationKey(installation) {
-  if (!installationKeys.has(installation)) {
-    const pending = loadInstallationKey({
-      get: key => kvs.get(key),
-      putNew: (key, value) => kvs.set(key, value, { keyPolicy: 'FAIL_IF_EXISTS' }),
-    });
-    installationKeys.set(installation, pending);
-    pending.catch(() => installationKeys.delete(installation));
+async function installationKey(installation) {
+  if (pendingKeys.has(installation)) return pendingKeys.get(installation);
+  const pending = loadInstallationKey({
+    // Keep existing installations on their original key across upgrades.
+    get: async key => (await kvs.getSecret(key + ':secret')) ?? kvs.get(key),
+    putNew: (key, value) => kvs.setSecret(key + ':secret', value, { keyPolicy: 'FAIL_IF_EXISTS' }),
+  });
+  pendingKeys.set(installation, pending);
+  try {
+    return await pending;
+  } finally {
+    pendingKeys.delete(installation);
   }
-  return installationKeys.get(installation);
 }
 
 async function configuredReview() {

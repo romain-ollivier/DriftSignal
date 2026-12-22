@@ -85,16 +85,6 @@ function completionCondition(text) {
   return result && condition ? { ...condition, result } : null;
 }
 
-export function matchesBatchCheckRequest(passage, request) {
-  if (passage.role !== 'control' || passage.truncated) return false;
-  const { quote, section, table } = passage;
-  const scope = [...section, table?.columnHeader, table?.rowLabel, quote].filter(Boolean).join(' ');
-  if (NON_NOMINAL_BATCH.test(scope) || CONTEXTUAL.test(scope) || UNCERTAIN_BATCH.test(quote)) return false;
-  const requested = resultTask(request.trim().replace(/\?$/u, ''));
-  const check = timedResultCheck(quote) ?? completionCondition(quote)?.result;
-  return Boolean(requested?.target && check?.action === requested.action && check.target === requested.target);
-}
-
 function batchCompletionProofs(jira) {
   const paragraphs = statementsByLine(jira);
   const statements = paragraphs.flat();
@@ -123,16 +113,6 @@ function proofsForResult(proofs, result) {
         result.target.replace(/ of the batch$/iu, '')) ||
       (!proof.result.target && proof.followsStart && proof.name.split(/[\s_-]+/u).includes(result.target))));
   return matches.length && matches.every(proof => sameCondition(proof, matches[0])) ? matches : [];
-}
-
-export function citedBatchCondition(jira, passage, request, { requireAgreement = false } = {}) {
-  if (!matchesBatchCheckRequest(passage, request)) return null;
-  const condition = completionCondition(passage.quote);
-  if (requireAgreement && !condition) return null;
-  const result = condition?.result ?? timedResultCheck(passage.quote);
-  const proofs = batchCompletionProofs(jira) ?? [];
-  return proofsForResult(proofs, result)
-    .find(proof => !requireAgreement || sameCondition(proof, condition))?.statement ?? null;
 }
 
 /** A single nominal imperative with the same named condition and action as Jira. */

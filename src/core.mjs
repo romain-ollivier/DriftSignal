@@ -1,8 +1,4 @@
-/**
- * DriftSignal's deterministic comparison engine.
- * Pure JavaScript, intentionally independent of Forge: easy to unit-test.
- * V0.1 only supports a structured Service / Endpoint convention.
- */
+/** Text extraction, structured service fields and source identifiers shared by the review pipeline. */
 
 export function adfToText(node) {
   if (!node || typeof node !== 'object') return '';
@@ -85,6 +81,7 @@ export function validIssueKey(value) {
 }
 
 export function validPageId(value) {
-  return /^[1-9][0-9]*$/.test(String(value ?? ''));
+  if (typeof value === 'number') return Number.isSafeInteger(value) && value > 0;
+  return typeof value === 'string' && /^[1-9][0-9]*$/.test(value);
 }
 

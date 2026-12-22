@@ -38,16 +38,28 @@ function usageCounts(response) {
  * so a changed Jira issue, guide version, prompt or model is a new request,
  * and no user is served a response built from someone else's sources.
  * Only completed responses are cached; failures and timeouts are retried.
- * The daily counter is a guard, not billing: concurrent calls may overshoot
- * it by a few calls.
+ * Each call must win a distinct create-only slot. The previous counter is
+ * retained as a starting point for upgrades and concurrent invocations.
  */
 export function createModelGuard({ storage, limit = DEFAULT_DAILY_MODEL_CALLS, now = () => Date.now(), log = () => {} }) {
   async function reserve() {
     const key = MODEL_CALLS_PREFIX + new Date(now()).toISOString().slice(0, 10);
     const stored = await storage.get(key);
-    const used = Number.isSafeInteger(stored) && stored >= 0 ? stored : 0;
-    if (used >= limit) throw new ModelBudgetExceeded();
-    await storage.set(key, used + 1, 2);
+    const used = stored ?? 0;
+    if (!Number.isSafeInteger(used) || used < 0) throw new ModelBudgetExceeded();
+    // Bound contention and KVS calls. A lagging counter can never reuse a slot.
+    for (let slot = used + 1; slot <= limit && slot <= used + 8; slot++) {
+      const reservation = key + ':' + slot;
+      try {
+        await storage.claim(reservation, 2);
+      } catch (error) {
+        if (await storage.get(reservation) !== true) throw error;
+        continue;
+      }
+      await storage.set(key, slot, 2);
+      return;
+    }
+    throw new ModelBudgetExceeded();
   }
 
   return {
@@ -67,7 +79,7 @@ export function createModelGuard({ storage, limit = DEFAULT_DAILY_MODEL_CALLS, n
           } catch {
             hit = undefined;
           }
-          if (hit && typeof hit === 'object' && hit.response) {
+          if (hit?.response && Number.isSafeInteger(hit.expiresAt) && hit.expiresAt > now()) {
             log({ purpose, cached: true, inputTokens: 0, outputTokens: 0 });
             return hit.response;
           }
@@ -82,7 +94,10 @@ export function createModelGuard({ storage, limit = DEFAULT_DAILY_MODEL_CALLS, n
         log({ purpose, cached: false, ...usageCounts(response) });
         if (cache) {
           try {
-            await storage.set(key, { response: JSON.parse(JSON.stringify(response)) }, MODEL_CACHE_DAYS);
+            await storage.set(key, {
+              response: JSON.parse(JSON.stringify(response)),
+              expiresAt: now() + MODEL_CACHE_DAYS * 86_400_000,
+            }, MODEL_CACHE_DAYS);
           } catch {
             // A cache write failure only costs a later repeat call.
           }
