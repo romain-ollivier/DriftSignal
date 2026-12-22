@@ -10,4 +10,12 @@ static/app/dist/
 .env.*
 !.env.example
 coverage/
-START-HERE-romainrollivier.md
+START-HERE-*.md
+__pycache__/
+*.pyc
+*-linked.zip
+playwright-report/
+test-results/
+.auth/
+*.pem
+*.key
