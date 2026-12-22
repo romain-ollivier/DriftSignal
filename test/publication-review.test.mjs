@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { readPublishedBlocks } from '../src/evidence/published-page.mjs';
-import { createPublicationBaseline, reviewPublishedReplacement } from '../src/evidence/publication-review.mjs';
+import { preparePublicationReview, reviewPublishedReplacement } from '../src/evidence/publication-review.mjs';
+
+const createPublicationBaseline = (...args) => preparePublicationReview(...args)?.baseline ?? null;
 
 const corpus = JSON.parse(readFileSync(new URL('./fixtures/lot-a-corpus.json', import.meta.url)));
 const page = id => corpus.pages.find(item => item.id === id).body;

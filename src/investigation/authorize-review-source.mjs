@@ -35,7 +35,3 @@ export async function readAuthorizedReviewSources({
     page,
   };
 }
-
-export async function authorizeReviewSource(options) {
-  return (await readAuthorizedReviewSources(options)).source;
-}

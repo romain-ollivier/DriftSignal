@@ -12,6 +12,7 @@ import { createB1Gateway } from './discovery/confluence-gateway.mjs';
 import { runInvestigation } from './investigation/run-investigation.mjs';
 import { ticketDecision } from './investigation/ticket-decision.mjs';
 import { readAuthorizedReviewSources } from './investigation/authorize-review-source.mjs';
+import { reviewActor } from './review/engine.mjs';
 import { createForgeReview } from './review/forge.mjs';
 import { configuredModel } from './review-models.mjs';
 import { guardedForgeChat } from './model-guard-forge.mjs';
@@ -74,17 +75,17 @@ review.register(resolver);
 resolver.define('startInvestigation', async ({ payload, context }) => {
   try {
     if (!validIssueKey(payload?.issueKey)) throw new Error('Invalid issue key.');
+    const modelActor = reviewActor(context);
     const issue = await gateway.readIssue(payload.issueKey);
+    if (issue?.key !== payload.issueKey) throw new Error('Issue identity changed.');
     const profile = profileJiraChange(issue);
     // Model-assisted discovery runs in every environment unless it is turned off.
     const model = configuredModel(process.env.DRIFTSIGNAL_DISCOVERY_MODEL);
-    if (payload?.reviewOnly === true && issue.key === payload.issueKey && profile.sourceUpdated?.trim()) {
+    if (payload?.reviewOnly === true && profile.sourceUpdated?.trim()) {
       const decision = ticketDecision(issue, profile);
       if (decision) return { ok: true, data: { issueKey: issue.key, jiraUpdated: profile.sourceUpdated, ticketDecision: decision, documents: [] } };
     }
-    // Model calls are cached and budgeted per user, so an anonymous call stays unassisted.
-    const modelActor = typeof context?.accountId === 'string' && context.accountId ? context.accountId : null;
-    const assisted = Boolean(model && modelActor);
+    const assisted = Boolean(model);
     const planImpacts = assisted && process.env.DRIFTSIGNAL_IMPACT_DISCOVERY === 'true';
     const basePlan = planDiscoveryQueries(profile, {
       maxCqlQueries: 4,
@@ -133,11 +134,13 @@ function readerPageView(pageId) {
     storage: { get: key => kvs.get(key) },
     async currentVersion(id) {
       const response = await api.asUser().requestConfluence(route`/wiki/api/v2/pages/${id}`, { headers: { Accept: 'application/json' } });
-      return response.ok ? (await response.json())?.version?.number ?? null : null;
+      if (!response.ok) return null;
+      const page = await response.json();
+      return String(page?.id) === String(id) && page.status === 'current' ? page.version?.number : null;
     },
     async canReadIssue(key) {
       const response = await api.asUser().requestJira(route`/rest/api/3/issue/${key}?fields=summary`, { headers: { Accept: 'application/json' } });
-      return response.ok;
+      return response.ok && (await response.json())?.key === key;
     },
   });
 }

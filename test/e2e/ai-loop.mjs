@@ -177,6 +177,7 @@ export async function exerciseAiLoop(t, caseName) {
   await see(card(a), 'Verified');
   // Confluence readers see the verification in the page byline.
   assert.equal((await tenant.byline('A', '52')).title, 'Verified · ' + scenario.key);
+  assert.equal((await tenant.byline('B', '52')).title, 'DriftSignal');
   await shot(a, '10-verified');
   assert.equal(tenant.records.size, 3);
 

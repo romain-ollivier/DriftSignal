@@ -3,6 +3,7 @@ import { createModelGuard, dailyModelLimit } from './model-guard.mjs';
 
 const storage = {
   get: key => kvs.get(key),
+  claim: (key, days) => kvs.set(key, true, { keyPolicy: 'FAIL_IF_EXISTS', ttl: { unit: 'DAYS', value: days } }),
   set: (key, value, days) => kvs.set(key, value, { ttl: { unit: 'DAYS', value: days } }),
 };
 

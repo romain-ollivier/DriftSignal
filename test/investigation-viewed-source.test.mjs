@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { assertViewedSource } from '../src/investigation/viewed-source.mjs';
-import { authorizeReviewSource } from '../src/investigation/authorize-review-source.mjs';
+import { readAuthorizedReviewSources } from '../src/investigation/authorize-review-source.mjs';
 
 const viewed={
   issueKey:'DSBENCH-6',pageId:'5013806',
@@ -30,7 +30,7 @@ test('Displayed source preconditions must include canonical Jira key and both ve
 });
 
 test('Displayed v1 cannot start or confirm a review that server sees as page v2',async()=>{
-  const source=await authorizeReviewSource({
+  const { source } = await readAuthorizedReviewSources({
     issueKey:viewed.issueKey,pageId:viewed.pageId,...allowed,
   });
   assert.equal(source.pageVersion,2);
@@ -46,7 +46,7 @@ test('Current page version alone does not override a changed Jira declaration',a
     readPage:async id=>({id,spaceId:'5013508',status:'current',
       version:{number:1},body:{storage:{value:'<p>Original</p>'}}}),
   };
-  const source=await authorizeReviewSource({
+  const { source } = await readAuthorizedReviewSources({
     issueKey:viewed.issueKey,pageId:viewed.pageId,...changedJira,
   });
   assert.throws(()=>assertViewedSource(source,viewed),/stale/);

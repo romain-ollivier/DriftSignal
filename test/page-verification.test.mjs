@@ -46,3 +46,41 @@ test('A page edited after verification or never verified says so', async () => {
   assert.match(bylineProperties(changed).tooltip, /changed since/);
   assert.deepEqual(await pageVerificationView({ pageId: '../52', storage }), { verified: false });
 });
+
+test('Verification metadata requires a readable page before any record or Jira lookup', async () => {
+  const storage = memory();
+  await recordPageVerification(storage, published, at);
+  let lookups = 0;
+  for (const pageId of ['52', 52, ['52'], {}, false]) {
+    for (const version of [null, 0, '3', undefined]) {
+      const result = await pageVerificationView({ pageId,
+        storage: { get: async key => { lookups++; return storage.get(key); } },
+        currentVersion: async () => version,
+        canReadIssue: async () => { lookups++; return true; } });
+      assert.deepEqual(result, { verified: false });
+    }
+  }
+  assert.equal(lookups, 0);
+});
+
+test('A readable page remains verified if Jira access cannot be established', async () => {
+  const storage = memory();
+  await recordPageVerification(storage, published, at);
+  for (const canReadIssue of [async () => { throw new Error('Jira unavailable'); }, async () => 'true']) {
+    const view = await pageVerificationView({ pageId: '52', storage, currentVersion: async () => 3, canReadIssue });
+    assert.equal(view.verified, true);
+    assert.ok(!('issueKey' in view));
+    assert.equal(bylineProperties(view).title, 'Verified');
+  }
+});
+
+test('An impossible version or invalid record cannot produce a verification', async () => {
+  const storage = memory();
+  const key = pageVerificationKey('52');
+  for (const [pageVersion, confirmedAt] of [[4, at], [0, at], [3, -1], [3, 'yesterday']]) {
+    storage.values.set(key, { schemaVersion: 1, issueKey: 'OPS-42', pageVersion, confirmedAt });
+    const result = await pageVerificationView({ pageId: '52', storage, currentVersion: async () => 3,
+      canReadIssue: async () => true });
+    assert.deepEqual(result, { verified: false });
+  }
+});

@@ -152,6 +152,12 @@ mock.module('@forge/api', { defaultExport: { asUser: () => transport }, namedExp
   route: (parts, ...values) => parts.reduce((s, part, i) => s + (i ? encodeURIComponent(values[i - 1]) : '') + part, ''),
 } });
 mock.module('@forge/kvs', { namedExports: { kvs: {
+  getSecret: async key => records.get(key),
+  async setSecret(key, value, options) {
+    assert.equal(options.keyPolicy, 'FAIL_IF_EXISTS');
+    if (records.has(key)) throw new Error('Duplicate secret');
+    records.set(key, value);
+  },
   get: async key => structuredClone(records.get(key)),
   async set(key, value, options) {
     if (options?.keyPolicy === 'FAIL_IF_EXISTS' && records.has(key)) throw new Error('Duplicate record');

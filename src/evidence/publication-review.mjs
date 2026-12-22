@@ -202,10 +202,6 @@ export function preparePublicationReview(storage, draft, jiraDescription, {
   };
 }
 
-export function createPublicationBaseline(storage, draft, jiraDescription, options) {
-  return preparePublicationReview(storage, draft, jiraDescription, options)?.baseline ?? null;
-}
-
 function finding(block, offset = 0) {
   const start = Math.max(0, offset - 80);
   return {
