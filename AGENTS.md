@@ -1,6 +1,6 @@
 # DriftSignal agent instructions
 
-DriftSignal is an Atlassian Forge app that finds the Confluence instructions a Jira change makes wrong. It cites the evidence, proposes the smallest correction and verifies the published page. Read [README.md](README.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first. The current delivery plan is in [docs/codegeist-final-plan.md](docs/codegeist-final-plan.md).
+DriftSignal is an Atlassian Forge app that finds the Confluence instructions a Jira change makes wrong. It cites the evidence, proposes the smallest correction and verifies the published page. Read [README.md](README.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first. The reproducible walkthrough is in [docs/JUDGES.md](docs/JUDGES.md).
 
 ## Code map
 

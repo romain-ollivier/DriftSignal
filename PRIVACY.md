@@ -1,6 +1,6 @@
 # DriftSignal Privacy Policy
 
-**Last updated 9 December 2026. This policy describes DriftSignal 1.0.0.**
+**Last updated 22 December 2026. This policy describes the DriftSignal review workflow.**
 
 ## 1. Publisher and scope
 
@@ -26,6 +26,8 @@ For assisted search, DriftSignal sends selected Jira excerpts to Forge LLM to in
 
 DriftSignal calls a Claude model through Atlassian's Forge LLM service. It uses the output to help the reviewer decide whether to approve the wording, reject it or request evidence. That decision remains with the reviewer. DriftSignal does not use issues, pages or decisions to train its own model. [Forge LLM documentation](https://developer.atlassian.com/platform/forge/runtime-reference/forge-llms-api/)
 
+If you choose **Draft with Rovo**, the app opens DriftSignal Review with a short-lived reference. Its actions can read authorized excerpts and return a proposal through Forge Realtime. Chat content and history are subject to your organization’s Atlassian settings. The agent cannot approve a draft or publish an edit.
+
 ## 4. Hosting, access and transfers
 
 The app runs on Atlassian Forge and keeps its application records in Forge storage associated with the installation. Atlassian provides the runtime, storage, Jira and Confluence APIs and access to Forge LLM. The publisher may access diagnostic information made available through the Forge developer console, subject to your site's log-sharing settings. Authorized people in your organization retain access to the source material according to their Jira and Confluence permissions. [Forge log access settings](https://developer.atlassian.com/platform/forge/access-app-logs/)
@@ -35,9 +37,9 @@ Processing locations depend on the Atlassian services used and how they are conf
 ## 5. Retention
 
 - **Approved drafts.** Drafts are available for 24 hours after saving. Forge storage is configured to expire these records after one day. Expiry in the app and physical deletion by the underlying infrastructure may occur at different times.
-- **Cached AI answers and usage counters.** A model answer is cached for the same account and request for seven days. Daily call counters expire after two days.
-- **Confirmations.** Confirmations that an instruction should be kept, and publication verification records, remain in the installation's storage so decisions can be retrieved. Version 1.0.0 does not automatically expire these records.
-- **Page verification.** When a reviewer confirms a verified publication, DriftSignal keeps the page version, the Jira issue key and the date for that page. Readers of the page see that it was verified; they see the issue key only if their own permissions let them open the issue. The record is replaced when a newer version is verified.
+- **Cached AI answers and usage counters.** A model answer is cached for the same account and request for seven days. Usage records have a two-day storage expiry. The installation key is kept for the life of the installation.
+- **Confirmations.** Confirmations that an instruction should be kept, and publication verification records, remain in the installation's storage so decisions can be retrieved. The app also keeps proposal rejection markers with a proposal ID and timestamp. These confirmations and markers have no automatic expiry.
+- **Page verification.** When a reviewer confirms a verified publication, DriftSignal keeps the page version, the Jira issue key and the date for that page. Readers of the page see that it was verified. They see the issue key only if their own permissions let them open the issue. The record is replaced when a newer version is verified.
 - **Technical logs and support requests.** Forge-hosted logs follow the platform's retention schedule. Support correspondence is kept as long as necessary to handle the request and follow up.
 - **Uninstallation.** Uninstalling DriftSignal ends its use on the site. Atlassian then applies its Forge data deletion and recovery lifecycle. Your organization continues to manage issues, pages and their versions in Jira and Confluence. [Forge data lifecycle](https://developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/)
 
